@@ -1193,6 +1193,18 @@ Get specific specification.
 }
 ```
 
+### API-END-14: LLM completion
+
+#### POST `/api/v1/llm/complete`
+
+One LLM completion through the daemon's single LLM queue — the REST alias of the `llm_complete` wire tool, for agent-worker child processes (adr/agent-processes.md P2). The request enters the queue, so concurrency, rate limiting and token-usage accounting stay single-owner.
+
+**Request:** `LLMCompleteRequest` — `{ "system"?, "messages": [{ "role": "user"|"assistant", "text"?, "tool_calls"? }], "tools"?, "max_tokens"?, "think"? }`.
+
+**Response 200:** `LLMCompleteResponse` — `{ "text"?, "tool_calls"?, "stop_reason": "end_turn"|"tool_use"|"max_tokens", "thinking_used", "usage": { "input_tokens", "output_tokens" } }`.
+
+**Auth:** the operator bearer token, or a scoped worker token (minted over the wire with `worker_token`) bound to one agent and revoked when its daemon connection closes. Any other credential is `401`. Also `400` invalid body, `429` queue saturated, `503` daemon unavailable.
+
 ---
 
 ## Streaming endpoints
@@ -1563,6 +1575,7 @@ All API configuration options **MUST** be available via CLI flags.
 | — | POST `/api/v1/conversations/{id}/cancel` | Implemented |
 | — | GET `/api/v1/events` | Implemented |
 | — | GET `/api/v1/questions` | Implemented |
+| — | POST `/api/v1/llm/complete` | Implemented — operator bearer or scoped worker token |
 
 ---
 

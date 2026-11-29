@@ -298,6 +298,14 @@ confer on, an approval changes nothing about what a tool can do. `approve` and `
 take a request id; `revoke` takes a grant id. A bad action, an already-settled request
 and an unrevocable grant are all `400`.
 
+### LLM completion
+
+```
+POST /api/v1/llm/complete   — One LLM completion through the daemon's LLM queue
+```
+
+Takes `{"system"?, "messages": [{"role": "user"|"assistant", "text"?, "tool_calls"?}], "tools"?, "max_tokens"?, "think"?}` and returns `{"text"?, "tool_calls"?, "stop_reason", "thinking_used", "usage"}`. The request enters the daemon's single LLM queue, so concurrency, rate limiting and token accounting stay single-owner. Auth is the operator bearer token or a scoped worker token minted for an agent-worker child (`[agents].spawn = "process"`); a worker token is bound to one agent and revoked when its daemon connection closes (adr/agent-processes.md).
+
 ### Other
 
 ```

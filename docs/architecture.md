@@ -83,6 +83,11 @@ Key consequences of this shape:
   process boundary (MCP is the only wire protocol that crosses it).
 - **The LLM is behind a queue.** No agent ever calls the provider directly; the
   queue is the single choke point for concurrency and prioritization.
+- **Sub-agents can be processes.** By default a sub-agent fan-out runs as
+  goroutines in the daemon (§4); `[agents].spawn = "process"` runs each child
+  as a supervised `nine agent-worker` OS process that reaches state and tools
+  only through the daemon's socket and REST API — the daemon stays the single
+  store owner (adr/agent-processes.md).
 
 ---
 
@@ -95,6 +100,8 @@ Key consequences of this shape:
 | API server | `nine` (re-exec) | HTTP/REST server; translates requests to the daemon socket. Serves OpenAPI/Swagger at `/api/v1/swagger/` (see [api.md](api.md)) | Long-lived (s6-managed in Docker) |
 | Plugin  | `bin/<name>`, or `nine` (re-exec) for the built-ins | One tool provider, HTTP over a unix socket | Spawned by daemon, killed on stop |
 | MCP server | `command` child, or hosted `url` | One declared `[[mcp.server]]`: the manager connects over stdio or streamable HTTP | Spawned by daemon (command form), killed on stop |
+| Agent worker | `nine` (re-exec) | One sub-agent loop per run when `[agents].spawn = "process"`; a pure loop, all state via the daemon socket/API | Spawned per run; SIGTERM→SIGKILL on cancel, orphans reaped at boot |
+| Indexer / supervisor worker | `nine` (re-exec) | Optional children for the related-session indexer (`[daemon].related_sessions_index_process`) and the supervisor's consumer (`[daemon].supervisor_process`) | Long-lived children, orphans reaped at boot |
 
 The CLI auto-starts the daemon if the socket is dead. One binary is the entry
 point for everything: it dispatches to the one-shot client, an operator
@@ -224,6 +231,11 @@ runs this set of goroutines:
    sub-agents: each run_agents fan-out spawns one goroutine per child task,
    each running a fresh agent.Loop synchronously (RunSubAgentSync).
 ```
+
+With `[agents].spawn = "process"` the same fan-out spawns one `nine
+agent-worker` OS process per child task instead of a goroutine; the daemon
+supervises each (startup, result, crash) and the child reaches tools only
+through the daemon's socket and REST API (adr/agent-processes.md).
 
 The crucial invariant:
 
