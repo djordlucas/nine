@@ -69,17 +69,17 @@ func TestLLMCompleteGuardedByWorkerRegistration(t *testing.T) {
 	defer unreg.Close()       //nolint:errcheck
 	defer unregClient.Close() //nolint:errcheck
 	go io.Copy(io.Discard, unregClient) //nolint:errcheck
-	if d.toolAllowedOnConn(unreg, llmCompleteToolName) {
+	if d.toolAllowedOnConn(unreg, llmCompleteToolName, "") {
 		t.Fatal("llm_complete allowed on an unregistered connection")
 	}
 
 	// Registered worker connection: allowed.
 	d.handleAgentWorkerRegister(server, enc, protocol.AgentWorkerRegisterReq{AgentID: "w1", Role: "executor", Pid: 1})
-	if !d.toolAllowedOnConn(server, llmCompleteToolName) {
+	if !d.toolAllowedOnConn(server, llmCompleteToolName, "") {
 		t.Fatal("llm_complete refused on a registered worker connection")
 	}
 	// Other tools are unaffected by the guard.
-	if !d.toolAllowedOnConn(unreg, "memory_get") {
+	if !d.toolAllowedOnConn(unreg, "memory_get", "") {
 		t.Fatal("memory_get refused on an unregistered connection")
 	}
 }

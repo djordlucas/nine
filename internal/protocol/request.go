@@ -148,6 +148,11 @@ type WorkerTokenReq struct {
 	TTL     int
 }
 type WorkerTokenValidateReq struct{ Token string }
+type WorkerAskReq struct {
+	Question string
+	Options  []string
+	ParentID string
+}
 
 // ToolDeleteReq deletes a tool Nine wrote; any other tool is refused.
 type ToolDeleteReq struct {
@@ -171,6 +176,7 @@ type ToolCallReq struct {
 	Tool      string
 	Args      json.RawMessage
 	LiveState bool
+	Token     string // scoped worker token, for llm_complete from non-worker callers
 }
 
 // WorkflowStopReq cancels an active workflow.
@@ -336,6 +342,7 @@ func (WorkerEventReq) Type() MsgType         { return TypeWorkerEvent }
 func (WorkerResultReq) Type() MsgType        { return TypeWorkerResult }
 func (WorkerTokenReq) Type() MsgType         { return TypeWorkerToken }
 func (WorkerTokenValidateReq) Type() MsgType { return TypeWorkerTokenValidate }
+func (WorkerAskReq) Type() MsgType          { return TypeWorkerAsk }
 func (RolesListReq) Type() MsgType         { return TypeRolesList }
 func (ToolCallReq) Type() MsgType          { return TypeToolCall }
 func (ToolDeleteReq) Type() MsgType        { return TypeToolDelete }
@@ -468,6 +475,8 @@ func DecodeRequest(m Msg) (Request, error) {
 		return WorkerTokenReq{AgentID: m.AgentID, Role: m.Role, TTL: m.TimeoutSeconds}, nil
 	case TypeWorkerTokenValidate:
 		return WorkerTokenValidateReq{Token: m.Text}, nil
+	case TypeWorkerAsk:
+		return WorkerAskReq{Question: m.Question, Options: m.Options, ParentID: m.ParentID}, nil
 	case TypeRolesList:
 		return RolesListReq{}, nil
 	case TypeToolDelete:
@@ -477,7 +486,7 @@ func DecodeRequest(m Msg) (Request, error) {
 	case TypeToolRestore:
 		return ToolRestoreReq{Tool: m.ToolName, Version: m.Text}, nil
 	case TypeToolCall:
-		return ToolCallReq{Tool: m.ToolName, Args: m.ToolInput, LiveState: m.Text == "--live-state"}, nil
+		return ToolCallReq{Tool: m.ToolName, Args: m.ToolInput, LiveState: m.Text == "--live-state", Token: m.Token}, nil
 	case TypeWorkflowStop:
 		return WorkflowStopReq{ID: m.Text}, nil
 	case TypeWorkflowFail:

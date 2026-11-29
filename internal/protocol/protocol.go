@@ -120,6 +120,9 @@ const (
 	// worker_token_validate checks one (used by the API server's auth).
 	TypeWorkerToken         MsgType = "worker_token"
 	TypeWorkerTokenValidate MsgType = "worker_token_validate"
+	// worker_ask raises a human question from an agent-worker child
+	// (question, options; parent_id owns the pending request).
+	TypeWorkerAsk MsgType = "worker_ask"
 )
 
 // Daemon → client.
@@ -151,6 +154,8 @@ const (
 	// worker_task (daemon → agent-worker child): the run to execute. Text is
 	// the assembled prompt (system prompt + task), ID the board task id.
 	TypeWorkerTask MsgType = "worker_task"
+	// worker_answer (daemon → agent-worker child): resolves a worker_ask.
+	TypeWorkerAnswer MsgType = "worker_answer"
 )
 
 // Status values that qualify a user_turn's outcome, carried in Msg.Status.
@@ -288,6 +293,7 @@ var ClientMsgTypes = []MsgType{
 	TypeWorkerResult,
 	TypeWorkerToken,
 	TypeWorkerTokenValidate,
+	TypeWorkerAsk,
 	TypeHumanInputAnswer,
 }
 
@@ -502,6 +508,10 @@ type Msg struct {
 	// raised by the child are owned by that session (R-HITL.5), so a human
 	// watching it answers them.
 	ParentID string `json:"parent_id,omitempty"`
+	// tool_call/plugin_call with tool llm_complete: a scoped worker bearer
+	// token, for token-authenticated (non-worker-connection) callers such as
+	// the REST alias (adr/agent-processes.md P2). Empty on worker connections.
+	Token string `json:"token,omitempty"`
 }
 
 // HumanRequest is a pending request for human input, surfaced to a client as
@@ -1260,6 +1270,16 @@ func NewWorkerTokenValidateMsg(raw string) Msg {
 	return Msg{Type: TypeWorkerTokenValidate, Text: raw}
 }
 
+// NewWorkerAskMsg raises a human question from an agent-worker child.
+func NewWorkerAskMsg(question string, options []string, parentID string) Msg {
+	return Msg{Type: TypeWorkerAsk, Question: question, Options: options, ParentID: parentID}
+}
+
+// NewWorkerAnswerMsg resolves a worker_ask.
+func NewWorkerAnswerMsg(requestID, answer string) Msg {
+	return Msg{Type: TypeWorkerAnswer, RequestID: requestID, Answer: answer}
+}
+
 // NewAgentImportMsg builds an agent_import from a bundle's raw tar bytes.
 func NewAgentImportMsg(tarBytes []byte) Msg {
 	raw, _ := json.Marshal(AgentImportRequest{TarBase64: base64.StdEncoding.EncodeToString(tarBytes)})
@@ -1303,6 +1323,12 @@ func NewToolCallMsg(tool string, args json.RawMessage, liveState bool) Msg {
 // core-intercepted tools (memory/file/skill/doc) first, then the plugin roster.
 func NewPluginCallMsg(tool string, args json.RawMessage) Msg {
 	return Msg{Type: TypePluginCall, ToolName: tool, ToolInput: args}
+}
+
+// NewToolCallTokenMsg is NewToolCallMsg carrying a scoped worker token, for
+// llm_complete from a token-authenticated non-worker caller (P2 external).
+func NewToolCallTokenMsg(tool string, args json.RawMessage, token string) Msg {
+	return Msg{Type: TypeToolCall, ToolName: tool, ToolInput: args, Token: token}
 }
 
 // NewGoalCreateMsg creates a goal on the operator's behalf. parentID names a

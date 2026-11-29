@@ -132,6 +132,7 @@ Msg {
 | `worker_result` | `id` = board task id (**required**), `text` = result, `status` = `done` \| `failed` \| `timed_out` | an agent-worker child's final answer; the daemon completes the board task and notifies the spawner |
 | `worker_token` | `agent_id` (**required**), (`role`, `timeout_seconds` = ttl) | mint a scoped, short-lived bearer token for API access (adr/agent-processes.md Q5); the raw token is returned once, only its sha256 is stored |
 | `worker_token_validate` | `text` = raw token (**required**) | daemon-side check used by the API bearer auth; reply `text` = JSON `{agent_id, role}` when live, else `error` |
+| `worker_ask` | `question` (**required**), (`options`, `parent_id`) | an agent-worker child raises a human question; answered with `ok`, then the resolution arrives as `worker_answer` on the same connection (adr/agent-processes.md P2) |
 
 `plugin_call` (R-PROTO.5) is the only way to reach a tool without an agent loop; the CLI
 uses it for `nine workflow fail` when the daemon is up and for diagnostics.
@@ -192,6 +193,7 @@ uses it for `nine workflow fail` when the daemon is up and for diagnostics.
 | `agent_import` | `text` = JSON `Agent` | the imported agent, staged (or `error` on a bad bundle / unknown role) |
 | `agent_approve` | `text` = JSON `Agent` | the approved agent, active (or `error` "… not found") |
 | `worker_task` | `agent_id`, `id` = board task id, `system` = assembled system prompt, `text` = task, `role` | one run delivered to a registered agent-worker child (adr/agent-processes.md); register/event/result are answered with `ok` |
+| `worker_answer` | `answer`, (`request_id`) | resolves a `worker_answer`'s ask: the human's answer text |
 
 **Streaming progress** (emitted during a turn, before `response`+`done`):
 

@@ -261,3 +261,70 @@ func TestWorkerTokenRevokedOnConnClose(t *testing.T) {
 	}
 	t.Fatal("token not revoked after worker conn closed")
 }
+
+// A worker_ask from a registered child resolves through HITL and the answer
+// comes back on the same connection as worker_answer
+// (adr/agent-processes.md P2).
+func TestWorkerAskAnswer(t *testing.T) {
+	store, err := memory.Open(filepath.Join(t.TempDir(), "reg.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close() //nolint:errcheck
+	d := newTestDaemon(t)
+	d.registry = store
+	d.store = store
+	d.hitl = NewHITL(store, time.Minute)
+
+	cl, err := protocol.Connect(d.SocketPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cl.Close() //nolint:errcheck
+	if err := cl.RegisterAgentWorker("w3", "executor", "parent-9", 1); err != nil {
+		t.Fatal(err)
+	}
+
+	answerCh := make(chan string, 1)
+	go func() {
+		ans, err := cl.AskWorker("proceed?", []string{"yes", "no"}, "parent-9")
+		if err != nil {
+			answerCh <- "ERR:" + err.Error()
+			return
+		}
+		answerCh <- ans
+	}()
+
+	// Wait for the pending request on a second connection (the first is blocked
+	// in AskWorker's read), then answer it as the parent session would.
+	cl2, err := protocol.Connect(d.SocketPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cl2.Close() //nolint:errcheck
+	var reqs []protocol.PendingQuestion
+	for range 100 {
+		reqs, err = cl2.ListHumanRequests()
+		if err == nil && len(reqs) > 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(reqs) == 0 {
+		t.Fatal("no pending human request from worker_ask")
+	}
+	if reqs[0].AgentID != "w3" {
+		t.Fatalf("pending request owner = %q, want w3 (the asker)", reqs[0].AgentID)
+	}
+	if err := cl2.AnswerHuman("parent-9", reqs[0].ID, "yes"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case ans := <-answerCh:
+		if ans != "yes" {
+			t.Fatalf("answer = %q, want yes", ans)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no worker_answer within 5s")
+	}
+}

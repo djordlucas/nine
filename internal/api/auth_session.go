@@ -145,6 +145,16 @@ func (s *Server) validWorkerToken(tok string) bool {
 	return err == nil
 }
 
+// bearerTokenKey is the request-context key the auth middleware stashes the
+// accepted bearer token under, for endpoints that forward it to the daemon.
+type bearerTokenKey struct{}
+
+// bearerTokenFrom returns the bearer token accepted for this request.
+func bearerTokenFrom(ctx context.Context) string {
+	tok, _ := ctx.Value(bearerTokenKey{}).(string)
+	return tok
+}
+
 // sameOrigin reports whether a browser request came from a page this server
 // served. Browsers always send Origin on a WebSocket handshake and on a
 // cross-origin write, so a cookie request without one is refused too.

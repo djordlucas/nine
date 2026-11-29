@@ -608,6 +608,23 @@ func (c *Client) CallTool(tool string, args json.RawMessage, liveState bool) (st
 	return reply.Text, nil
 }
 
+// CallToolWithToken is CallTool carrying a scoped worker bearer token — used
+// for llm_complete by token-authenticated callers that are not on a registered
+// worker connection (adr/agent-processes.md P2).
+func (c *Client) CallToolWithToken(tool string, args json.RawMessage, token string) (string, error) {
+	if err := c.send(NewToolCallTokenMsg(tool, args, token)); err != nil {
+		return "", err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return "", err
+	}
+	if err := expectReply(reply, TypeToolCall); err != nil {
+		return "", err
+	}
+	return reply.Text, nil
+}
+
 // ListSkills requests the skill catalog: every skill's name, description, tags
 // and source, without its body.
 func (c *Client) ListSkills() ([]SkillInfo, error) {
@@ -1093,6 +1110,34 @@ func (c *Client) ValidateWorkerToken(raw string) (string, error) {
 		return "", fmt.Errorf("daemon: %s", reply.Text)
 	}
 	return reply.Text, nil
+}
+
+// AskWorker raises a human question from an agent-worker child and blocks until
+// the daemon delivers the worker_answer (adr/agent-processes.md P2). parentID
+// owns the pending request; empty lets the child's own agent id own it.
+func (c *Client) AskWorker(question string, options []string, parentID string) (string, error) {
+	if err := c.send(NewWorkerAskMsg(question, options, parentID)); err != nil {
+		return "", err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return "", err
+	}
+	if err := expectReply(reply, TypeOK); err != nil {
+		return "", err
+	}
+	for {
+		m, err := c.recv()
+		if err != nil {
+			return "", err
+		}
+		switch m.Type {
+		case TypeWorkerAnswer:
+			return m.Answer, nil
+		case TypeError:
+			return "", fmt.Errorf("daemon: %s", m.Text)
+		}
+	}
 }
 
 func (c *Client) recv() (Msg, error) {

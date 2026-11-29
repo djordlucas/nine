@@ -223,7 +223,8 @@ type Daemon struct {
 	// task and notifies the spawner when a result arrives.
 	workerMu        sync.Mutex
 	workerConnAgent map[net.Conn]string
-	workerAgentConn map[string]net.Conn
+	workerConns     map[net.Conn]*workerConn
+	workerAgentConn map[string]*workerConn
 	workerPids      map[string]int
 	workerWaits     map[string]chan protocol.WorkerResultReq
 	workerResultFn  func(agentID, taskID, result, status string)
@@ -251,7 +252,8 @@ func New(socketPath string, a Agent, ckpt CheckpointStore) *Daemon {
 		names:           make(map[string]string),
 		startedAt:       time.Now(),
 		workerConnAgent:    make(map[net.Conn]string),
-		workerAgentConn:    make(map[string]net.Conn),
+		workerConns:        make(map[net.Conn]*workerConn),
+		workerAgentConn:    make(map[string]*workerConn),
 		workerPids:         make(map[string]int),
 		workerWaits:        make(map[string]chan protocol.WorkerResultReq),
 		workerDispatchers:  make(map[string]*agent.Dispatcher),
@@ -568,6 +570,7 @@ func (d *Daemon) handleConn(ctx context.Context, conn net.Conn) {
 			delete(d.workerAgentConn, agentID)
 			delete(d.workerDispatchers, agentID)
 		}
+		delete(d.workerConns, conn)
 		d.workerMu.Unlock()
 		if agentID != "" && d.registry != nil {
 			// The worker is gone; its scoped API tokens die with it
@@ -580,6 +583,9 @@ func (d *Daemon) handleConn(ctx context.Context, conn net.Conn) {
 	}()
 	scanner := protocol.NewScanner(conn)
 	enc := json.NewEncoder(conn)
+	d.workerMu.Lock()
+	d.workerConns[conn] = &workerConn{Conn: conn, enc: enc}
+	d.workerMu.Unlock()
 
 	for scanner.Scan() {
 		var msg protocol.Msg
@@ -719,12 +725,14 @@ func (d *Daemon) dispatch(ctx context.Context, conn net.Conn, enc *json.Encoder,
 		d.handleWorkerToken(enc, r)
 	case protocol.WorkerTokenValidateReq:
 		d.handleWorkerTokenValidate(enc, r)
+	case protocol.WorkerAskReq:
+		d.handleWorkerAsk(conn, enc, r)
 
 	case protocol.RolesListReq:
 		d.handleRolesList(enc)
 
 	case protocol.ToolCallReq:
-		d.handleToolCall(conn, enc, r.Tool, r.Args, r.LiveState)
+		d.handleToolCall(conn, enc, r.Tool, r.Args, r.LiveState, r.Token)
 	case protocol.ToolDeleteReq:
 		d.handleToolDelete(enc, r.Tool)
 	case protocol.ToolVersionsReq:

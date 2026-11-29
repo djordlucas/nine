@@ -811,7 +811,7 @@ func (d *Daemon) handleListTools(enc *json.Encoder) {
 // they are rebuilt per turn, which is exactly the next-turn visibility R-TVM.11
 // specifies — but this surface is built once and must not go stale.
 func (d *Daemon) handlePluginCall(ctx context.Context, conn net.Conn, enc *json.Encoder, toolName string, args json.RawMessage) {
-	if !d.toolAllowedOnConn(conn, toolName) {
+	if !d.toolAllowedOnConn(conn, toolName, "") {
 		enc.Encode(protocol.NewErrorMsg("llm_complete is only available to a registered agent-worker connection")) //nolint:errcheck
 		return
 	}
@@ -1192,8 +1192,8 @@ func processInfoOf(s ProcessStatus) protocol.ProcessInfo {
 
 // handleToolCall runs one tool once, for testing: a Go builtin through the
 // core dispatcher, a plugin tool through the manager.
-func (d *Daemon) handleToolCall(conn net.Conn, enc *json.Encoder, tool string, args json.RawMessage, liveState bool) {
-	if !d.toolAllowedOnConn(conn, tool) {
+func (d *Daemon) handleToolCall(conn net.Conn, enc *json.Encoder, tool string, args json.RawMessage, liveState bool, token string) {
+	if !d.toolAllowedOnConn(conn, tool, token) {
 		enc.Encode(protocol.NewErrorMsg("llm_complete is only available to a registered agent-worker connection")) //nolint:errcheck
 		return
 	}

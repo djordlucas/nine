@@ -214,6 +214,7 @@ func TestEveryClientMsgTypeDecodes(t *testing.T) {
 		protocol.TypeWorkerResult:        {ID: "task_1", Text: "done", Status: "done"},
 		protocol.TypeWorkerToken:         {AgentID: "w1", Role: "executor", TimeoutSeconds: 60},
 		protocol.TypeWorkerTokenValidate: {Text: "raw-token"},
+		protocol.TypeWorkerAsk:           {Question: "ok?", Options: []string{"yes", "no"}},
 		protocol.TypePluginInstall:    {Text: `{"files":{"p.toml":""}}`},
 		protocol.TypeSkillCreate:      {Text: `{"name":"s","content":"c"}`},
 		protocol.TypeSkillUpdate:      {ID: "s", Text: `{"content":"c2"}`},

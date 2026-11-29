@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -40,13 +42,28 @@ type WorkerSpawner interface {
 	RegisterWorkerWait(agentID string) <-chan protocol.WorkerResultReq
 }
 
+// workerConn is a registered worker's connection with its encoder guarded by a
+// mutex, so the dispatch loop and out-of-band writers (e.g. a resolved
+// worker_ask) can both send safely.
+type workerConn struct {
+	net.Conn
+	mu  sync.Mutex
+	enc *json.Encoder
+}
+
+func (w *workerConn) write(m protocol.Msg) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.enc.Encode(m) //nolint:errcheck
+}
+
 // handleAgentWorkerRegister binds the connection to the child's agent id,
 // records its pid in the pid registry (swept at boot to reap orphans), and
 // builds the child's role-scoped dispatcher via the builder-wired factory.
 func (d *Daemon) handleAgentWorkerRegister(conn net.Conn, enc *json.Encoder, r protocol.AgentWorkerRegisterReq) {
 	d.workerMu.Lock()
 	d.workerConnAgent[conn] = r.AgentID
-	d.workerAgentConn[r.AgentID] = conn
+	d.workerAgentConn[r.AgentID] = d.workerConns[conn]
 	d.workerPids[r.AgentID] = r.Pid
 	fn := d.workerDispatcherFn
 	d.workerMu.Unlock()
@@ -182,12 +199,13 @@ func (d *Daemon) WorkerRegistered(agentID string) bool {
 // SendWorkerTask delivers one run to a registered agent-worker child.
 func (d *Daemon) SendWorkerTask(agentID, taskID, system, task, role string) error {
 	d.workerMu.Lock()
-	conn := d.workerAgentConn[agentID]
+	wc := d.workerAgentConn[agentID]
 	d.workerMu.Unlock()
-	if conn == nil {
+	if wc == nil {
 		return fmt.Errorf("agent-worker %s is not registered", agentID)
 	}
-	return json.NewEncoder(conn).Encode(protocol.NewWorkerTaskMsg(agentID, taskID, system, task, role))
+	wc.write(protocol.NewWorkerTaskMsg(agentID, taskID, system, task, role))
+	return nil
 }
 
 // RegisterWorkerWait returns a channel that receives the next worker_result
@@ -212,13 +230,20 @@ func (d *Daemon) workerAgentID(conn net.Conn) string {
 // toolAllowedOnConn gates process-only tools by connection: llm_complete is
 // the daemon-side LLM entry point for agent-worker children
 // (adr/agent-processes.md Q1), so it is refused on any connection that has
-// not registered as a worker — the operator plugin_call surface must not
-// become a raw LLM pipe.
-func (d *Daemon) toolAllowedOnConn(conn net.Conn, tool string) bool {
+// neither registered as a worker nor presented a live scoped worker token —
+// the operator plugin_call surface must not become a raw LLM pipe.
+func (d *Daemon) toolAllowedOnConn(conn net.Conn, tool, token string) bool {
 	if tool != llmCompleteToolName {
 		return true
 	}
-	return d.workerAgentID(conn) != ""
+	if d.workerAgentID(conn) != "" {
+		return true
+	}
+	if token != "" && d.registry != nil {
+		_, ok, err := d.registry.WorkerTokenValidate(token)
+		return err == nil && ok
+	}
+	return false
 }
 
 // handleWorkerEvent appends one progress/journal event from an agent-worker
@@ -314,4 +339,42 @@ func (d *Daemon) handleWorkerTokenValidate(enc *json.Encoder, r protocol.WorkerT
 	}
 	raw, _ := json.Marshal(map[string]any{"agent_id": info.AgentID, "role": info.Role})
 	enc.Encode(protocol.NewTextMsg(protocol.TypeWorkerTokenValidate, string(raw))) //nolint:errcheck
+}
+
+// handleWorkerAsk raises a human question on behalf of an agent-worker child:
+// the pending request is owned by the parent session named in the ask (or the
+// child itself when none), so a human watching that session answers it. The
+// daemon replies ok at once and delivers the worker_answer on the same
+// connection when the HITL coordinator resolves it (adr/agent-processes.md P2).
+func (d *Daemon) handleWorkerAsk(conn net.Conn, enc *json.Encoder, r protocol.WorkerAskReq) {
+	agentID := d.workerAgentID(conn)
+	if agentID == "" {
+		enc.Encode(protocol.NewErrorMsg("worker_ask before agent_worker_register")) //nolint:errcheck
+		return
+	}
+	if d.hitl == nil {
+		enc.Encode(protocol.NewErrorMsg("worker_ask: HITL not wired")) //nolint:errcheck
+		return
+	}
+	owner := r.ParentID
+	if owner == "" {
+		owner = agentID
+	}
+	d.workerMu.Lock()
+	wc := d.workerAgentConn[agentID]
+	d.workerMu.Unlock()
+	if wc == nil {
+		enc.Encode(protocol.NewErrorMsg("worker_ask: worker connection gone")) //nolint:errcheck
+		return
+	}
+	slog.Info("worker_ask", "agent_id", agentID, "owner", owner, "question", r.Question)
+	enc.Encode(protocol.NewOKMsg(agentID, "worker_ask")) //nolint:errcheck
+	go func() {
+		ans, err := d.hitl.AskFrom(context.Background(), agentID, owner, "agent-worker (process)", r.Question, r.Options)
+		if err != nil {
+			wc.write(protocol.NewErrorMsg("worker_ask: " + err.Error()))
+			return
+		}
+		wc.write(protocol.NewWorkerAnswerMsg("", ans))
+	}()
 }

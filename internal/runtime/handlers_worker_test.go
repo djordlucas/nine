@@ -22,7 +22,8 @@ func workerTestDaemon(t *testing.T) (*Daemon, *fakeSink, net.Conn, *json.Encoder
 		sink:            sink,
 		sessions:        make(map[string]*AgentWorker),
 		workerConnAgent: make(map[net.Conn]string),
-		workerAgentConn: make(map[string]net.Conn),
+		workerConns:     make(map[net.Conn]*workerConn),
+		workerAgentConn: make(map[string]*workerConn),
 		workerPids:      make(map[string]int),
 		workerWaits:     make(map[string]chan protocol.WorkerResultReq),
 	}

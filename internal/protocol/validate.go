@@ -33,6 +33,7 @@ var (
 	needRequestID = fieldRule{"request_id", func(m Msg) string { return m.RequestID }}
 	needID        = fieldRule{"id", func(m Msg) string { return m.ID }}
 	needEvent     = fieldRule{"event", func(m Msg) string { return string(m.Event) }}
+	needQuestion  = fieldRule{"question", func(m Msg) string { return m.Question }}
 	needPid       = fieldRule{"pid", func(m Msg) string {
 		if m.Pid <= 0 {
 			return ""
@@ -141,6 +142,7 @@ var clientMsgSpecs = map[MsgType]clientMsgSpec{
 	TypeWorkerResult:        {required: []fieldRule{needID}},
 	TypeWorkerToken:         {required: []fieldRule{needAgentID}},
 	TypeWorkerTokenValidate: {required: []fieldRule{needText}},
+	TypeWorkerAsk:           {required: []fieldRule{needQuestion}},
 }
 
 // ValidateClient checks an inbound client message carries what its type needs.
