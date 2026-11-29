@@ -669,6 +669,16 @@ func initSchema(d db) error {
 			updated_at TEXT NOT NULL DEFAULT ` + nowExpr + `
 		)`,
 		`CREATE INDEX IF NOT EXISTS session_index_agent ON session_index (agent_id)`,
+		// worker_tokens backs scoped, short-lived bearer tokens for API access
+		// (adr/agent-processes.md Q5): only the sha256 of the token is stored.
+		`CREATE TABLE IF NOT EXISTS worker_tokens (
+			token_hash TEXT PRIMARY KEY,
+			agent_id   TEXT NOT NULL DEFAULT '',
+			role       TEXT NOT NULL DEFAULT '',
+			expires_at INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL DEFAULT ` + nowExpr + `
+		)`,
+		`CREATE INDEX IF NOT EXISTS worker_tokens_agent ON worker_tokens (agent_id)`,
 	}
 	for _, s := range stmts {
 		if _, err := d.Exec(s); err != nil {

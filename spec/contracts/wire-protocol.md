@@ -130,6 +130,8 @@ Msg {
 | `agent_worker_register` | `agent_id`, `pid` (both **required**), (`role`, `parent_id`) | an `nine agent-worker` child process announces itself on the daemon socket; the connection is bound to `agent_id`, the pid recorded for the boot sweep, and a per-child role-scoped dispatcher built; `parent_id` (the spawning session) owns any approval gates the child raises (adr/agent-processes.md) |
 | `worker_event` | `event` = JSON `Msg` (**required**) | append one progress/journal event from an agent-worker child; `agent_id` is forced from the connection binding, never taken from the payload |
 | `worker_result` | `id` = board task id (**required**), `text` = result, `status` = `done` \| `failed` \| `timed_out` | an agent-worker child's final answer; the daemon completes the board task and notifies the spawner |
+| `worker_token` | `agent_id` (**required**), (`role`, `timeout_seconds` = ttl) | mint a scoped, short-lived bearer token for API access (adr/agent-processes.md Q5); the raw token is returned once, only its sha256 is stored |
+| `worker_token_validate` | `text` = raw token (**required**) | daemon-side check used by the API bearer auth; reply `text` = JSON `{agent_id, role}` when live, else `error` |
 
 `plugin_call` (R-PROTO.5) is the only way to reach a tool without an agent loop; the CLI
 uses it for `nine workflow fail` when the daemon is up and for diagnostics.

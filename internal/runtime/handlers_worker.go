@@ -271,3 +271,47 @@ func (d *Daemon) handleWorkerResult(conn net.Conn, enc *json.Encoder, r protocol
 	}
 	enc.Encode(protocol.NewOKMsg(agentID, "worker_result")) //nolint:errcheck
 }
+
+// defaultWorkerTokenTTL bounds a minted worker token when the request names no
+// ttl (adr/agent-processes.md Q5).
+const defaultWorkerTokenTTL = time.Hour
+
+// handleWorkerToken mints a scoped, short-lived bearer token for API access.
+// The raw token is returned once; only its sha256 is stored in the registry.
+func (d *Daemon) handleWorkerToken(enc *json.Encoder, r protocol.WorkerTokenReq) {
+	if d.registry == nil {
+		enc.Encode(protocol.NewErrorMsg("worker_token: no registry store wired")) //nolint:errcheck
+		return
+	}
+	ttl := time.Duration(r.TTL) * time.Second
+	if ttl <= 0 {
+		ttl = defaultWorkerTokenTTL
+	}
+	raw, err := d.registry.WorkerTokenCreate(r.AgentID, r.Role, ttl)
+	if err != nil {
+		enc.Encode(protocol.NewErrorMsg("worker_token: "+err.Error())) //nolint:errcheck
+		return
+	}
+	enc.Encode(protocol.NewTextMsg(protocol.TypeWorkerToken, raw)) //nolint:errcheck
+}
+
+// handleWorkerTokenValidate reports a raw token's scope as JSON, or an error
+// when it is not a live worker token. The API server's bearer check calls this
+// when the configured [api].auth_token does not match.
+func (d *Daemon) handleWorkerTokenValidate(enc *json.Encoder, r protocol.WorkerTokenValidateReq) {
+	if d.registry == nil {
+		enc.Encode(protocol.NewErrorMsg("worker_token_validate: no registry store wired")) //nolint:errcheck
+		return
+	}
+	info, ok, err := d.registry.WorkerTokenValidate(r.Token)
+	if err != nil {
+		enc.Encode(protocol.NewErrorMsg("worker_token_validate: "+err.Error())) //nolint:errcheck
+		return
+	}
+	if !ok {
+		enc.Encode(protocol.NewErrorMsg("invalid or expired worker token")) //nolint:errcheck
+		return
+	}
+	raw, _ := json.Marshal(map[string]any{"agent_id": info.AgentID, "role": info.Role})
+	enc.Encode(protocol.NewTextMsg(protocol.TypeWorkerTokenValidate, string(raw))) //nolint:errcheck
+}

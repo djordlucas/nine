@@ -142,6 +142,12 @@ type WorkerResultReq struct {
 	Result  string
 	Status  string
 }
+type WorkerTokenReq struct {
+	AgentID string
+	Role    string
+	TTL     int
+}
+type WorkerTokenValidateReq struct{ Token string }
 
 // ToolDeleteReq deletes a tool Nine wrote; any other tool is refused.
 type ToolDeleteReq struct {
@@ -328,6 +334,8 @@ func (AgentApproveReq) Type() MsgType      { return TypeAgentApprove }
 func (AgentWorkerRegisterReq) Type() MsgType { return TypeAgentWorkerRegister }
 func (WorkerEventReq) Type() MsgType         { return TypeWorkerEvent }
 func (WorkerResultReq) Type() MsgType        { return TypeWorkerResult }
+func (WorkerTokenReq) Type() MsgType         { return TypeWorkerToken }
+func (WorkerTokenValidateReq) Type() MsgType { return TypeWorkerTokenValidate }
 func (RolesListReq) Type() MsgType         { return TypeRolesList }
 func (ToolCallReq) Type() MsgType          { return TypeToolCall }
 func (ToolDeleteReq) Type() MsgType        { return TypeToolDelete }
@@ -456,6 +464,10 @@ func DecodeRequest(m Msg) (Request, error) {
 		return WorkerEventReq{Event: m.Event}, nil
 	case TypeWorkerResult:
 		return WorkerResultReq{AgentID: m.AgentID, TaskID: m.ID, Result: m.Text, Status: m.Status}, nil
+	case TypeWorkerToken:
+		return WorkerTokenReq{AgentID: m.AgentID, Role: m.Role, TTL: m.TimeoutSeconds}, nil
+	case TypeWorkerTokenValidate:
+		return WorkerTokenValidateReq{Token: m.Text}, nil
 	case TypeRolesList:
 		return RolesListReq{}, nil
 	case TypeToolDelete:

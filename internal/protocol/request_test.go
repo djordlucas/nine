@@ -212,6 +212,8 @@ func TestEveryClientMsgTypeDecodes(t *testing.T) {
 		protocol.TypeAgentWorkerRegister: {AgentID: "w1", Role: "executor", Pid: 4242},
 		protocol.TypeWorkerEvent:         {Event: json.RawMessage(`{"type":"tool_start"}`)},
 		protocol.TypeWorkerResult:        {ID: "task_1", Text: "done", Status: "done"},
+		protocol.TypeWorkerToken:         {AgentID: "w1", Role: "executor", TimeoutSeconds: 60},
+		protocol.TypeWorkerTokenValidate: {Text: "raw-token"},
 		protocol.TypePluginInstall:    {Text: `{"files":{"p.toml":""}}`},
 		protocol.TypeSkillCreate:      {Text: `{"name":"s","content":"c"}`},
 		protocol.TypeSkillUpdate:      {ID: "s", Text: `{"content":"c2"}`},

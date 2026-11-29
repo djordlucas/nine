@@ -115,6 +115,11 @@ const (
 	TypeAgentWorkerRegister MsgType = "agent_worker_register"
 	TypeWorkerEvent         MsgType = "worker_event"
 	TypeWorkerResult        MsgType = "worker_result"
+	// worker_token mints a scoped, short-lived bearer token for API access
+	// (adr/agent-processes.md Q5): agent_id + role + timeout_seconds = ttl.
+	// worker_token_validate checks one (used by the API server's auth).
+	TypeWorkerToken         MsgType = "worker_token"
+	TypeWorkerTokenValidate MsgType = "worker_token_validate"
 )
 
 // Daemon → client.
@@ -281,6 +286,8 @@ var ClientMsgTypes = []MsgType{
 	TypeAgentWorkerRegister,
 	TypeWorkerEvent,
 	TypeWorkerResult,
+	TypeWorkerToken,
+	TypeWorkerTokenValidate,
 	TypeHumanInputAnswer,
 }
 
@@ -1241,6 +1248,16 @@ func NewWorkerEventMsg(ev Msg) Msg {
 // "timed_out").
 func NewWorkerResultMsg(agentID, taskID, result, status string) Msg {
 	return Msg{Type: TypeWorkerResult, AgentID: agentID, ID: taskID, Text: result, Status: status}
+}
+
+// NewWorkerTokenMsg mints a scoped bearer token; TimeoutSeconds is the ttl.
+func NewWorkerTokenMsg(agentID, role string, ttlSeconds int) Msg {
+	return Msg{Type: TypeWorkerToken, AgentID: agentID, Role: role, TimeoutSeconds: ttlSeconds}
+}
+
+// NewWorkerTokenValidateMsg checks one raw token; Text carries it.
+func NewWorkerTokenValidateMsg(raw string) Msg {
+	return Msg{Type: TypeWorkerTokenValidate, Text: raw}
 }
 
 // NewAgentImportMsg builds an agent_import from a bundle's raw tar bytes.

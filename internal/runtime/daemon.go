@@ -562,12 +562,20 @@ func (d *Daemon) Stop() {
 func (d *Daemon) handleConn(ctx context.Context, conn net.Conn) {
 	defer func() {
 		d.workerMu.Lock()
-		if agentID := d.workerConnAgent[conn]; agentID != "" {
+		agentID := d.workerConnAgent[conn]
+		if agentID != "" {
 			delete(d.workerConnAgent, conn)
 			delete(d.workerAgentConn, agentID)
 			delete(d.workerDispatchers, agentID)
 		}
 		d.workerMu.Unlock()
+		if agentID != "" && d.registry != nil {
+			// The worker is gone; its scoped API tokens die with it
+			// (adr/agent-processes.md §5).
+			if err := d.registry.WorkerTokenRevokeAgent(agentID); err != nil {
+				slog.Warn("revoke worker tokens", "agent_id", agentID, "err", err)
+			}
+		}
 		conn.Close()
 	}()
 	scanner := protocol.NewScanner(conn)
@@ -707,6 +715,10 @@ func (d *Daemon) dispatch(ctx context.Context, conn net.Conn, enc *json.Encoder,
 		d.handleWorkerEvent(conn, enc, r)
 	case protocol.WorkerResultReq:
 		d.handleWorkerResult(conn, enc, r)
+	case protocol.WorkerTokenReq:
+		d.handleWorkerToken(enc, r)
+	case protocol.WorkerTokenValidateReq:
+		d.handleWorkerTokenValidate(enc, r)
 
 	case protocol.RolesListReq:
 		d.handleRolesList(enc)

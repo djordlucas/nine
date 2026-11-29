@@ -1063,6 +1063,38 @@ func (c *Client) SendWorkerResult(taskID, result, status string) error {
 	return expectReply(reply, TypeOK)
 }
 
+// MintWorkerToken mints a scoped, short-lived bearer token for agentID/role
+// (adr/agent-processes.md Q5). Returns the raw token; only its hash is stored.
+func (c *Client) MintWorkerToken(agentID, role string, ttlSeconds int) (string, error) {
+	if err := c.send(NewWorkerTokenMsg(agentID, role, ttlSeconds)); err != nil {
+		return "", err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return "", err
+	}
+	if err := expectReply(reply, TypeWorkerToken); err != nil {
+		return "", err
+	}
+	return reply.Text, nil
+}
+
+// ValidateWorkerToken asks the daemon whether raw is a live worker token; the
+// reply's text is JSON {agent_id, role} when it is.
+func (c *Client) ValidateWorkerToken(raw string) (string, error) {
+	if err := c.send(NewWorkerTokenValidateMsg(raw)); err != nil {
+		return "", err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return "", err
+	}
+	if reply.Type == TypeError {
+		return "", fmt.Errorf("daemon: %s", reply.Text)
+	}
+	return reply.Text, nil
+}
+
 func (c *Client) recv() (Msg, error) {
 	if !c.scanner.Scan() {
 		if err := c.scanner.Err(); err != nil {

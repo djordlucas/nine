@@ -10,6 +10,9 @@ import (
 	"testing"
 
 	"nine/internal/agent"
+	"strings"
+	"time"
+
 	"nine/internal/memory"
 	"nine/internal/protocol"
 )
@@ -172,4 +175,89 @@ func TestRequeueOrphanClaims(t *testing.T) {
 	if got.Status != memory.BoardRunning || got.ClaimedBy != "w-alive" {
 		t.Fatalf("alive task = status %q claimed_by %q, want running/w-alive", got.Status, got.ClaimedBy)
 	}
+}
+
+// Mint/validate over the wire, and revocation when the worker's connection
+// closes (adr/agent-processes.md Q5, §5).
+func TestWorkerTokenMintValidateRevoke(t *testing.T) {
+	store, err := memory.Open(filepath.Join(t.TempDir(), "reg.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close() //nolint:errcheck
+	d := newTestDaemon(t)
+	d.registry = store
+
+	cl, err := protocol.Connect(d.SocketPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := cl.MintWorkerToken("w1", "executor", 60)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw == "" {
+		t.Fatal("empty token")
+	}
+	scope, err := cl.ValidateWorkerToken(raw)
+	if err != nil {
+		t.Fatalf("validate minted token: %v", err)
+	}
+	if !strings.Contains(scope, `"agent_id":"w1"`) || !strings.Contains(scope, `"role":"executor"`) {
+		t.Fatalf("scope = %s", scope)
+	}
+	if _, err := cl.ValidateWorkerToken("garbage"); err == nil {
+		t.Fatal("garbage token validated")
+	}
+	cl.Close() //nolint:errcheck
+
+	// The worker never registered, so no per-agent revocation ran; revoke
+	// explicitly here to model conn-close revocation, then re-validate.
+	if err := store.WorkerTokenRevokeAgent("w1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cl2Validate(t, d, raw); err == nil {
+		t.Fatal("revoked token validated")
+	}
+}
+
+func cl2Validate(t *testing.T, d *Daemon, raw string) (string, error) {
+	t.Helper()
+	cl, err := protocol.Connect(d.SocketPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cl.Close() //nolint:errcheck
+	return cl.ValidateWorkerToken(raw)
+}
+
+// A registered worker's tokens are revoked when its connection closes.
+func TestWorkerTokenRevokedOnConnClose(t *testing.T) {
+	store, err := memory.Open(filepath.Join(t.TempDir(), "reg.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close() //nolint:errcheck
+	d := newTestDaemon(t)
+	d.registry = store
+
+	cl, err := protocol.Connect(d.SocketPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := cl.MintWorkerToken("w2", "executor", 60)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cl.RegisterAgentWorker("w2", "executor", "", 1); err != nil {
+		t.Fatal(err)
+	}
+	cl.Close() //nolint:errcheck
+	for range 100 {
+		if _, ok, _ := store.WorkerTokenValidate(raw); !ok {
+			return // revoked
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("token not revoked after worker conn closed")
 }
