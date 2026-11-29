@@ -41,6 +41,11 @@ func main() {
 		indexerWorkerAndExit()
 	}
 
+	// The supervisor child (P4): consumes supervisor journal events.
+	if supervisorWorkerArgs(os.Args[1:]) {
+		supervisorWorkerAndExit()
+	}
+
 	// API server mode: `nine api serve` starts the HTTP API server as a
 	// separate process that communicates with the daemon via Unix socket.
 	if apiServeArgs(os.Args[1:]) {

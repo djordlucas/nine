@@ -234,6 +234,7 @@ func Assemble(c AssemblyConfig) *Assembly {
 		Supervisor:    supervisor,
 		RoleInfos:      builder.RoleInfos,
 	}, ckpt)
+	supervisor.SetOnPost(daemon.JournalWritten) // wake journal followers on supervisor events (P4 child)
 
 	// Durable session-event journal (adr/event-log.md): every new session worker
 	// writes its full execution trajectory through this async batched sink. The

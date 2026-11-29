@@ -90,12 +90,39 @@ func startInternalAgent(ctx context.Context, cfg *config.Config, store *memory.S
 	daemon.ResolveInstanceName(ctx, cfg.Daemon.InstanceName, store, cfg.BuildProvider())
 
 	// Start the agent builder's main loop in the background, so it can manage agents while the daemon is running.
-	go supervisor.Run(ctx)
+	// P4 (adr/agent-processes.md): with supervisor_process the consumer runs as a
+	// child process instead; producers still journal daemon-side.
+	if cfg.Daemon.SupervisorProcessEnabled() {
+		startSupervisorWorker(cfg)
+	} else {
+		go supervisor.Run(ctx)
+	}
 
 	// Reconcile pre-defined agents declared in nine.toml: seed a config-owned
 	// goal + pursue shell for each, and bring existing ones' definitions in line
 	// with the file (docs/predefined-agents.md).
 	reconcileStandingAgents(ctx, store, daemon, cfg.Process, cfg.Processes.Authoritative)
+}
+
+// startSupervisorWorker spawns `nine supervisor-worker` as a child of this
+// binary and records its pid for the boot sweep (adr/agent-processes.md P4/§5).
+func startSupervisorWorker(cfg *config.Config) {
+	exe, err := os.Executable()
+	if err != nil {
+		slog.Warn("supervisor-worker: os.Executable", "err", err)
+		return
+	}
+	cmd := exec.Command(exe, "supervisor-worker", "--socket", cfg.SocketPath()) //nolint:gosec // exe is this binary
+	if err := cmd.Start(); err != nil {
+		slog.Warn("supervisor-worker: spawn", "err", err)
+		return
+	}
+	proc.WatchProcess(cmd)
+	dir := filepath.Join(filepath.Dir(cfg.SocketPath()), "workers")
+	if err := os.MkdirAll(dir, 0o700); err == nil {
+		_ = os.WriteFile(filepath.Join(dir, "supervisor.pid"), []byte(fmt.Sprintf("%d", cmd.Process.Pid)), 0o600)
+	}
+	slog.Info("supervisor-worker started", "pid", cmd.Process.Pid)
 }
 
 // startIndexerWorker spawns `nine indexer-worker` as a child of this binary and

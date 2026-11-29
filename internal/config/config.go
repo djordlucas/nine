@@ -595,6 +595,10 @@ type DaemonConfig struct {
 	// child process instead of an in-daemon subscriber (adr/agent-processes.md
 	// P4). Default off; requires related_sessions_index and an embedder.
 	RelatedSessionsIndexProcess *bool `toml:"related_sessions_index_process"`
+	// SupervisorProcess runs the supervisor's consumer as a `nine
+	// supervisor-worker` child process instead of an in-daemon goroutine
+	// (adr/agent-processes.md P4). Producers still journal daemon-side. Default off.
+	SupervisorProcess *bool `toml:"supervisor_process"`
 }
 
 // RelatedSessionsIndexEnabled reports whether the related-session indexer and
@@ -607,6 +611,12 @@ func (d DaemonConfig) RelatedSessionsIndexEnabled() bool {
 // process, defaulting to false when the key is unset.
 func (d DaemonConfig) RelatedSessionsIndexProcessEnabled() bool {
 	return d.RelatedSessionsIndexProcess != nil && *d.RelatedSessionsIndexProcess
+}
+
+// SupervisorProcessEnabled reports whether the supervisor's consumer runs as a
+// child process, defaulting to false when the key is unset.
+func (d DaemonConfig) SupervisorProcessEnabled() bool {
+	return d.SupervisorProcess != nil && *d.SupervisorProcess
 }
 
 type PluginsConfig struct {
