@@ -4,11 +4,17 @@ import (
 	"context"
 	"flag"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"nine/internal/agent"
+	ninectx "nine/internal/context"
+	"nine/internal/llm"
+	"nine/internal/memory"
+	"nine/internal/plugin"
 	"nine/internal/protocol"
 )
 
@@ -115,3 +121,72 @@ func TestRunSubAgentProcessNoSpawner(t *testing.T) {
 	}
 }
 
+
+// buildNineTestBinary compiles the real nine binary once per test run, so the
+// eval can spawn a genuine `nine agent-worker` child (Q2 harness,
+// adr/agent-processes.md §7).
+func buildNineTestBinary(t *testing.T) string {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "nine")
+	cmd := exec.Command("go", "build", "-o", bin, "../../cmd/nine")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("build nine: %v\n%s", err, out)
+	}
+	return bin
+}
+
+// TestRunAgentProcessFullStack is the Q2 harness: a real `nine agent-worker`
+// child process runs one run_agent turn against a live daemon — register,
+// worker_task, llm_complete through the daemon's queue, worker_result — and
+// the elapsed time is compared with the in-process goroutine path.
+func TestRunAgentProcessFullStack(t *testing.T) {
+	if testing.Short() {
+		t.Skip("full-stack eval; skip in -short")
+	}
+	store, err := memory.Open(filepath.Join(t.TempDir(), "reg.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close() //nolint:errcheck
+	d := newTestDaemon(t)
+	d.registry = store
+
+	provider := llm.ProviderFunc(func(_ context.Context, _ llm.Request) (llm.Response, error) {
+		return llm.Response{Text: "pong", StopReason: "end_turn"}, nil
+	})
+	b := NewAgentBuilder(AgentBuilderConfig{
+		Loop:                 LoopConfig{Mgr: plugin.NewManager(""), SystemPrompt: "sys", ContextBudget: 100_000},
+		InitialQueue:         llm.NewQueue(provider, 1),
+		SpawnAgentsAsProcess: true,
+	})
+	b.roles = NewRoleRegistry(nil, "executor")
+	b.SetWorkerSpawner(d)
+	d.SetWorkerDispatcherFn(b.WorkerDispatcher)
+	d.ConfigureCoreTools(b.CoreDispatcher())
+	b.SetWorkerBin(buildNineTestBinary(t))
+
+	start := time.Now()
+	res, ok := b.runSubAgentProcess(context.Background(), "parent-1", "say hi", "sub-1", "task-1", Role{Name: "executor", AllTools: true}, "say hi")
+	procElapsed := time.Since(start)
+	if !ok {
+		t.Fatal("process path not taken")
+	}
+	if res.Err != nil {
+		t.Fatalf("process run: %v", res.Err)
+	}
+	if res.Result != "pong" {
+		t.Fatalf("process result = %q, want pong", res.Result)
+	}
+
+	// In-process path for comparison, same fake provider.
+	start = time.Now()
+	got, err := RunSubAgentSync(context.Background(), "sub-2", "say hi", agent.NewLoop(agent.Config{
+		SystemCore: "sys", Priority: llm.PriorityBackground,
+	}, ninectx.New(ninectx.Config{Budget: 100_000}), llm.NewQueue(provider, 1), agent.New()), nil, nil)
+	goroutineElapsed := time.Since(start)
+	if err != nil || got != "pong" {
+		t.Fatalf("goroutine run: got %q err %v", got, err)
+	}
+	t.Logf("Q2 harness: process path %v (spawn+register+task+llm_complete+result), goroutine path %v", procElapsed, goroutineElapsed)
+}
