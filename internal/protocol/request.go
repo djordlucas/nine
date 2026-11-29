@@ -125,6 +125,23 @@ type AgentExportReq struct{ ID string }
 type AgentImportReq struct{ Bundle json.RawMessage }
 type AgentApproveReq struct{ ID string }
 
+// Agent-worker channel (adr/agent-processes.md): an agent-worker child process
+// registers its connection, streams progress/journal events, and delivers its
+// final result. The daemon forces agent_id from the connection binding, so the
+// worker's own agent_id field on worker_event/worker_result is advisory only.
+type AgentWorkerRegisterReq struct {
+	AgentID string
+	Role    string
+	Pid     int
+}
+type WorkerEventReq struct{ Event json.RawMessage }
+type WorkerResultReq struct {
+	AgentID string
+	TaskID  string
+	Result  string
+	Status  string
+}
+
 // ToolDeleteReq deletes a tool Nine wrote; any other tool is refused.
 type ToolDeleteReq struct {
 	Tool string
@@ -307,6 +324,9 @@ func (AgentRunReq) Type() MsgType          { return TypeAgentRun }
 func (AgentExportReq) Type() MsgType       { return TypeAgentExport }
 func (AgentImportReq) Type() MsgType       { return TypeAgentImport }
 func (AgentApproveReq) Type() MsgType      { return TypeAgentApprove }
+func (AgentWorkerRegisterReq) Type() MsgType { return TypeAgentWorkerRegister }
+func (WorkerEventReq) Type() MsgType         { return TypeWorkerEvent }
+func (WorkerResultReq) Type() MsgType        { return TypeWorkerResult }
 func (RolesListReq) Type() MsgType         { return TypeRolesList }
 func (ToolCallReq) Type() MsgType          { return TypeToolCall }
 func (ToolDeleteReq) Type() MsgType        { return TypeToolDelete }
@@ -429,6 +449,12 @@ func DecodeRequest(m Msg) (Request, error) {
 		return AgentImportReq{Bundle: json.RawMessage(m.Text)}, nil
 	case TypeAgentApprove:
 		return AgentApproveReq{ID: m.ID}, nil
+	case TypeAgentWorkerRegister:
+		return AgentWorkerRegisterReq{AgentID: m.AgentID, Role: m.Role, Pid: m.Pid}, nil
+	case TypeWorkerEvent:
+		return WorkerEventReq{Event: m.Event}, nil
+	case TypeWorkerResult:
+		return WorkerResultReq{AgentID: m.AgentID, TaskID: m.ID, Result: m.Text, Status: m.Status}, nil
 	case TypeRolesList:
 		return RolesListReq{}, nil
 	case TypeToolDelete:

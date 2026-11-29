@@ -216,6 +216,16 @@ type Daemon struct {
 
 	subs []*subscribe.Subscription // optional journal subscribers (adr/reactive-events.md)
 
+	// Agent-worker channel (adr/agent-processes.md): spawned `nine agent-worker`
+	// children register on their connection; workerConnAgent binds each
+	// connection to the agent id it registered, workerPids records pids for the
+	// boot sweep, and workerResultFn (wired by the builder) completes the board
+	// task and notifies the spawner when a result arrives.
+	workerMu        sync.Mutex
+	workerConnAgent map[net.Conn]string
+	workerPids      map[string]int
+	workerResultFn  func(agentID, taskID, result, status string)
+
 	mu       sync.RWMutex
 	sessions map[string]*AgentWorker
 	listener net.Listener
@@ -225,13 +235,23 @@ type Daemon struct {
 // disables persistence.
 func New(socketPath string, a Agent, ckpt CheckpointStore) *Daemon {
 	return &Daemon{
-		socketPath: socketPath,
-		agent:      a,
-		ckpt:       ckpt,
-		sessions:   make(map[string]*AgentWorker),
-		names:      make(map[string]string),
-		startedAt:  time.Now(),
+		socketPath:      socketPath,
+		agent:           a,
+		ckpt:            ckpt,
+		sessions:        make(map[string]*AgentWorker),
+		names:           make(map[string]string),
+		startedAt:       time.Now(),
+		workerConnAgent: make(map[net.Conn]string),
+		workerPids:      make(map[string]int),
 	}
+}
+
+// SetWorkerResultFn registers the callback run when an agent-worker child
+// delivers its final result (adr/agent-processes.md §5).
+func (d *Daemon) SetWorkerResultFn(fn func(agentID, taskID, result, status string)) {
+	d.workerMu.Lock()
+	defer d.workerMu.Unlock()
+	d.workerResultFn = fn
 }
 
 // SetEventSink registers the durable session-event journal handed to every new
@@ -513,7 +533,12 @@ func (d *Daemon) Stop() {
 
 // handleConn processes all messages from one client connection.
 func (d *Daemon) handleConn(ctx context.Context, conn net.Conn) {
-	defer conn.Close()
+	defer func() {
+		d.workerMu.Lock()
+		delete(d.workerConnAgent, conn)
+		d.workerMu.Unlock()
+		conn.Close()
+	}()
 	scanner := protocol.NewScanner(conn)
 	enc := json.NewEncoder(conn)
 
@@ -644,6 +669,13 @@ func (d *Daemon) dispatch(ctx context.Context, conn net.Conn, enc *json.Encoder,
 		d.handleAgentImport(enc, r.Bundle)
 	case protocol.AgentApproveReq:
 		d.handleAgentApprove(enc, r.ID)
+
+	case protocol.AgentWorkerRegisterReq:
+		d.handleAgentWorkerRegister(conn, enc, r)
+	case protocol.WorkerEventReq:
+		d.handleWorkerEvent(conn, enc, r)
+	case protocol.WorkerResultReq:
+		d.handleWorkerResult(conn, enc, r)
 
 	case protocol.RolesListReq:
 		d.handleRolesList(enc)

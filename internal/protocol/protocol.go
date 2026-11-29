@@ -106,6 +106,15 @@ const (
 	TypeAgentExport       MsgType = "agent_export"
 	TypeAgentImport       MsgType = "agent_import"
 	TypeAgentApprove      MsgType = "agent_approve"
+
+	// Agent-worker channel (adr/agent-processes.md): a spawned `nine
+	// agent-worker` child connects to the daemon socket and speaks this small
+	// set. register binds the connection to an agent id and pid; worker_event
+	// appends one progress/journal event (agent_id is forced from the binding,
+	// never trusted from the payload); worker_result delivers the final answer.
+	TypeAgentWorkerRegister MsgType = "agent_worker_register"
+	TypeWorkerEvent         MsgType = "worker_event"
+	TypeWorkerResult        MsgType = "worker_result"
 )
 
 // Daemon → client.
@@ -133,6 +142,10 @@ const (
 	TypePlanStart     MsgType = "plan_start"
 	TypePlanEnd       MsgType = "plan_end"
 	TypeNotice        MsgType = "notice"
+
+	// worker_task (daemon → agent-worker child): the run to execute. Text is
+	// the assembled prompt (system prompt + task), ID the board task id.
+	TypeWorkerTask MsgType = "worker_task"
 )
 
 // Status values that qualify a user_turn's outcome, carried in Msg.Status.
@@ -265,6 +278,9 @@ var ClientMsgTypes = []MsgType{
 	TypeAgentExport,
 	TypeAgentImport,
 	TypeAgentApprove,
+	TypeAgentWorkerRegister,
+	TypeWorkerEvent,
+	TypeWorkerResult,
 	TypeHumanInputAnswer,
 }
 
@@ -466,6 +482,13 @@ type Msg struct {
 	// Schedule is goal_create's cadence for a recurring top-level goal: a
 	// duration ("24h") or a cron expression.
 	Schedule string `json:"schedule,omitempty"`
+
+	// agent_worker_register: the child process's pid, recorded in the daemon's
+	// pid registry so a crashed daemon's orphans are swept at boot.
+	Pid int `json:"pid,omitempty"`
+	// worker_event: one progress/journal event as a serialized Msg. The daemon
+	// forces agent_id from the connection's register binding onto it.
+	Event json.RawMessage `json:"event,omitempty"`
 }
 
 // HumanRequest is a pending request for human input, surfaced to a client as
@@ -1181,6 +1204,37 @@ func NewAgentUpdateMsg(id string, patch map[string]any) Msg {
 func NewAgentExportMsg(id string) Msg { return Msg{Type: TypeAgentExport, ID: id} }
 func NewAgentApproveMsg(id string) Msg {
 	return Msg{Type: TypeAgentApprove, ID: id}
+}
+
+// NewAgentWorkerRegisterMsg announces an agent-worker child on its daemon
+// socket connection: the agent id it runs as, its resolved leaf role, and its
+// pid for the daemon's pid registry.
+func NewAgentWorkerRegisterMsg(agentID, role string, pid int) Msg {
+	return Msg{Type: TypeAgentWorkerRegister, AgentID: agentID, Role: role, Pid: pid}
+}
+
+// NewWorkerTaskMsg delivers one run to an agent-worker child: the board task
+// id, the assembled prompt (system prompt + task), and the role.
+func NewWorkerTaskMsg(agentID, taskID, prompt, role string) Msg {
+	return Msg{Type: TypeWorkerTask, AgentID: agentID, ID: taskID, Text: prompt, Role: role}
+}
+
+// NewWorkerEventMsg wraps one progress/journal event for worker_event. The
+// daemon forces agent_id from the connection's register binding onto the
+// event before journaling it.
+func NewWorkerEventMsg(ev Msg) Msg {
+	data, err := json.Marshal(ev)
+	if err != nil {
+		data = nil
+	}
+	return Msg{Type: TypeWorkerEvent, Event: json.RawMessage(data)}
+}
+
+// NewWorkerResultMsg delivers an agent-worker child's final answer: the board
+// task id, the result text, and the outcome status ("done" | "failed" |
+// "timed_out").
+func NewWorkerResultMsg(agentID, taskID, result, status string) Msg {
+	return Msg{Type: TypeWorkerResult, AgentID: agentID, ID: taskID, Text: result, Status: status}
 }
 
 // NewAgentImportMsg builds an agent_import from a bundle's raw tar bytes.

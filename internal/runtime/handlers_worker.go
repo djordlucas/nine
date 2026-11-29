@@ -1,0 +1,81 @@
+package runtime
+
+import (
+	"encoding/json"
+	"log/slog"
+	"net"
+
+	"nine/internal/memory"
+	"nine/internal/protocol"
+)
+
+// Agent-worker channel handlers (adr/agent-processes.md §3): a spawned
+// `nine agent-worker` child connects to the daemon socket, registers its
+// agent id and pid, streams progress events, and delivers its final result.
+// The connection binding set at register is the authority for agent_id on
+// everything the child sends afterward — the payload's own agent_id is never
+// trusted, so a child cannot forge another agent's journal rows.
+
+// handleAgentWorkerRegister binds the connection to the child's agent id and
+// records its pid in the pid registry (swept at boot to reap orphans).
+func (d *Daemon) handleAgentWorkerRegister(conn net.Conn, enc *json.Encoder, r protocol.AgentWorkerRegisterReq) {
+	d.workerMu.Lock()
+	d.workerConnAgent[conn] = r.AgentID
+	d.workerPids[r.AgentID] = r.Pid
+	d.workerMu.Unlock()
+	slog.Info("agent_worker_register", "agent_id", r.AgentID, "role", r.Role, "pid", r.Pid)
+	enc.Encode(protocol.NewOKMsg(r.AgentID, "agent_worker")) //nolint:errcheck
+}
+
+// workerAgentID resolves the agent id a connection registered with, or "" if
+// it never did. worker_event and worker_result refuse unregistered
+// connections rather than trusting the payload's agent_id.
+func (d *Daemon) workerAgentID(conn net.Conn) string {
+	d.workerMu.Lock()
+	defer d.workerMu.Unlock()
+	return d.workerConnAgent[conn]
+}
+
+// handleWorkerEvent appends one progress/journal event from an agent-worker
+// child: forced onto the child's agent id, journaled durably, and fanned out
+// to the agent's live progress stream — the journal is the sink.
+func (d *Daemon) handleWorkerEvent(conn net.Conn, enc *json.Encoder, r protocol.WorkerEventReq) {
+	agentID := d.workerAgentID(conn)
+	if agentID == "" {
+		enc.Encode(protocol.NewErrorMsg("worker_event before agent_worker_register")) //nolint:errcheck
+		return
+	}
+	var ev protocol.Msg
+	if err := json.Unmarshal(r.Event, &ev); err != nil {
+		enc.Encode(protocol.NewErrorMsg("worker_event: invalid event: "+err.Error())) //nolint:errcheck
+		return
+	}
+	ev.AgentID = agentID
+	raw, _ := json.Marshal(ev)
+	if d.sink != nil {
+		d.sink.Append(memory.SessionEvent{
+			AgentID: agentID, Turn: 0, SpanID: "agent-worker", Type: string(ev.Type), Payload: raw,
+		})
+	}
+	d.EmitProgress(agentID, ev)
+	enc.Encode(protocol.NewOKMsg(agentID, "worker_event")) //nolint:errcheck
+}
+
+// handleWorkerResult delivers an agent-worker child's final answer. The
+// builder wires workerResultFn to complete the board task and notify the
+// spawner; the daemon itself journals the outcome.
+func (d *Daemon) handleWorkerResult(conn net.Conn, enc *json.Encoder, r protocol.WorkerResultReq) {
+	agentID := d.workerAgentID(conn)
+	if agentID == "" {
+		enc.Encode(protocol.NewErrorMsg("worker_result before agent_worker_register")) //nolint:errcheck
+		return
+	}
+	slog.Info("worker_result", "agent_id", agentID, "task", r.TaskID, "status", r.Status, "result_len", len(r.Result))
+	d.workerMu.Lock()
+	fn := d.workerResultFn
+	d.workerMu.Unlock()
+	if fn != nil {
+		fn(agentID, r.TaskID, r.Result, r.Status)
+	}
+	enc.Encode(protocol.NewOKMsg(agentID, "worker_result")) //nolint:errcheck
+}

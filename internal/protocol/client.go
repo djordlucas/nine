@@ -1017,6 +1017,51 @@ func expectReply(reply Msg, want MsgType) error {
 
 func (c *Client) send(m Msg) error { return c.enc.Encode(m) }
 
+// Recv reads one daemon→client message. An agent-worker child uses it to wait
+// for its worker_task after registering (adr/agent-processes.md).
+func (c *Client) Recv() (Msg, error) { return c.recv() }
+
+// RegisterAgentWorker announces an agent-worker child on the daemon socket:
+// the agent id it runs as, its resolved leaf role, and its pid for the daemon's
+// pid registry.
+func (c *Client) RegisterAgentWorker(agentID, role string, pid int) error {
+	if err := c.send(NewAgentWorkerRegisterMsg(agentID, role, pid)); err != nil {
+		return err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return err
+	}
+	return expectReply(reply, TypeOK)
+}
+
+// SendWorkerEvent appends one progress/journal event from an agent-worker
+// child. The daemon forces agent_id from the connection's register binding.
+func (c *Client) SendWorkerEvent(ev Msg) error {
+	if err := c.send(NewWorkerEventMsg(ev)); err != nil {
+		return err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return err
+	}
+	return expectReply(reply, TypeOK)
+}
+
+// SendWorkerResult delivers an agent-worker child's final answer for a board
+// task: the result text and the outcome status ("done" | "failed" |
+// "timed_out").
+func (c *Client) SendWorkerResult(taskID, result, status string) error {
+	if err := c.send(NewWorkerResultMsg("", taskID, result, status)); err != nil {
+		return err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return err
+	}
+	return expectReply(reply, TypeOK)
+}
+
 func (c *Client) recv() (Msg, error) {
 	if !c.scanner.Scan() {
 		if err := c.scanner.Err(); err != nil {

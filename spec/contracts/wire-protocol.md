@@ -127,6 +127,9 @@ Msg {
 | `agent_export` | `id` = agent id (**required**) | export the agent as a bundle tar: an `agent.json` manifest plus the agent's own database as `agent.db` |
 | `agent_import` | `text` = JSON `AgentImportRequest { tar_base64 }` (**required**) | import a bundle; the agent is created **staged** and journaled, runnable only after `agent_approve` |
 | `agent_approve` | `id` = agent id (**required**) | approve a staged agent (staged → active), journaled |
+| `agent_worker_register` | `agent_id`, `pid` (both **required**), (`role`) | an `nine agent-worker` child process announces itself on the daemon socket; the connection is bound to `agent_id` and the pid recorded for the boot sweep (adr/agent-processes.md) |
+| `worker_event` | `event` = JSON `Msg` (**required**) | append one progress/journal event from an agent-worker child; `agent_id` is forced from the connection binding, never taken from the payload |
+| `worker_result` | `id` = board task id (**required**), `text` = result, `status` = `done` \| `failed` \| `timed_out` | an agent-worker child's final answer; the daemon completes the board task and notifies the spawner |
 
 `plugin_call` (R-PROTO.5) is the only way to reach a tool without an agent loop; the CLI
 uses it for `nine workflow fail` when the daemon is up and for diagnostics.
@@ -186,6 +189,7 @@ uses it for `nine workflow fail` when the daemon is up and for diagnostics.
 | `agent_export` | `text` = JSON `AgentExportResult` | `{ filename, tar_base64 }`: the bundle tar, base64 |
 | `agent_import` | `text` = JSON `Agent` | the imported agent, staged (or `error` on a bad bundle / unknown role) |
 | `agent_approve` | `text` = JSON `Agent` | the approved agent, active (or `error` "… not found") |
+| `worker_task` | `agent_id`, `id` = board task id, `text` = assembled prompt, `role` | one run delivered to a registered agent-worker child (adr/agent-processes.md); register/event/result are answered with `ok` |
 
 **Streaming progress** (emitted during a turn, before `response`+`done`):
 

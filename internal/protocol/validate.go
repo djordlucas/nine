@@ -32,6 +32,13 @@ var (
 	needToolName  = fieldRule{"tool_name", func(m Msg) string { return m.ToolName }}
 	needRequestID = fieldRule{"request_id", func(m Msg) string { return m.RequestID }}
 	needID        = fieldRule{"id", func(m Msg) string { return m.ID }}
+	needEvent     = fieldRule{"event", func(m Msg) string { return string(m.Event) }}
+	needPid       = fieldRule{"pid", func(m Msg) string {
+		if m.Pid <= 0 {
+			return ""
+		}
+		return "pid"
+	}}
 )
 
 // clientMsgSpec is the ingress contract for one client-sent message type.
@@ -129,6 +136,9 @@ var clientMsgSpecs = map[MsgType]clientMsgSpec{
 	TypeAgentExport: {required: []fieldRule{needID}},
 	TypeAgentImport: {required: []fieldRule{needText}},
 	TypeAgentApprove: {required: []fieldRule{needID}},
+	TypeAgentWorkerRegister: {required: []fieldRule{needAgentID, needPid}},
+	TypeWorkerEvent:         {required: []fieldRule{needEvent}},
+	TypeWorkerResult:        {required: []fieldRule{needID}},
 }
 
 // ValidateClient checks an inbound client message carries what its type needs.
