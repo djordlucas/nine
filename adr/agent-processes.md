@@ -147,10 +147,11 @@ The child receives **paths and a token, not the store and not secrets in argv**:
 path (it re-reads `nine.toml` for the API address and non-secret settings), plus a
 credential via environment — never argv, which `ps` exposes. Because its LLM calls go
 through the daemon, the child never needs provider API keys at all; they stay in the
-daemon's config. Two options for the credential, decided at P1 (Q5): a scoped, short-lived
-bearer token the daemon mints for the child (new, small), or the daemon's Unix-socket wire
-protocol, where socket file permissions are the authentication — the same trust the
-`nine api serve` process already runs under.
+daemon's config. The credential is a **scoped, short-lived bearer token the daemon mints
+per child** (Q5, decided): it carries the child's role scope and an expiry. The daemon's
+Unix-socket wire protocol remains a fallback for first-party callers, where socket file
+permissions are the authentication — the same trust the `nine api serve` process already
+runs under.
 
 ## 7. Phasing
 
@@ -160,6 +161,10 @@ protocol, where socket file permissions are the authentication — the same trus
 | P2 | HITL submit/poll over REST (`POST /questions` + poll/SSE) so gated sub-agents work as processes | unchanged |
 | P3 | Detached board workers (`wait=false`, board-claimed tasks) as long-lived child processes | unchanged |
 | P4 | Split more things — each a child process that is only an API client of the daemon: standing-agent supervisor, embedder/indexer, MCP bridge | unchanged |
+
+The `[agents] spawn` default flips from `"goroutine"` to `"process"` only after the P1
+eval passes the Q2 criterion (LLM-call queueing not worsened); until then it stays
+`"goroutine"`.
 
 Tests: the sub-agent tests in `internal/runtime/protocol_test.go` run in-process loops;
 P1 adds a harness flag to run them against the process path, using `internal/replay` to
@@ -185,23 +190,28 @@ record and replay child traffic.
   all stay single-owner, and provider credentials never leave the daemon's config. The
   rejected alternatives are in §8. Remaining measurement is under Q2: prompt payloads now
   cross HTTP per call.
-- **Q2 — cost.** Process spawn plus one HTTP/MCP round-trip per store operation and per
-  LLM call. Mitigations: streamable-MCP session reuse, batched `POST /events` (the
-  `eventsink` already coalesces), few memory reads per turn, small leaf-role contexts
-  (`adr/deferred-tool-schemas.md`). Measured at P1.
-- **Q3 — concurrency cap.** `run_agents` with N tasks spawns N processes; the over-cap
-  pattern from `internal/runtime/jobs.go:115` (reject or queue beyond a limit) applies.
+- **Q2 — cost. Decided criterion: LLM latency only.** The acceptance test for process mode
+  is that an `llm_complete` call from a child queues no worse than from an in-process
+  worker; spawn and store-op RPC overhead is measured at P1 without a hard threshold.
+  Mitigations: streamable-MCP session reuse, batched `POST /events` (the `eventsink`
+  already coalesces), few memory reads per turn, small leaf-role contexts
+  (`adr/deferred-tool-schemas.md`).
+- **Q3 — concurrency cap. Decided: tie to the existing knob.** Concurrent agent-worker
+  children share `cfg.Tools.JobWorkers` with plugin jobs, so one cap governs all spawned
+  work; beyond it, the over-cap pattern from `internal/runtime/jobs.go:115` applies
+  (reject or queue).
 - **Q4 — mixed-version children.** A `nine agent-worker` child is the same binary as the
   daemon (spawned from `os.Executable`), so versions cannot diverge within an install.
-- **Q5 — child credential.** Scoped short-lived bearer token minted by the daemon (uniform
-  with every other API client, but new auth machinery) vs the Unix-socket wire where file
-  permissions authenticate (zero new machinery, but a second transport). Decided at P1.
+- **Q5 — child credential. Decided: scoped minted token.** The daemon mints a short-lived,
+  role-scoped bearer token per child and passes it via environment (never argv). Uniform
+  with every other API client; the Unix-socket wire (file-permission auth) stays a
+  fallback for first-party callers, not the child path.
 
 ## Limits
 
 | Limit | Detail |
 |---|---|
-| Proposed, not built | Nothing here changes default behavior; `[agents] spawn` defaults to `"goroutine"` in every phase until flipped |
+| Proposed, not built | Nothing changes until P1 ships; `[agents] spawn` defaults to `"goroutine"` and flips to `"process"` only after the P1 eval passes the Q2 criterion |
 | New public endpoints | `POST /events`, `POST /questions` and the `llm_complete` MCP tool widen the API surface and the OpenAPI document; they ship with docs and contract tests per `AGENT.md` |
 | RPC per store operation and per LLM call | Every memory/journal/board access and every prompt crosses HTTP until Q2 is measured; the event sink's batching and MCP session reuse are the main mitigations |
 | Daemon is the single point for shared state | Store access, progress, approvals and LLM calls all route through the daemon; a daemon exit strands children (the boot sweep reaps them) |
