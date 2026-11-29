@@ -223,7 +223,9 @@ type Daemon struct {
 	// task and notifies the spawner when a result arrives.
 	workerMu        sync.Mutex
 	workerConnAgent map[net.Conn]string
+	workerAgentConn map[string]net.Conn
 	workerPids      map[string]int
+	workerWaits     map[string]chan protocol.WorkerResultReq
 	workerResultFn  func(agentID, taskID, result, status string)
 
 	mu       sync.RWMutex
@@ -242,9 +244,15 @@ func New(socketPath string, a Agent, ckpt CheckpointStore) *Daemon {
 		names:           make(map[string]string),
 		startedAt:       time.Now(),
 		workerConnAgent: make(map[net.Conn]string),
+		workerAgentConn: make(map[string]net.Conn),
 		workerPids:      make(map[string]int),
+		workerWaits:     make(map[string]chan protocol.WorkerResultReq),
 	}
 }
+
+// SocketPath returns the daemon's unix socket path (adr/agent-processes.md:
+// the spawner hands it to each agent-worker child).
+func (d *Daemon) SocketPath() string { return d.socketPath }
 
 // SetWorkerResultFn registers the callback run when an agent-worker child
 // delivers its final result (adr/agent-processes.md §5).
@@ -535,7 +543,10 @@ func (d *Daemon) Stop() {
 func (d *Daemon) handleConn(ctx context.Context, conn net.Conn) {
 	defer func() {
 		d.workerMu.Lock()
-		delete(d.workerConnAgent, conn)
+		if agentID := d.workerConnAgent[conn]; agentID != "" {
+			delete(d.workerConnAgent, conn)
+			delete(d.workerAgentConn, agentID)
+		}
 		d.workerMu.Unlock()
 		conn.Close()
 	}()

@@ -22,7 +22,9 @@ func workerTestDaemon(t *testing.T) (*Daemon, *fakeSink, net.Conn, *json.Encoder
 		sink:            sink,
 		sessions:        make(map[string]*AgentWorker),
 		workerConnAgent: make(map[net.Conn]string),
+		workerAgentConn: make(map[string]net.Conn),
 		workerPids:      make(map[string]int),
+		workerWaits:     make(map[string]chan protocol.WorkerResultReq),
 	}
 	// net.Pipe is synchronous: drain the client end so the daemon's
 	// enc.Encode replies do not block.

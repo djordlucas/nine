@@ -53,6 +53,10 @@ func (w *Watch) Exited() bool {
 	}
 }
 
+// Done closes when the process has exited and been reaped; selectable, unlike
+// Wait, so a supervisor can watch for a crash alongside other channels.
+func (w *Watch) Done() <-chan struct{} { return w.done }
+
 // Wait blocks until the process exits and returns the Wait result.
 func (w *Watch) Wait() error {
 	<-w.done

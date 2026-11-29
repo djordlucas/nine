@@ -99,6 +99,9 @@ type AssemblyConfig struct {
 	PlanMode           string
 	DefaultLeafRole    string
 	MaxDelegationDepth int
+	// SpawnAgentsAsProcess mirrors [agents].spawn = "process"
+	// (adr/agent-processes.md): sub-agent runs exec agent-worker children.
+	SpawnAgentsAsProcess bool
 	MaxRunning         int // [processes] max_running
 	// ProcessBudget is [processes] budget; zero fields take the defaults.
 	ProcessBudget config.BudgetConfig
@@ -212,8 +215,9 @@ func Assemble(c AssemblyConfig) *Assembly {
 		GateSubAgents:      c.GateSubAgents,
 		PlanApproval:       c.PlanApproval,
 		PlanMode:           c.PlanMode,
-		DefaultLeafRole:    c.DefaultLeafRole,
-		MaxDelegationDepth: c.MaxDelegationDepth,
+		DefaultLeafRole:      c.DefaultLeafRole,
+		MaxDelegationDepth:   c.MaxDelegationDepth,
+		SpawnAgentsAsProcess: c.SpawnAgentsAsProcess,
 	})
 
 	// The daemon resolves each session's role from its plan profile and passes it
@@ -285,6 +289,7 @@ func Assemble(c AssemblyConfig) *Assembly {
 	}
 
 	daemon.SetSubAgentLister(builder.SubAgents)
+	builder.SetWorkerSpawner(daemon) // adr/agent-processes.md: [agents].spawn = "process"
 	daemon.SetQueueStatFn(builder.QueueDepth)
 	daemon.ConfigureRoles(builder.Roles())
 	if router != nil {

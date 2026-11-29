@@ -54,6 +54,10 @@ type Config struct {
 	// process that communicates with the daemon via Unix socket.
 	API APIConfig `toml:"api"`
 
+	// Agents is the `[agents]` table: how sub-agent loops are spawned
+	// (adr/agent-processes.md).
+	Agents AgentsConfig `toml:"agents"`
+
 	// Bootstrap is the `[bootstrap]` table: a declarative self-model seeded on
 	// first boot (adr/personality-pattern.md §4). It exists so a packaged
 	// instance starts knowing who it is, rather than starting as generic Nine and
@@ -713,6 +717,17 @@ func (c *Config) GenesisReady() error {
 // Nine's functionality (spec/contracts/api.md). The API runs as a separate
 // process that communicates with the daemon via Unix socket, providing feature
 // parity with the CLI over HTTP/REST.
+// AgentsConfig is the `[agents]` table (adr/agent-processes.md).
+type AgentsConfig struct {
+	// Spawn is how sub-agent loops are spawned: "goroutine" (the default; the
+	// loop runs in-process) or "process" (one `nine agent-worker` child OS
+	// process per run, supervised by the daemon).
+	Spawn string `toml:"spawn"`
+}
+
+// SpawnProcess reports whether [agents].spawn = "process".
+func (a AgentsConfig) SpawnProcess() bool { return a.Spawn == "process" }
+
 type APIConfig struct {
 	// Enabled starts the API server. Off by default; when off, `nine api serve`
 	// still works but the daemon does not start it automatically.
@@ -1085,6 +1100,11 @@ func warnUndecoded(path string, md toml.MetaData) {
 // [plugin.<name>.settings] key names and value types (docs/plugin-capabilities.md
 // §3); it is the natural home for future cross-field checks.
 func (cfg *Config) Validate() error {
+	switch cfg.Agents.Spawn {
+	case "", "goroutine", "process":
+	default:
+		return fmt.Errorf("[agents].spawn must be \"goroutine\" or \"process\", got %q", cfg.Agents.Spawn)
+	}
 	for name, entry := range cfg.Plugin {
 		if _, err := pluginSettingsEnv(name, entry.Settings); err != nil {
 			return err

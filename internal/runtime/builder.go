@@ -152,6 +152,11 @@ type AgentBuilderConfig struct {
 	// the analysis pass; "always" thinks on every inner call; "plan-only" is the
 	// default plan-then-execute.
 	PlanMode string
+
+	// SpawnAgentsAsProcess is [agents].spawn = "process" (adr/agent-processes.md):
+	// sub-agent runs exec `nine agent-worker` child processes instead of running
+	// in-process. False ("goroutine") is the default.
+	SpawnAgentsAsProcess bool
 }
 
 // AgentBuilder builds configured agent loops. It owns sub-agent tracking and
@@ -171,6 +176,12 @@ type AgentBuilder struct {
 	sessions     atomic.Pointer[agent.SessionControl]
 	sqlReader    atomic.Pointer[agent.SQLReader]
 	emitProgress atomic.Pointer[func(agentID string, msg protocol.Msg)]
+	// workerSpawner is the daemon's worker-spawner surface, wired by assembly;
+	// nil in tests, which then always take the in-process path.
+	workerSpawner atomic.Pointer[WorkerSpawner]
+	// workerBin is the binary exec'd for an agent-worker child; empty means
+	// os.Executable(). SetWorkerBin overrides it for tests.
+	workerBin string
 
 	// sink journals each delegated sub-agent's own execution trajectory under its
 	// ID, so `nine trace --sub-agents` can nest it beneath the parent. nil = off.
@@ -967,6 +978,36 @@ func (f *AgentBuilder) registerSubAgentTools(d *agent.Dispatcher, lc LoopConfig,
 				msg.Role = leaf.Name
 			}
 			f.emitProgressEvent(parentID, msg)
+		}
+		// [agents].spawn = "process": the sub-agent runs as a `nine agent-worker`
+		// child process (adr/agent-processes.md); otherwise the in-process loop.
+		if f.cfg.SpawnAgentsAsProcess {
+			if res, ok := f.runSubAgentProcess(ctx, task, subID, taskID, leaf, prompt); ok {
+				removeSubAgent()
+				status := "done"
+				switch {
+				case errors.Is(res.Err, context.DeadlineExceeded):
+					status = "timed_out"
+				case res.Err != nil:
+					status = "failed"
+				}
+				if bc != nil && taskID != "" {
+					if res.Err == nil {
+						_, ferr := bc.Complete(subID, taskID, res.Result)
+						if ferr != nil {
+							slog.Warn("board: complete run", "task", taskID, "err", ferr)
+						}
+					} else {
+						_, ferr := bc.Fail(subID, taskID, res.Err.Error())
+						if ferr != nil {
+							slog.Warn("board: fail run", "task", taskID, "err", ferr)
+						}
+					}
+				}
+				slog.Info("sub_agent_end", "sub_id", subID, "status", status, "mode", "process", "elapsed_ms", time.Since(spawnStart).Milliseconds())
+				f.emitProgressEvent(parentID, protocol.NewSubAgentEndMsg(parentID, subID, task, status, leaf.Name))
+				return res
+			}
 		}
 		result, err := RunSubAgentSync(ctx, subID, prompt, f.build(subID, leaf, depthGuard-1, f.subGate(gate, leaf.Name, task), nil), f.sink, subProgress)
 		removeSubAgent()

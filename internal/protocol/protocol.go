@@ -489,6 +489,8 @@ type Msg struct {
 	// worker_event: one progress/journal event as a serialized Msg. The daemon
 	// forces agent_id from the connection's register binding onto it.
 	Event json.RawMessage `json:"event,omitempty"`
+	// worker_task: the assembled system prompt; text carries the task itself.
+	System string `json:"system,omitempty"`
 }
 
 // HumanRequest is a pending request for human input, surfaced to a client as
@@ -1214,9 +1216,9 @@ func NewAgentWorkerRegisterMsg(agentID, role string, pid int) Msg {
 }
 
 // NewWorkerTaskMsg delivers one run to an agent-worker child: the board task
-// id, the assembled prompt (system prompt + task), and the role.
-func NewWorkerTaskMsg(agentID, taskID, prompt, role string) Msg {
-	return Msg{Type: TypeWorkerTask, AgentID: agentID, ID: taskID, Text: prompt, Role: role}
+// id, the assembled system prompt, the task as the user turn, and the role.
+func NewWorkerTaskMsg(agentID, taskID, system, task, role string) Msg {
+	return Msg{Type: TypeWorkerTask, AgentID: agentID, ID: taskID, System: system, Text: task, Role: role}
 }
 
 // NewWorkerEventMsg wraps one progress/journal event for worker_event. The

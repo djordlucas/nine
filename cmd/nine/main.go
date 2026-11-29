@@ -28,6 +28,13 @@ func main() {
 		serveMCPAndExit(name)
 	}
 
+	// An agent-worker child runs one sub-agent loop as a separate process and
+	// speaks only to the daemon socket (adr/agent-processes.md). Dispatch it
+	// before the logger and config like the MCP-serving child above.
+	if agentWorkerArgs(os.Args[1:]) {
+		agentWorkerAndExit()
+	}
+
 	// API server mode: `nine api serve` starts the HTTP API server as a
 	// separate process that communicates with the daemon via Unix socket.
 	if apiServeArgs(os.Args[1:]) {

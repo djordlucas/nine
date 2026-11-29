@@ -189,7 +189,7 @@ uses it for `nine workflow fail` when the daemon is up and for diagnostics.
 | `agent_export` | `text` = JSON `AgentExportResult` | `{ filename, tar_base64 }`: the bundle tar, base64 |
 | `agent_import` | `text` = JSON `Agent` | the imported agent, staged (or `error` on a bad bundle / unknown role) |
 | `agent_approve` | `text` = JSON `Agent` | the approved agent, active (or `error` "… not found") |
-| `worker_task` | `agent_id`, `id` = board task id, `text` = assembled prompt, `role` | one run delivered to a registered agent-worker child (adr/agent-processes.md); register/event/result are answered with `ok` |
+| `worker_task` | `agent_id`, `id` = board task id, `system` = assembled system prompt, `text` = task, `role` | one run delivered to a registered agent-worker child (adr/agent-processes.md); register/event/result are answered with `ok` |
 
 **Streaming progress** (emitted during a turn, before `response`+`done`):
 
