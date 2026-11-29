@@ -6192,6 +6192,7 @@ components:
         think:
           type: boolean
     LLMMessage:
+      description: One chat message (adr/agent-processes.md P2).
       type: object
       required: [role]
       properties:
@@ -6209,6 +6210,7 @@ components:
           items:
             $ref: '#/components/schemas/LLMToolResult'
     LLMToolCall:
+      description: One tool call the model requested in a completion.
       type: object
       required: [id, name]
       properties:
@@ -6219,6 +6221,7 @@ components:
         input:
           type: object
     LLMToolResult:
+      description: The result fed back for one tool call.
       type: object
       required: [tool_call_id, content]
       properties:
@@ -6229,6 +6232,7 @@ components:
         is_error:
           type: boolean
     LLMToolDef:
+      description: One tool definition offered to the model in a completion.
       type: object
       required: [name]
       properties:
@@ -6256,6 +6260,7 @@ components:
         usage:
           $ref: '#/components/schemas/LLMUsage'
     LLMUsage:
+      description: Token usage of one completion.
       type: object
       properties:
         input_tokens:
