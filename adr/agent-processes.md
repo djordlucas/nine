@@ -106,6 +106,14 @@ serves: REST /api/v1/* · MCP /api/v1/mcp · SSE /api/v1/events
   `POST /questions` (HITL submit) and the `llm_complete` MCP tool, per the wire-contract
   rule in `AGENT.md` (Msg fields, client method, daemon dispatch, handler,
   `spec/contracts`). Incompatible changes bump `plugin.ProtocolVersion`.
+- **Transport rule.** MCP carries tool-shaped calls only — the core tools and
+  `llm_complete`, which rides MCP not because it is an LLM call but because from the
+  child's side it is just another tool call (role-gated via `tools/call`, one client, one
+  session). REST carries daemon mechanics: state CRUD (memory, board, notifications), HITL
+  submit/poll, and the `POST /events` journal sink; its streamed chunks come back as
+  journal events. The child's own lifecycle API (run/status/result/cancel) is Unix-socket
+  HTTP, never TCP. A REST alias for `llm_complete` is deferred to P2, for non-MCP external
+  clients only — not a second internal path.
 
 ## 4. What crosses the boundary — and what does not
 
