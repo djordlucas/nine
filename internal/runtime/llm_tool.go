@@ -8,6 +8,7 @@ import (
 
 	"nine/internal/agent"
 	"nine/internal/llm"
+	"nine/internal/protocol"
 )
 
 // llmCompleteArgs is the wire shape of the llm_complete tool's input: an
@@ -25,6 +26,14 @@ type llmCompleteArgs struct {
 // child processes. The daemon refuses it on connections that have not
 // registered as a worker (see handlePluginCall/handleToolCall).
 const llmCompleteToolName = "llm_complete"
+
+// llmChunkJournal is carried in the context of an llm_complete dispatch: the
+// daemon's handleToolCall sets it for registered worker connections so streamed
+// chunks are journaled under the calling worker's agent id (adr/agent-processes.md
+// §3: chunks come back as journal events).
+type llmChunkJournal func(msg protocol.Msg)
+
+type llmChunkJournalKey struct{}
 
 // registerLLMCompleteTool wires llm_complete onto d: the request enters the
 // daemon's single llm.Queue, so the concurrency cap, rate-limit backoff and
@@ -44,10 +53,19 @@ func registerLLMCompleteTool(d *agent.Dispatcher, queue func() *llm.Queue) {
 		if len(a.Messages) == 0 {
 			return "", errors.New("llm_complete: messages is required")
 		}
-		resp, err := q.Submit(ctx, 0, llm.Request{
+		req := llm.Request{
 			System: a.System, Messages: a.Messages, Tools: a.Tools,
 			MaxTokens: a.MaxTokens, Think: a.Think,
-		})
+		}
+		// Streamed chunks cannot ride the request/response reply; journal them
+		// as events under the calling worker's agent id when the daemon set a
+		// journaller in the context (worker connections).
+		if j, _ := ctx.Value(llmChunkJournalKey{}).(llmChunkJournal); j != nil {
+			agentID, _ := ctx.Value(workerAgentIDKey{}).(string)
+			req.OnChunk = func(chunk string) { j(protocol.NewResponseChunkMsg(agentID, chunk)) }
+			req.OnThinkingChunk = func(chunk string) { j(protocol.NewThinkingChunkMsg(agentID, chunk)) }
+		}
+		resp, err := q.Submit(ctx, 0, req)
 		if err != nil {
 			return "", err
 		}
@@ -58,3 +76,7 @@ func registerLLMCompleteTool(d *agent.Dispatcher, queue func() *llm.Queue) {
 		return string(out), nil
 	})
 }
+
+// workerAgentIDKey carries the registered worker's agent id through a tool_call
+// dispatch (set by handleToolCall).
+type workerAgentIDKey struct{}

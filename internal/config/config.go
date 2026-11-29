@@ -743,6 +743,10 @@ type AgentsConfig struct {
 	// loop runs in-process) or "process" (one `nine agent-worker` child OS
 	// process per run, supervised by the daemon).
 	Spawn string `toml:"spawn"`
+	// MaxMemoryMB caps each agent-worker child's address space via
+	// RLIMIT_AS (adr/agent-processes.md, Limits: resource caps). 0 (the
+	// default) sets no cap. Only meaningful with spawn = "process".
+	MaxMemoryMB int `toml:"max_memory_mb"`
 }
 
 // SpawnProcess reports whether [agents].spawn = "process".
@@ -1124,6 +1128,9 @@ func (cfg *Config) Validate() error {
 	case "", "goroutine", "process":
 	default:
 		return fmt.Errorf("[agents].spawn must be \"goroutine\" or \"process\", got %q", cfg.Agents.Spawn)
+	}
+	if cfg.Agents.MaxMemoryMB < 0 {
+		return fmt.Errorf("[agents].max_memory_mb must be >= 0, got %d", cfg.Agents.MaxMemoryMB)
 	}
 	for name, entry := range cfg.Plugin {
 		if _, err := pluginSettingsEnv(name, entry.Settings); err != nil {

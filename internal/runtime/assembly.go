@@ -102,6 +102,8 @@ type AssemblyConfig struct {
 	// SpawnAgentsAsProcess mirrors [agents].spawn = "process"
 	// (adr/agent-processes.md): sub-agent runs exec agent-worker children.
 	SpawnAgentsAsProcess bool
+	// WorkerMaxMemoryMB mirrors [agents].max_memory_mb.
+	WorkerMaxMemoryMB int64
 	MaxRunning         int // [processes] max_running
 	// ProcessBudget is [processes] budget; zero fields take the defaults.
 	ProcessBudget config.BudgetConfig
@@ -218,6 +220,7 @@ func Assemble(c AssemblyConfig) *Assembly {
 		DefaultLeafRole:      c.DefaultLeafRole,
 		MaxDelegationDepth:   c.MaxDelegationDepth,
 		SpawnAgentsAsProcess: c.SpawnAgentsAsProcess,
+		WorkerMaxMemoryMB:    c.WorkerMaxMemoryMB,
 	})
 
 	// The daemon resolves each session's role from its plan profile and passes it

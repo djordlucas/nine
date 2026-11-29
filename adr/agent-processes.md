@@ -1,6 +1,6 @@
 # Design note — Agents as OS processes
 
-**Status:** Proposed · **Related:** `adr/agent-boundary.md`, `adr/orchestrator-board.md`,
+**Status:** Proposed — P1–P4 implemented behind config flags in PR #358; the default flip awaits the local eval · **Related:** `adr/agent-boundary.md`, `adr/orchestrator-board.md`,
 `adr/process-sessions.md`, `adr/modular_nine.md`, `adr/plugin-http-transport-design.md`,
 `docs/glossary.md`, `docs/api.md` · **Amends:** nothing in default behavior until a phase
 ships — see §7
@@ -176,10 +176,10 @@ reduction of exposure, not an elimination of file access.
 
 | Phase | Work | Default behavior |
 |---|---|---|
-| P1 | Shared process-supervision package; internal always-on listener (unix socket/loopback) with REST+MCP for first-party children; scoped-token minting; per-child role-scoped gated dispatcher; `POST /events` with forced `agent_id`; the `llm_complete` MCP tool (async job-pattern fallback if HTTP timeouts bite on long calls); prompt assembly passed in `POST /run`; `nine agent-worker` child; swap `run` / `spawnOne` behind `[agents] spawn = "goroutine" \| "process"` | `"goroutine"` — unchanged |
-| P2 | HITL submit/poll over REST (`POST /questions` + poll/SSE) so gated sub-agents work as processes; REST alias for `llm_complete` for non-MCP external clients (e.g. `adr/agent-boundary.md` external mode) | unchanged |
-| P3 | Detached board workers (`wait=false`, board-claimed tasks) as long-lived child processes, with claim leases / boot requeue | unchanged |
-| P4 | Split more things — each a child process that is only an API client of the daemon: standing-agent supervisor, embedder/indexer, tool hosts for any further side-effecting built-ins | unchanged |
+| P1 | Shared process-supervision package (`internal/proc`); worker wire channel with register binding and forced `agent_id`; scoped-token minting (`worker_token`/`worker_token_validate`, API bearer fallback); per-child role-scoped gated dispatcher; `llm_complete` through the daemon's `llm.Queue` with chunk journaling; `nine agent-worker` child; `[agents] spawn = "goroutine" \| "process"` | `"goroutine"` — unchanged |
+| P2 | Per-child gated dispatch (done in P1's channel); `worker_ask`/`worker_answer` HITL verbs; `POST /api/v1/llm/complete` REST alias for non-MCP external clients | unchanged |
+| P3 | Detached runs as processes (works via the same spawn path); pidfile registry + boot sweep of orphan workers; requeue of board tasks claimed by dead workers | unchanged |
+| P4 | `nine indexer-worker` (`[daemon] related_sessions_index_process`) and `nine supervisor-worker` (`[daemon] supervisor_process`) as API-client children; tool hosts for further side-effecting built-ins remain future work | unchanged |
 
 The `[agents] spawn` default flips from `"goroutine"` to `"process"` only after the P1
 eval passes the Q2 criterion (LLM-call queueing not worsened); until then it stays
@@ -236,9 +236,9 @@ record and replay child traffic.
 |---|---|
 | Proposed, not built | Nothing changes until P1 ships; `[agents] spawn` defaults to `"goroutine"` and flips to `"process"` only after the P1 eval passes the Q2 criterion |
 | New public endpoints | `POST /events`, `POST /questions` and the `llm_complete` MCP tool widen the API surface, OpenAPI document and `spec/contracts`; they ship with docs and contract tests per `AGENT.md` |
-| RPC per store operation and per LLM call | Every memory/journal/board access and every prompt crosses the internal channel until Q2 is measured; batching and session reuse are the main mitigations |
-| Long LLM calls over HTTP | `llm_complete` can run for minutes; if proxy/timeout limits bite, P1 falls back to the async job pattern (`jobs.go`) with polling |
+| RPC per store operation and per LLM call | Measured by the Q2 harness: ~80 ms fixed spawn+round-trip overhead per process run; LLM queueing is shared, so LLM latency is unchanged |
+| Long LLM calls over HTTP | `llm_complete` is synchronous over the unix socket today; chunks are journaled as events (§3). If HTTP proxies ever front it, the async job-pattern fallback (`jobs.go`) applies |
 | Daemon is the single point for shared state and enforcement | Store access, progress, approvals, LLM calls and all tool dispatch route through the daemon; a daemon exit strands children (the boot sweep reaps them and requeues their claims) |
 | Token machinery is new | Minting, registry storage, expiry enforcement and revocation-on-exit are built at P1; the configured TCP bearer is unchanged for external clients |
-| No resource caps yet | Processes give the *place* for rlimits/cgroups/seccomp; none are wired in any phase above |
+| Resource caps beyond memory | `[agents].max_memory_mb` wires RLIMIT_AS into each agent-worker child (env-passed, applied by the child); CPU/nofile/seccomp caps are not wired |
 | Child API is Unix-socket only | A TCP listener would be a network-reachable surface; it is deliberately out of scope |

@@ -157,6 +157,9 @@ type AgentBuilderConfig struct {
 	// sub-agent runs exec `nine agent-worker` child processes instead of running
 	// in-process. False ("goroutine") is the default.
 	SpawnAgentsAsProcess bool
+	// WorkerMaxMemoryMB is [agents].max_memory_mb: the RLIMIT_AS cap passed to
+	// each agent-worker child via env. 0 sets no cap.
+	WorkerMaxMemoryMB int64
 }
 
 // AgentBuilder builds configured agent loops. It owns sub-agent tracking and

@@ -83,3 +83,46 @@ func TestLLMCompleteGuardedByWorkerRegistration(t *testing.T) {
 		t.Fatal("memory_get refused on an unregistered connection")
 	}
 }
+
+// llm_complete from a worker connection journals streamed chunks as events under
+// the worker's agent id (adr/agent-processes.md §3).
+func TestLLMCompleteJournalsChunks(t *testing.T) {
+	d, sink, _, _ := workerTestDaemon(t)
+	provider := llm.ProviderFunc(func(_ context.Context, req llm.Request) (llm.Response, error) {
+		if req.OnChunk != nil {
+			req.OnChunk("he")
+			req.OnChunk("llo")
+		}
+		if req.OnThinkingChunk != nil {
+			req.OnThinkingChunk("hmm")
+		}
+		return llm.Response{Text: "hello", StopReason: "end_turn"}, nil
+	})
+	core := agent.New()
+	registerLLMCompleteTool(core, func() *llm.Queue { return llm.NewQueue(provider, 1) })
+	d.core = core
+
+	server, client := net.Pipe()
+	t.Cleanup(func() { server.Close(); client.Close() }) //nolint:errcheck
+	go io.Copy(io.Discard, client)                       //nolint:errcheck
+	enc := json.NewEncoder(server)
+	d.handleAgentWorkerRegister(server, enc, protocol.AgentWorkerRegisterReq{AgentID: "w1", Role: "executor", Pid: 1})
+
+	args, _ := json.Marshal(llmCompleteArgs{Messages: []llm.Message{{Role: "user", Text: "hi"}}})
+	d.handleToolCall(server, enc, llmCompleteToolName, args, false, "")
+
+	var chunks []string
+	for _, ev := range sink.events {
+		if ev.AgentID != "w1" {
+			t.Fatalf("event agent_id = %q, want w1", ev.AgentID)
+		}
+		if ev.Type == "response_chunk" || ev.Type == "thinking_chunk" {
+			var m protocol.Msg
+			json.Unmarshal(ev.Payload, &m)
+			chunks = append(chunks, m.Text)
+		}
+	}
+	if len(chunks) != 3 || chunks[0]+chunks[1] != "hello" || chunks[2] != "hmm" {
+		t.Fatalf("chunks = %v, want [he llo hmm]", chunks)
+	}
+}

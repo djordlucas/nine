@@ -6,6 +6,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strconv"
+	"syscall"
 
 	"nine/internal/agent"
 	ninectx "nine/internal/context"
@@ -38,10 +40,34 @@ func agentWorkerAndExit() {
 		fmt.Fprintln(os.Stderr, "nine agent-worker: --socket and --agent-id are required — this subcommand is spawned by the daemon, not run directly")
 		os.Exit(2)
 	}
+	if err := applyWorkerRlimits(); err != nil {
+		fmt.Fprintln(os.Stderr, "agent-worker: rlimit:", err)
+		os.Exit(1)
+	}
 	if err := runAgentWorker(*socket, *agentID, *role, *parent); err != nil {
 		fmt.Fprintln(os.Stderr, "agent-worker:", err)
 		os.Exit(1)
 	}
+}
+
+// applyWorkerRlimits applies the daemon-passed resource caps. The daemon sets
+// NINE_AGENT_WORKER_MAX_AS_MB from [agents].max_memory_mb; the child applies it
+// itself so the cap holds even if the spawner's env handling changes
+// (adr/agent-processes.md, Limits). 0/unset means no cap.
+func applyWorkerRlimits() error {
+	raw := os.Getenv("NINE_AGENT_WORKER_MAX_AS_MB")
+	if raw == "" {
+		return nil
+	}
+	mb, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || mb <= 0 {
+		return nil
+	}
+	limit := syscall.Rlimit{Cur: uint64(mb) * 1024 * 1024, Max: uint64(mb) * 1024 * 1024}
+	if err := syscall.Setrlimit(syscall.RLIMIT_AS, &limit); err != nil {
+		return fmt.Errorf("RLIMIT_AS %d MB: %w", mb, err)
+	}
+	return nil
 }
 
 func runAgentWorker(socket, agentID, role, parentID string) error {

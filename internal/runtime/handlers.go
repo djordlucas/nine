@@ -1200,9 +1200,19 @@ func (d *Daemon) handleToolCall(conn net.Conn, enc *json.Encoder, tool string, a
 	ctx := context.Background()
 	// A registered agent-worker's tool calls run through its own role-scoped,
 	// gate-wrapped dispatcher — never the operator-wide core dispatcher
-	// (adr/agent-processes.md review finding 2). llm_complete stays on core.
-	if agentID := d.workerAgentID(conn); agentID != "" && tool != llmCompleteToolName {
-		if disp := d.workerDispatcher(agentID); disp != nil && disp.Has(tool) {
+	// (adr/agent-processes.md review finding 2). llm_complete stays on core, but
+	// its streamed chunks are journaled under the worker's agent id.
+	if agentID := d.workerAgentID(conn); agentID != "" {
+		ctx = context.WithValue(ctx, workerAgentIDKey{}, agentID)
+		if tool == llmCompleteToolName {
+			ctx = context.WithValue(ctx, llmChunkJournalKey{}, llmChunkJournal(func(m protocol.Msg) {
+				raw, _ := json.Marshal(m)
+				if d.sink != nil {
+					d.sink.Append(memory.SessionEvent{AgentID: agentID, Type: string(m.Type), Payload: raw, SpanID: "agent-worker"})
+				}
+				d.EmitProgress(agentID, m)
+			}))
+		} else if disp := d.workerDispatcher(agentID); disp != nil && disp.Has(tool) {
 			cr, err := disp.Dispatch(ctx, tool, args)
 			if err != nil {
 				enc.Encode(protocol.NewErrorMsg(err.Error())) //nolint:errcheck

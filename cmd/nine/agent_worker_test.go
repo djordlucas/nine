@@ -84,3 +84,14 @@ func TestRunAgentWorkerEndToEnd(t *testing.T) {
 		t.Fatal("fake daemon never received worker_result")
 	}
 }
+
+func TestApplyWorkerRlimitsUnset(t *testing.T) {
+	t.Setenv("NINE_AGENT_WORKER_MAX_AS_MB", "")
+	if err := applyWorkerRlimits(); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("NINE_AGENT_WORKER_MAX_AS_MB", "garbage")
+	if err := applyWorkerRlimits(); err != nil {
+		t.Fatalf("garbage value should be ignored, got %v", err)
+	}
+}

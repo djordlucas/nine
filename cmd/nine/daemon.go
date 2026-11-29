@@ -219,6 +219,7 @@ func runDaemon() {
 		DefaultLeafRole:        cfg.Roles.DefaultLeaf,
 		MaxDelegationDepth:     cfg.Roles.MaxDelegationDepth,
 		SpawnAgentsAsProcess:   cfg.Agents.SpawnProcess(),
+		WorkerMaxMemoryMB:      int64(cfg.Agents.MaxMemoryMB),
 		MaxRunning:             cfg.Processes.MaxRunningOrDefault(),
 		ProcessBudget:          cfg.Processes.Budget,
 		MaxDepth:               cfg.Processes.MaxDepthOrDefault(),

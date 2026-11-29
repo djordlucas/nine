@@ -87,6 +87,12 @@ func (f *AgentBuilder) runSubAgentProcess(ctx context.Context, parentID, task, s
 		}
 	}
 	cmd := exec.Command(exe, "agent-worker", "--socket", sp.SocketPath(), "--agent-id", subID, "--role", leaf.Name, "--parent", parentID) //nolint:gosec // exe is this binary
+	// Resource cap (adr/agent-processes.md, Limits): [agents].max_memory_mb is
+	// handed to the child via env — never argv, which ps exposes — and the child
+	// applies it as RLIMIT_AS at startup.
+	if f.cfg.WorkerMaxMemoryMB > 0 {
+		cmd.Env = append(os.Environ(), fmt.Sprintf("NINE_AGENT_WORKER_MAX_AS_MB=%d", f.cfg.WorkerMaxMemoryMB))
+	}
 	// The child's stdout/stderr go to the daemon's own log destination, not a
 	// terminal; the daemon owns its children's output like its own (same as
 	// EnsureDaemon for the daemon itself).
