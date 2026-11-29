@@ -3,6 +3,10 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"syscall"
 	"testing"
 
 	"nine/internal/agent"
@@ -94,5 +98,34 @@ func TestWorkerDispatcherRoleScope(t *testing.T) {
 	// monitor is a read-only leaf role: shell-ish tools must be pruned.
 	if d.Has("run_agent") {
 		t.Fatal("run_agent present in a monitor-scoped worker dispatcher")
+	}
+}
+
+// The boot sweep reaps a crashed daemon's orphan agent-workers: a live pid in
+// a pidfile is killed and the file removed; a dead pid just loses its file.
+func TestSweepWorkerPids(t *testing.T) {
+	dir := t.TempDir()
+	sock := filepath.Join(dir, "d.sock")
+	d := New(sock, nil, nil)
+
+	// A live orphan: a sleep process standing in for a stranded worker.
+	sleep := exec.Command("sleep", "60")
+	if err := sleep.Start(); err != nil {
+		t.Fatal(err)
+	}
+	writeWorkerPid(sock, "orphan-1", sleep.Process.Pid)
+	// A dead pid.
+	writeWorkerPid(sock, "dead-1", 1<<22)
+
+	d.sweepWorkerPids()
+
+	if err := sleep.Process.Signal(syscall.Signal(0)); err == nil {
+		sleep.Process.Kill() //nolint:errcheck
+		t.Fatal("orphan pid still alive after sweep")
+	}
+	for _, name := range []string{"orphan-1.pid", "dead-1.pid"} {
+		if _, err := os.Stat(filepath.Join(workerPidDir(sock), name)); !os.IsNotExist(err) {
+			t.Fatalf("%s still present after sweep", name)
+		}
 	}
 }

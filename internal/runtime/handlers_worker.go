@@ -6,7 +6,15 @@ import (
 	"log/slog"
 	"net"
 
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
 	"nine/internal/agent"
+	"nine/internal/proc"
 	"nine/internal/memory"
 	"nine/internal/protocol"
 )
@@ -59,6 +67,72 @@ func (d *Daemon) workerDispatcher(agentID string) *agent.Dispatcher {
 	d.workerMu.Lock()
 	defer d.workerMu.Unlock()
 	return d.workerDispatchers[agentID]
+}
+
+// workerPidDir is where agent-worker pidfiles live: beside the daemon socket,
+// in a workers/ subdirectory. The daemon owns that directory's lifecycle —
+// at boot every pidfile in it belongs to a crashed daemon, so its pid is an
+// orphan to reap (adr/agent-processes.md §5).
+func workerPidDir(socketPath string) string {
+	return filepath.Join(filepath.Dir(socketPath), "workers")
+}
+
+// sweepWorkerPids reaps orphan agent-worker children of a crashed daemon: each
+// pidfile's pid is SIGTERM'd (SIGKILL after proc.StopGrace) if still alive,
+// and the file removed either way. Best-effort: unreadable dirs and dead pids
+// are logged and skipped.
+func (d *Daemon) sweepWorkerPids() {
+	dir := workerPidDir(d.socketPath)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			slog.Warn("worker pid sweep: read dir", "dir", dir, "err", err)
+		}
+		return
+	}
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".pid") {
+			continue
+		}
+		path := filepath.Join(dir, e.Name())
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+		if err != nil || pid <= 0 {
+			os.Remove(path) //nolint:errcheck
+			continue
+		}
+		p, err := os.FindProcess(pid)
+		if err == nil && p.Signal(syscall.Signal(0)) == nil {
+			slog.Info("reaping orphan agent-worker from previous daemon", "pid", pid, "file", e.Name())
+			_ = p.Signal(syscall.SIGTERM)
+			done := make(chan struct{})
+			go func() { _, _ = p.Wait(); close(done) }()
+			select {
+			case <-done:
+			case <-time.After(proc.StopGrace):
+				_ = p.Kill()
+				<-done
+			}
+		}
+		os.Remove(path) //nolint:errcheck
+	}
+}
+
+// writeWorkerPid records a spawned child's pid so the next daemon boot can reap
+// it if this daemon crashes (adr/agent-processes.md §5).
+func writeWorkerPid(socketPath, agentID string, pid int) {
+	dir := workerPidDir(socketPath)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		slog.Warn("worker pidfile: mkdir", "dir", dir, "err", err)
+		return
+	}
+	path := filepath.Join(dir, proc.SocketSafe(agentID)+".pid")
+	if err := os.WriteFile(path, []byte(strconv.Itoa(pid)), 0o600); err != nil {
+		slog.Warn("worker pidfile: write", "path", path, "err", err)
+	}
 }
 
 // WorkerRegistered reports whether an agent-worker child has registered.

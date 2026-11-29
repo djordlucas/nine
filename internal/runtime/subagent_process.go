@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -92,10 +93,12 @@ func (f *AgentBuilder) runSubAgentProcess(ctx context.Context, parentID, task, s
 	if err := cmd.Start(); err != nil {
 		return agent.SubAgentResult{Task: task, Err: fmt.Errorf("spawn agent-worker: %w", err)}, true
 	}
+	writeWorkerPid(sp.SocketPath(), subID, cmd.Process.Pid) // reaped at next boot if this daemon crashes
 	watch := proc.WatchProcess(cmd)
 	crashCh := make(chan error, 1)
 	go func() { crashCh <- watch.Wait() }()
 	stop := func() {
+		defer os.Remove(filepath.Join(workerPidDir(sp.SocketPath()), proc.SocketSafe(subID)+".pid")) //nolint:errcheck
 		if watch.Exited() {
 			return
 		}
