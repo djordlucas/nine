@@ -601,13 +601,6 @@ func allocSocketPath(name string) (string, error) {
 	return proc.AllocSocketPath(socketDir, name)
 }
 
-// socketSafe reduces a plugin name to characters safe in a filename. Plugin
-// names became more than a bare word when instances arrived (`mcp:github`), and
-// a name is not a path — a separator in one would silently place the socket
-// somewhere other than socketDir, which the macOS sun_path limit exists to keep
-// short and predictable.
-func socketSafe(name string) string { return proc.SocketSafe(name) }
-
 func (m *Manager) track(p *Plugin) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
