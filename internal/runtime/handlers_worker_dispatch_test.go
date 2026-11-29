@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"nine/internal/embed"
 	"nine/internal/memory"
 	"nine/internal/protocol"
 )
@@ -326,5 +327,49 @@ func TestWorkerAskAnswer(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("no worker_answer within 5s")
+	}
+}
+
+// index_turn from a registered worker runs the daemon-side indexer: the turn's
+// embedding lands in the registry's vector store (adr/agent-processes.md P4).
+func TestIndexTurnFromWorker(t *testing.T) {
+	store, err := memory.Open(filepath.Join(t.TempDir(), "reg.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close() //nolint:errcheck
+	d := newTestDaemon(t)
+	d.registry = store
+	d.embedder = embed.EmbedderFunc(func(_ context.Context, text string) ([]float32, error) {
+		return []float32{float32(len(text)), 1, 0}, nil
+	})
+
+	cl, err := protocol.Connect(d.SocketPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cl.Close() //nolint:errcheck
+	if err := cl.RegisterAgentWorker("indexer", "", "", 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := cl.IndexTurn("a1", json.RawMessage(`{"seq":3,"result":"hello world"}`)); err != nil {
+		t.Fatal(err)
+	}
+	vecs, err := store.VectorQuery("session-index", []float32{11, 1, 0}, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(vecs) != 1 || vecs[0].Key != "a1" {
+		t.Fatalf("vectors = %+v, want one vector keyed a1", vecs)
+	}
+
+	// Unregistered connection: refused.
+	cl2, err := protocol.Connect(d.SocketPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cl2.Close() //nolint:errcheck
+	if err := cl2.IndexTurn("a1", json.RawMessage(`{"seq":4,"result":"x"}`)); err == nil {
+		t.Fatal("index_turn allowed without worker registration or token")
 	}
 }

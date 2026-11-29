@@ -153,6 +153,11 @@ type WorkerAskReq struct {
 	Options  []string
 	ParentID string
 }
+type IndexTurnReq struct {
+	AgentID string
+	Payload json.RawMessage
+	Token   string
+}
 
 // ToolDeleteReq deletes a tool Nine wrote; any other tool is refused.
 type ToolDeleteReq struct {
@@ -343,6 +348,7 @@ func (WorkerResultReq) Type() MsgType        { return TypeWorkerResult }
 func (WorkerTokenReq) Type() MsgType         { return TypeWorkerToken }
 func (WorkerTokenValidateReq) Type() MsgType { return TypeWorkerTokenValidate }
 func (WorkerAskReq) Type() MsgType          { return TypeWorkerAsk }
+func (IndexTurnReq) Type() MsgType           { return TypeIndexTurn }
 func (RolesListReq) Type() MsgType         { return TypeRolesList }
 func (ToolCallReq) Type() MsgType          { return TypeToolCall }
 func (ToolDeleteReq) Type() MsgType        { return TypeToolDelete }
@@ -477,6 +483,8 @@ func DecodeRequest(m Msg) (Request, error) {
 		return WorkerTokenValidateReq{Token: m.Text}, nil
 	case TypeWorkerAsk:
 		return WorkerAskReq{Question: m.Question, Options: m.Options, ParentID: m.ParentID}, nil
+	case TypeIndexTurn:
+		return IndexTurnReq{AgentID: m.AgentID, Payload: json.RawMessage(m.Text), Token: m.Token}, nil
 	case TypeRolesList:
 		return RolesListReq{}, nil
 	case TypeToolDelete:

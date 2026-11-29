@@ -4,11 +4,15 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
 
 	"nine/internal/config"
 	"nine/internal/embed"
 	"nine/internal/memory"
 	"nine/internal/plugin"
+	"nine/internal/proc"
 	"nine/internal/runtime"
 	"nine/internal/subscribers"
 )
@@ -69,6 +73,11 @@ func startInternalAgent(ctx context.Context, cfg *config.Config, store *memory.S
 	if cfg.Daemon.RelatedSessionsIndexEnabled() {
 		if embedder == nil {
 			slog.Warn("related_sessions_index enabled but no embedder configured; skipping")
+		} else if cfg.Daemon.RelatedSessionsIndexProcessEnabled() {
+			// P4 (adr/agent-processes.md): the indexer runs as a child process
+			// that only calls the daemon's index_turn verb — the embedder and
+			// the store stay in the daemon. Its pidfile is swept at next boot.
+			startIndexerWorker(cfg)
 		} else {
 			daemon.AddSubscriber(subscribers.NewRelatedIndexer(store, embedder))
 		}
@@ -87,4 +96,26 @@ func startInternalAgent(ctx context.Context, cfg *config.Config, store *memory.S
 	// goal + pursue shell for each, and bring existing ones' definitions in line
 	// with the file (docs/predefined-agents.md).
 	reconcileStandingAgents(ctx, store, daemon, cfg.Process, cfg.Processes.Authoritative)
+}
+
+// startIndexerWorker spawns `nine indexer-worker` as a child of this binary and
+// records its pid next to the daemon socket so the boot sweep reaps it if the
+// daemon crashes (adr/agent-processes.md §5).
+func startIndexerWorker(cfg *config.Config) {
+	exe, err := os.Executable()
+	if err != nil {
+		slog.Warn("indexer-worker: os.Executable", "err", err)
+		return
+	}
+	cmd := exec.Command(exe, "indexer-worker", "--socket", cfg.SocketPath()) //nolint:gosec // exe is this binary
+	if err := cmd.Start(); err != nil {
+		slog.Warn("indexer-worker: spawn", "err", err)
+		return
+	}
+	proc.WatchProcess(cmd)
+	dir := filepath.Join(filepath.Dir(cfg.SocketPath()), "workers")
+	if err := os.MkdirAll(dir, 0o700); err == nil {
+		_ = os.WriteFile(filepath.Join(dir, "indexer.pid"), []byte(fmt.Sprintf("%d", cmd.Process.Pid)), 0o600)
+	}
+	slog.Info("indexer-worker started", "pid", cmd.Process.Pid)
 }

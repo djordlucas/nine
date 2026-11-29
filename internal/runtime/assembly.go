@@ -309,6 +309,7 @@ func Assemble(c AssemblyConfig) *Assembly {
 	daemon.ConfigurePlugins(c.Plugins)
 	core := builder.CoreDispatcher()
 	daemon.ConfigureCoreTools(core)
+	daemon.ConfigureEmbedder(c.Embedder) // index_turn verb, adr/agent-processes.md P4
 	daemon.SetMaxRunning(c.MaxRunning)
 	daemon.ConfigureWorkspace(c.WorkspaceRoot)
 	daemon.ConfigureDatabase(c.Database)

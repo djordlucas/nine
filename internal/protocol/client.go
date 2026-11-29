@@ -1112,6 +1112,27 @@ func (c *Client) ValidateWorkerToken(raw string) (string, error) {
 	return reply.Text, nil
 }
 
+// IndexTurn hands one completed turn to the daemon's related-session indexer
+// (adr/agent-processes.md P4); payload is JSON {seq, result}.
+func (c *Client) IndexTurn(agentID string, payload json.RawMessage) error {
+	return c.IndexTurnWithToken(agentID, payload, "")
+}
+
+// IndexTurnWithToken is IndexTurn carrying a scoped worker token for
+// token-authenticated (non-worker-connection) callers.
+func (c *Client) IndexTurnWithToken(agentID string, payload json.RawMessage, token string) error {
+	m := NewIndexTurnMsg(agentID, payload)
+	m.Token = token
+	if err := c.send(m); err != nil {
+		return err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return err
+	}
+	return expectReply(reply, TypeOK)
+}
+
 // AskWorker raises a human question from an agent-worker child and blocks until
 // the daemon delivers the worker_answer (adr/agent-processes.md P2). parentID
 // owns the pending request; empty lets the child's own agent id own it.

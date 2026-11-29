@@ -143,6 +143,7 @@ var clientMsgSpecs = map[MsgType]clientMsgSpec{
 	TypeWorkerToken:         {required: []fieldRule{needAgentID}},
 	TypeWorkerTokenValidate: {required: []fieldRule{needText}},
 	TypeWorkerAsk:           {required: []fieldRule{needQuestion}},
+	TypeIndexTurn:           {required: []fieldRule{needAgentID, needText}},
 }
 
 // ValidateClient checks an inbound client message carries what its type needs.

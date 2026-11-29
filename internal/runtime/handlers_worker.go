@@ -17,6 +17,7 @@ import (
 
 	"nine/internal/agent"
 	"nine/internal/proc"
+	"nine/internal/subscribers"
 	"nine/internal/memory"
 	"nine/internal/protocol"
 )
@@ -236,14 +237,7 @@ func (d *Daemon) toolAllowedOnConn(conn net.Conn, tool, token string) bool {
 	if tool != llmCompleteToolName {
 		return true
 	}
-	if d.workerAgentID(conn) != "" {
-		return true
-	}
-	if token != "" && d.registry != nil {
-		_, ok, err := d.registry.WorkerTokenValidate(token)
-		return err == nil && ok
-	}
-	return false
+	return d.workerVerbAllowed(conn, token)
 }
 
 // handleWorkerEvent appends one progress/journal event from an agent-worker
@@ -377,4 +371,53 @@ func (d *Daemon) handleWorkerAsk(conn net.Conn, enc *json.Encoder, r protocol.Wo
 		}
 		wc.write(protocol.NewWorkerAnswerMsg("", ans))
 	}()
+}
+
+// handleIndexTurn runs the daemon-side related-session indexing for one
+// completed turn (adr/agent-processes.md P4): the indexer child process follows
+// the journal and forwards turn_end events here, so the embedder and the store
+// stay single-owner. Guarded like llm_complete: a registered worker connection
+// or a live scoped worker token.
+func (d *Daemon) handleIndexTurn(conn net.Conn, enc *json.Encoder, r protocol.IndexTurnReq) {
+	if !d.workerVerbAllowed(conn, r.Token) {
+		enc.Encode(protocol.NewErrorMsg("index_turn is only available to a registered agent-worker or a live scoped token")) //nolint:errcheck
+		return
+	}
+	if d.embedder == nil || d.registry == nil {
+		enc.Encode(protocol.NewErrorMsg("index_turn: no embedder or registry wired")) //nolint:errcheck
+		return
+	}
+	var p struct {
+		Seq    int64  `json:"seq"`
+		Result string `json:"result"`
+	}
+	if err := json.Unmarshal(r.Payload, &p); err != nil {
+		enc.Encode(protocol.NewErrorMsg("index_turn: bad payload: "+err.Error())) //nolint:errcheck
+		return
+	}
+	idx := subscribers.NewRelatedIndexer(d.registry, d.embedder)
+	payload, _ := json.Marshal(map[string]any{"result": p.Result})
+	err := idx.Handle(context.Background(), memory.SessionEvent{
+		AgentID: r.AgentID, Seq: p.Seq, Type: "turn_end", Payload: payload,
+	})
+	if err != nil {
+		slog.Warn("index_turn", "agent_id", r.AgentID, "err", err)
+		enc.Encode(protocol.NewErrorMsg("index_turn: "+err.Error())) //nolint:errcheck
+		return
+	}
+	enc.Encode(protocol.NewOKMsg(r.AgentID, "index_turn")) //nolint:errcheck
+}
+
+// workerVerbAllowed reports whether the connection may use a worker-only verb
+// (llm_complete, index_turn): a registered worker connection, or a live scoped
+// worker token for external callers (P2/P4).
+func (d *Daemon) workerVerbAllowed(conn net.Conn, token string) bool {
+	if d.workerAgentID(conn) != "" {
+		return true
+	}
+	if token != "" && d.registry != nil {
+		_, ok, err := d.registry.WorkerTokenValidate(token)
+		return err == nil && ok
+	}
+	return false
 }

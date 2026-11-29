@@ -35,6 +35,12 @@ func main() {
 		agentWorkerAndExit()
 	}
 
+	// The indexer child (P4): a long-lived journal follower that forwards
+	// turn_end events to the daemon's index_turn verb.
+	if indexerWorkerArgs(os.Args[1:]) {
+		indexerWorkerAndExit()
+	}
+
 	// API server mode: `nine api serve` starts the HTTP API server as a
 	// separate process that communicates with the daemon via Unix socket.
 	if apiServeArgs(os.Args[1:]) {

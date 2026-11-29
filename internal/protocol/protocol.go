@@ -123,6 +123,9 @@ const (
 	// worker_ask raises a human question from an agent-worker child
 	// (question, options; parent_id owns the pending request).
 	TypeWorkerAsk MsgType = "worker_ask"
+	// index_turn hands one completed turn to the daemon's related-session
+	// indexer (adr/agent-processes.md P4): agent_id + text = JSON {seq, result}.
+	TypeIndexTurn MsgType = "index_turn"
 )
 
 // Daemon → client.
@@ -294,6 +297,7 @@ var ClientMsgTypes = []MsgType{
 	TypeWorkerToken,
 	TypeWorkerTokenValidate,
 	TypeWorkerAsk,
+	TypeIndexTurn,
 	TypeHumanInputAnswer,
 }
 
@@ -1278,6 +1282,12 @@ func NewWorkerAskMsg(question string, options []string, parentID string) Msg {
 // NewWorkerAnswerMsg resolves a worker_ask.
 func NewWorkerAnswerMsg(requestID, answer string) Msg {
 	return Msg{Type: TypeWorkerAnswer, RequestID: requestID, Answer: answer}
+}
+
+// NewIndexTurnMsg hands one completed turn to the daemon's indexer; text is
+// JSON {seq, result}.
+func NewIndexTurnMsg(agentID string, payload json.RawMessage) Msg {
+	return Msg{Type: TypeIndexTurn, AgentID: agentID, Text: string(payload)}
 }
 
 // NewAgentImportMsg builds an agent_import from a bundle's raw tar bytes.

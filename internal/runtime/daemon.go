@@ -19,6 +19,7 @@ import (
 	"nine/internal/agent"
 	"nine/internal/memory"
 	"nine/internal/plugin"
+	"nine/internal/embed"
 	"nine/internal/protocol"
 	"nine/internal/sqldb"
 	"nine/internal/subscribe"
@@ -193,6 +194,9 @@ type Daemon struct {
 	roles *RoleRegistry
 	hitl     *HITL
 	sink     EventSink // durable session-event journal for new workers (nil = disabled)
+	// embedder backs the daemon-side index_turn verb (adr/agent-processes.md P4);
+	// nil disables it.
+	embedder embed.Embedder
 
 	maxRunning int // see SetMaxRunning
 	// workspaceRoot is [workspace].root (ConfigureWorkspace).
@@ -727,6 +731,8 @@ func (d *Daemon) dispatch(ctx context.Context, conn net.Conn, enc *json.Encoder,
 		d.handleWorkerTokenValidate(enc, r)
 	case protocol.WorkerAskReq:
 		d.handleWorkerAsk(conn, enc, r)
+	case protocol.IndexTurnReq:
+		d.handleIndexTurn(conn, enc, r)
 
 	case protocol.RolesListReq:
 		d.handleRolesList(enc)
@@ -984,6 +990,11 @@ func (d *Daemon) ConfigureConfigView(toml string) { d.configView = toml }
 func (d *Daemon) ConfigureModel(provider, model string) {
 	d.llmProvider, d.llmModel = provider, model
 }
+
+// ConfigureEmbedder wires the embedder behind the index_turn verb
+// (adr/agent-processes.md P4: the indexer child embeds daemon-side, so embedding
+// credentials never leave the daemon).
+func (d *Daemon) ConfigureEmbedder(e embed.Embedder) { d.embedder = e }
 
 // ConfigureCapabilities installs the capability surface behind `grants_list` and
 // `grants_decide`. Nil leaves those messages answering that no store is present.

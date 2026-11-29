@@ -591,12 +591,22 @@ type DaemonConfig struct {
 	// no-op (skipped with a warning) when embeddings are disabled. A *bool so an
 	// unset value can default to on while an explicit false still disables it.
 	RelatedSessionsIndex *bool `toml:"related_sessions_index"`
+	// RelatedSessionsIndexProcess runs the indexer as a `nine indexer-worker`
+	// child process instead of an in-daemon subscriber (adr/agent-processes.md
+	// P4). Default off; requires related_sessions_index and an embedder.
+	RelatedSessionsIndexProcess *bool `toml:"related_sessions_index_process"`
 }
 
 // RelatedSessionsIndexEnabled reports whether the related-session indexer and
 // its context surfacing are enabled, defaulting to true when the key is unset.
 func (d DaemonConfig) RelatedSessionsIndexEnabled() bool {
 	return d.RelatedSessionsIndex == nil || *d.RelatedSessionsIndex
+}
+
+// RelatedSessionsIndexProcessEnabled reports whether the indexer runs as a child
+// process, defaulting to false when the key is unset.
+func (d DaemonConfig) RelatedSessionsIndexProcessEnabled() bool {
+	return d.RelatedSessionsIndexProcess != nil && *d.RelatedSessionsIndexProcess
 }
 
 type PluginsConfig struct {

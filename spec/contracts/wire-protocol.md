@@ -133,6 +133,7 @@ Msg {
 | `worker_token` | `agent_id` (**required**), (`role`, `timeout_seconds` = ttl) | mint a scoped, short-lived bearer token for API access (adr/agent-processes.md Q5); the raw token is returned once, only its sha256 is stored |
 | `worker_token_validate` | `text` = raw token (**required**) | daemon-side check used by the API bearer auth; reply `text` = JSON `{agent_id, role}` when live, else `error` |
 | `worker_ask` | `question` (**required**), (`options`, `parent_id`) | an agent-worker child raises a human question; answered with `ok`, then the resolution arrives as `worker_answer` on the same connection (adr/agent-processes.md P2) |
+| `index_turn` | `agent_id`, `text` = JSON `{seq, result}` (both **required**), (`token`) | hand one completed turn to the daemon-side related-session indexer (adr/agent-processes.md P4); registered worker connection or live scoped worker token only |
 
 `plugin_call` (R-PROTO.5) is the only way to reach a tool without an agent loop; the CLI
 uses it for `nine workflow fail` when the daemon is up and for diagnostics.
