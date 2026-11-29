@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net"
 
+	"nine/internal/agent"
 	"nine/internal/memory"
 	"nine/internal/protocol"
 )
@@ -31,16 +32,33 @@ type WorkerSpawner interface {
 	RegisterWorkerWait(agentID string) <-chan protocol.WorkerResultReq
 }
 
-// handleAgentWorkerRegister binds the connection to the child's agent id and
-// records its pid in the pid registry (swept at boot to reap orphans).
+// handleAgentWorkerRegister binds the connection to the child's agent id,
+// records its pid in the pid registry (swept at boot to reap orphans), and
+// builds the child's role-scoped dispatcher via the builder-wired factory.
 func (d *Daemon) handleAgentWorkerRegister(conn net.Conn, enc *json.Encoder, r protocol.AgentWorkerRegisterReq) {
 	d.workerMu.Lock()
 	d.workerConnAgent[conn] = r.AgentID
 	d.workerAgentConn[r.AgentID] = conn
 	d.workerPids[r.AgentID] = r.Pid
+	fn := d.workerDispatcherFn
 	d.workerMu.Unlock()
-	slog.Info("agent_worker_register", "agent_id", r.AgentID, "role", r.Role, "pid", r.Pid)
+	if fn != nil {
+		if disp := fn(r.AgentID, r.Role, r.ParentID); disp != nil {
+			d.workerMu.Lock()
+			d.workerDispatchers[r.AgentID] = disp
+			d.workerMu.Unlock()
+		}
+	}
+	slog.Info("agent_worker_register", "agent_id", r.AgentID, "role", r.Role, "parent", r.ParentID, "pid", r.Pid)
 	enc.Encode(protocol.NewOKMsg(r.AgentID, "agent_worker")) //nolint:errcheck
+}
+
+// workerDispatcher returns the per-child dispatcher for a registered worker,
+// or nil for ordinary connections (which use the operator core dispatcher).
+func (d *Daemon) workerDispatcher(agentID string) *agent.Dispatcher {
+	d.workerMu.Lock()
+	defer d.workerMu.Unlock()
+	return d.workerDispatchers[agentID]
 }
 
 // WorkerRegistered reports whether an agent-worker child has registered.

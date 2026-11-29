@@ -130,9 +130,10 @@ type AgentApproveReq struct{ ID string }
 // final result. The daemon forces agent_id from the connection binding, so the
 // worker's own agent_id field on worker_event/worker_result is advisory only.
 type AgentWorkerRegisterReq struct {
-	AgentID string
-	Role    string
-	Pid     int
+	AgentID  string
+	Role     string
+	ParentID string
+	Pid      int
 }
 type WorkerEventReq struct{ Event json.RawMessage }
 type WorkerResultReq struct {
@@ -450,7 +451,7 @@ func DecodeRequest(m Msg) (Request, error) {
 	case TypeAgentApprove:
 		return AgentApproveReq{ID: m.ID}, nil
 	case TypeAgentWorkerRegister:
-		return AgentWorkerRegisterReq{AgentID: m.AgentID, Role: m.Role, Pid: m.Pid}, nil
+		return AgentWorkerRegisterReq{AgentID: m.AgentID, Role: m.Role, ParentID: m.ParentID, Pid: m.Pid}, nil
 	case TypeWorkerEvent:
 		return WorkerEventReq{Event: m.Event}, nil
 	case TypeWorkerResult:

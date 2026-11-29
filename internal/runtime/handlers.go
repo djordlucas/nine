@@ -815,6 +815,20 @@ func (d *Daemon) handlePluginCall(ctx context.Context, conn net.Conn, enc *json.
 		enc.Encode(protocol.NewErrorMsg("llm_complete is only available to a registered agent-worker connection")) //nolint:errcheck
 		return
 	}
+	// A registered agent-worker's calls run through its per-child dispatcher
+	// when it has the tool (role-scoped, gated, bound to the child's agent id);
+	// otherwise fall through to the operator surface as before.
+	if agentID := d.workerAgentID(conn); agentID != "" && toolName != llmCompleteToolName {
+		if disp := d.workerDispatcher(agentID); disp != nil && disp.Has(toolName) {
+			result, err := disp.Dispatch(ctx, toolName, args)
+			if err != nil {
+				enc.Encode(protocol.NewErrorMsg(err.Error())) //nolint:errcheck
+				return
+			}
+			enc.Encode(protocol.NewTextMsg(protocol.TypePluginCall, result.Output)) //nolint:errcheck
+			return
+		}
+	}
 	if d.core != nil && d.core.Has(toolName) {
 		result, err := d.core.Dispatch(ctx, toolName, args)
 		if err != nil {
@@ -1184,6 +1198,20 @@ func (d *Daemon) handleToolCall(conn net.Conn, enc *json.Encoder, tool string, a
 		return
 	}
 	ctx := context.Background()
+	// A registered agent-worker's tool calls run through its own role-scoped,
+	// gate-wrapped dispatcher — never the operator-wide core dispatcher
+	// (adr/agent-processes.md review finding 2). llm_complete stays on core.
+	if agentID := d.workerAgentID(conn); agentID != "" && tool != llmCompleteToolName {
+		if disp := d.workerDispatcher(agentID); disp != nil && disp.Has(tool) {
+			cr, err := disp.Dispatch(ctx, tool, args)
+			if err != nil {
+				enc.Encode(protocol.NewErrorMsg(err.Error())) //nolint:errcheck
+				return
+			}
+			enc.Encode(protocol.NewTextMsg(protocol.TypeToolCall, cr.Output)) //nolint:errcheck
+			return
+		}
+	}
 	if d.core != nil && d.core.Has(tool) {
 		cr, err := d.core.Dispatch(ctx, tool, args)
 		if err != nil {

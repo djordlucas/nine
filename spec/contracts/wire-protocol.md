@@ -127,7 +127,7 @@ Msg {
 | `agent_export` | `id` = agent id (**required**) | export the agent as a bundle tar: an `agent.json` manifest plus the agent's own database as `agent.db` |
 | `agent_import` | `text` = JSON `AgentImportRequest { tar_base64 }` (**required**) | import a bundle; the agent is created **staged** and journaled, runnable only after `agent_approve` |
 | `agent_approve` | `id` = agent id (**required**) | approve a staged agent (staged → active), journaled |
-| `agent_worker_register` | `agent_id`, `pid` (both **required**), (`role`) | an `nine agent-worker` child process announces itself on the daemon socket; the connection is bound to `agent_id` and the pid recorded for the boot sweep (adr/agent-processes.md) |
+| `agent_worker_register` | `agent_id`, `pid` (both **required**), (`role`, `parent_id`) | an `nine agent-worker` child process announces itself on the daemon socket; the connection is bound to `agent_id`, the pid recorded for the boot sweep, and a per-child role-scoped dispatcher built; `parent_id` (the spawning session) owns any approval gates the child raises (adr/agent-processes.md) |
 | `worker_event` | `event` = JSON `Msg` (**required**) | append one progress/journal event from an agent-worker child; `agent_id` is forced from the connection binding, never taken from the payload |
 | `worker_result` | `id` = board task id (**required**), `text` = result, `status` = `done` \| `failed` \| `timed_out` | an agent-worker child's final answer; the daemon completes the board task and notifies the spawner |
 

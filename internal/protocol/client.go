@@ -1022,10 +1022,11 @@ func (c *Client) send(m Msg) error { return c.enc.Encode(m) }
 func (c *Client) Recv() (Msg, error) { return c.recv() }
 
 // RegisterAgentWorker announces an agent-worker child on the daemon socket:
-// the agent id it runs as, its resolved leaf role, and its pid for the daemon's
-// pid registry.
-func (c *Client) RegisterAgentWorker(agentID, role string, pid int) error {
-	if err := c.send(NewAgentWorkerRegisterMsg(agentID, role, pid)); err != nil {
+// the agent id it runs as, its resolved leaf role, the spawning session's agent
+// id (owner of any approval gates the child raises), and its pid for the
+// daemon's pid registry.
+func (c *Client) RegisterAgentWorker(agentID, role, parentID string, pid int) error {
+	if err := c.send(NewAgentWorkerRegisterMsg(agentID, role, parentID, pid)); err != nil {
 		return err
 	}
 	reply, err := c.recv()

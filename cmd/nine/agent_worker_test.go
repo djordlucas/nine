@@ -72,7 +72,7 @@ func TestRunAgentWorkerEndToEnd(t *testing.T) {
 		}
 	}()
 
-	if err := runAgentWorker(sock, "w1", "executor"); err != nil {
+	if err := runAgentWorker(sock, "w1", "executor", ""); err != nil {
 		t.Fatalf("runAgentWorker: %v", err)
 	}
 	select {

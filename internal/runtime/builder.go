@@ -982,7 +982,7 @@ func (f *AgentBuilder) registerSubAgentTools(d *agent.Dispatcher, lc LoopConfig,
 		// [agents].spawn = "process": the sub-agent runs as a `nine agent-worker`
 		// child process (adr/agent-processes.md); otherwise the in-process loop.
 		if f.cfg.SpawnAgentsAsProcess {
-			if res, ok := f.runSubAgentProcess(ctx, task, subID, taskID, leaf, prompt); ok {
+			if res, ok := f.runSubAgentProcess(ctx, parentID, task, subID, taskID, leaf, prompt); ok {
 				removeSubAgent()
 				status := "done"
 				switch {

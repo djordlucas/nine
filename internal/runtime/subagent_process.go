@@ -32,10 +32,46 @@ func (f *AgentBuilder) SetWorkerSpawner(sp WorkerSpawner) {
 // SetWorkerBin overrides the binary exec'd for agent-worker children (tests).
 func (f *AgentBuilder) SetWorkerBin(path string) { f.workerBin = path }
 
+// WorkerDispatcher builds the dispatcher a registered agent-worker child's
+// tool calls run through (adr/agent-processes.md, review finding 2): the same
+// core tools a loop gets, bound to the child's agent id and pruned to its
+// leaf role's allowlist, with approval gates owned by the parent session —
+// exactly what an in-process sub-agent loop gets from build().
+func (f *AgentBuilder) WorkerDispatcher(agentID, roleName, parentID string) *agent.Dispatcher {
+	leaf := f.roles.ResolveLeaf(roleName)
+	lc := f.cfg.Loop
+	d := agent.New()
+	if lc.Mgr != nil {
+		for _, p := range lc.Mgr.Running() {
+			if p != nil {
+				d.RegisterPlugin(lc.Mgr, p)
+			}
+		}
+	}
+	f.registerCoreTools(d, lc, agentID, nil, nil)
+	if !leaf.AllTools {
+		allow := append([]string{"gap_report"}, leaf.Tools...)
+		allow = append(allow, coreToolNames...)
+		allow = append(allow, "tool_list", "doc_read", "doc_search")
+		d.RestrictTo(allow)
+	}
+	// Approval gates inherit the parent session as owner (R-HITL.5), so a gated
+	// tool a process child reaches for is still put to the human watching the
+	// spawning conversation — delegation is not a way around require_approval.
+	gate := gateCtx{owner: parentID, origin: fmt.Sprintf("sub-agent %q (process)", leaf.Name)}
+	if !gate.gated() || !f.cfg.GateSubAgents {
+		gate = gateCtx{}
+	}
+	if gate.gated() && f.cfg.HITL != nil && len(f.cfg.ApprovalTools) > 0 {
+		f.registerApprovalGates(d, agentID, gate)
+	}
+	return d
+}
+
 // runSubAgentProcess runs one sub-agent as a child process and returns its
 // result. Falls back to an error the caller maps to the in-process path when no
 // spawner is wired.
-func (f *AgentBuilder) runSubAgentProcess(ctx context.Context, task, subID, taskID string, leaf Role, prompt string) (agent.SubAgentResult, bool) {
+func (f *AgentBuilder) runSubAgentProcess(ctx context.Context, parentID, task, subID, taskID string, leaf Role, prompt string) (agent.SubAgentResult, bool) {
 	spPtr := f.workerSpawner.Load()
 	if spPtr == nil {
 		return agent.SubAgentResult{}, false
@@ -49,7 +85,7 @@ func (f *AgentBuilder) runSubAgentProcess(ctx context.Context, task, subID, task
 			return agent.SubAgentResult{Task: task, Err: err}, true
 		}
 	}
-	cmd := exec.Command(exe, "agent-worker", "--socket", sp.SocketPath(), "--agent-id", subID, "--role", leaf.Name) //nolint:gosec // exe is this binary
+	cmd := exec.Command(exe, "agent-worker", "--socket", sp.SocketPath(), "--agent-id", subID, "--role", leaf.Name, "--parent", parentID) //nolint:gosec // exe is this binary
 	// The child's stdout/stderr go to the daemon's own log destination, not a
 	// terminal; the daemon owns its children's output like its own (same as
 	// EnsureDaemon for the daemon itself).

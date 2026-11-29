@@ -227,6 +227,13 @@ type Daemon struct {
 	workerPids      map[string]int
 	workerWaits     map[string]chan protocol.WorkerResultReq
 	workerResultFn  func(agentID, taskID, result, status string)
+	// workerDispatchers holds the per-child, role-scoped, gate-wrapped
+	// dispatcher built at register time (adr/agent-processes.md review finding
+	// 2): a worker connection's tool calls dispatch through its own dispatcher,
+	// never the operator-wide CoreDispatcher. workerDispatcherFn is wired by
+	// the builder.
+	workerDispatchers map[string]*agent.Dispatcher
+	workerDispatcherFn func(agentID, role, parentID string) *agent.Dispatcher
 
 	mu       sync.RWMutex
 	sessions map[string]*AgentWorker
@@ -243,11 +250,20 @@ func New(socketPath string, a Agent, ckpt CheckpointStore) *Daemon {
 		sessions:        make(map[string]*AgentWorker),
 		names:           make(map[string]string),
 		startedAt:       time.Now(),
-		workerConnAgent: make(map[net.Conn]string),
-		workerAgentConn: make(map[string]net.Conn),
-		workerPids:      make(map[string]int),
-		workerWaits:     make(map[string]chan protocol.WorkerResultReq),
+		workerConnAgent:    make(map[net.Conn]string),
+		workerAgentConn:    make(map[string]net.Conn),
+		workerPids:         make(map[string]int),
+		workerWaits:        make(map[string]chan protocol.WorkerResultReq),
+		workerDispatchers:  make(map[string]*agent.Dispatcher),
 	}
+}
+
+// SetWorkerDispatcherFn registers the factory that builds a per-child
+// dispatcher when an agent-worker registers (wired by the builder in assembly).
+func (d *Daemon) SetWorkerDispatcherFn(fn func(agentID, role, parentID string) *agent.Dispatcher) {
+	d.workerMu.Lock()
+	defer d.workerMu.Unlock()
+	d.workerDispatcherFn = fn
 }
 
 // SocketPath returns the daemon's unix socket path (adr/agent-processes.md:
@@ -546,6 +562,7 @@ func (d *Daemon) handleConn(ctx context.Context, conn net.Conn) {
 		if agentID := d.workerConnAgent[conn]; agentID != "" {
 			delete(d.workerConnAgent, conn)
 			delete(d.workerAgentConn, agentID)
+			delete(d.workerDispatchers, agentID)
 		}
 		d.workerMu.Unlock()
 		conn.Close()

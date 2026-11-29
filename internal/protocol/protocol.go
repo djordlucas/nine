@@ -491,6 +491,10 @@ type Msg struct {
 	Event json.RawMessage `json:"event,omitempty"`
 	// worker_task: the assembled system prompt; text carries the task itself.
 	System string `json:"system,omitempty"`
+	// agent_worker_register: the spawning session's agent id. Approval gates
+	// raised by the child are owned by that session (R-HITL.5), so a human
+	// watching it answers them.
+	ParentID string `json:"parent_id,omitempty"`
 }
 
 // HumanRequest is a pending request for human input, surfaced to a client as
@@ -1209,10 +1213,10 @@ func NewAgentApproveMsg(id string) Msg {
 }
 
 // NewAgentWorkerRegisterMsg announces an agent-worker child on its daemon
-// socket connection: the agent id it runs as, its resolved leaf role, and its
-// pid for the daemon's pid registry.
-func NewAgentWorkerRegisterMsg(agentID, role string, pid int) Msg {
-	return Msg{Type: TypeAgentWorkerRegister, AgentID: agentID, Role: role, Pid: pid}
+// socket connection: the agent id it runs as, its resolved leaf role, the
+// spawning session's agent id, and its pid for the daemon's pid registry.
+func NewAgentWorkerRegisterMsg(agentID, role, parentID string, pid int) Msg {
+	return Msg{Type: TypeAgentWorkerRegister, AgentID: agentID, Role: role, ParentID: parentID, Pid: pid}
 }
 
 // NewWorkerTaskMsg delivers one run to an agent-worker child: the board task

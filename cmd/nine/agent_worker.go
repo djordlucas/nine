@@ -32,24 +32,25 @@ func agentWorkerAndExit() {
 	socket := fs.String("socket", "", "daemon unix socket path (required)")
 	agentID := fs.String("agent-id", "", "agent id this worker runs as (required)")
 	role := fs.String("role", "executor", "resolved leaf role")
+	parent := fs.String("parent", "", "spawning session's agent id (owns approval gates)")
 	_ = fs.Parse(os.Args[2:])
 	if *socket == "" || *agentID == "" {
 		fmt.Fprintln(os.Stderr, "nine agent-worker: --socket and --agent-id are required — this subcommand is spawned by the daemon, not run directly")
 		os.Exit(2)
 	}
-	if err := runAgentWorker(*socket, *agentID, *role); err != nil {
+	if err := runAgentWorker(*socket, *agentID, *role, *parent); err != nil {
 		fmt.Fprintln(os.Stderr, "agent-worker:", err)
 		os.Exit(1)
 	}
 }
 
-func runAgentWorker(socket, agentID, role string) error {
+func runAgentWorker(socket, agentID, role, parentID string) error {
 	cl, err := protocol.Connect(socket)
 	if err != nil {
 		return fmt.Errorf("connect: %w", err)
 	}
 	defer cl.Close() //nolint:errcheck
-	if err := cl.RegisterAgentWorker(agentID, role, os.Getpid()); err != nil {
+	if err := cl.RegisterAgentWorker(agentID, role, parentID, os.Getpid()); err != nil {
 		return fmt.Errorf("register: %w", err)
 	}
 	task, err := cl.Recv()

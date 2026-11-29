@@ -29,12 +29,13 @@ func fakeAgentWorkerChild() {
 	socket := fs.String("socket", "", "")
 	agentID := fs.String("agent-id", "", "")
 	_ = fs.String("role", "executor", "")
+	parent := fs.String("parent", "", "")
 	_ = fs.Parse(os.Args[2:]) // os.Args[1] is "agent-worker"
 	cl, err := protocol.Connect(*socket)
 	if err != nil {
 		os.Exit(1)
 	}
-	if err := cl.RegisterAgentWorker(*agentID, "executor", os.Getpid()); err != nil {
+	if err := cl.RegisterAgentWorker(*agentID, "executor", *parent, os.Getpid()); err != nil {
 		os.Exit(1)
 	}
 	task, err := cl.Recv()
@@ -74,7 +75,7 @@ func TestRunSubAgentProcessEndToEnd(t *testing.T) {
 	}
 	b.SetWorkerBin(exe)
 
-	res, ok := b.runSubAgentProcess(context.Background(), "do it", "sub-1", "task-1", Role{Name: "executor"}, "the prompt")
+	res, ok := b.runSubAgentProcess(context.Background(), "parent-1", "do it", "sub-1", "task-1", Role{Name: "executor"}, "the prompt")
 	if !ok {
 		t.Fatal("process path not taken")
 	}
@@ -98,7 +99,7 @@ func TestRunSubAgentProcessChildCrash(t *testing.T) {
 	b.SetWorkerSpawner(d)
 	b.SetWorkerBin("/bin/true") // exits 0 immediately, never registers
 
-	res, ok := b.runSubAgentProcess(context.Background(), "do it", "sub-2", "", Role{Name: "executor"}, "p")
+	res, ok := b.runSubAgentProcess(context.Background(), "parent-1", "do it", "sub-2", "", Role{Name: "executor"}, "p")
 	if !ok {
 		t.Fatal("process path not taken")
 	}
@@ -109,7 +110,7 @@ func TestRunSubAgentProcessChildCrash(t *testing.T) {
 
 func TestRunSubAgentProcessNoSpawner(t *testing.T) {
 	b := &AgentBuilder{cfg: AgentBuilderConfig{SpawnAgentsAsProcess: true}}
-	if _, ok := b.runSubAgentProcess(context.Background(), "t", "s", "", Role{Name: "executor"}, "p"); ok {
+	if _, ok := b.runSubAgentProcess(context.Background(), "parent-1", "t", "s", "", Role{Name: "executor"}, "p"); ok {
 		t.Fatal("process path taken without a spawner wired")
 	}
 }

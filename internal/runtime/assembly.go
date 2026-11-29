@@ -290,6 +290,7 @@ func Assemble(c AssemblyConfig) *Assembly {
 
 	daemon.SetSubAgentLister(builder.SubAgents)
 	builder.SetWorkerSpawner(daemon) // adr/agent-processes.md: [agents].spawn = "process"
+	daemon.SetWorkerDispatcherFn(builder.WorkerDispatcher)
 	daemon.SetQueueStatFn(builder.QueueDepth)
 	daemon.ConfigureRoles(builder.Roles())
 	if router != nil {
