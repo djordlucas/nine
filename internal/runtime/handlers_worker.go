@@ -79,17 +79,20 @@ func workerPidDir(socketPath string) string {
 
 // sweepWorkerPids reaps orphan agent-worker children of a crashed daemon: each
 // pidfile's pid is SIGTERM'd (SIGKILL after proc.StopGrace) if still alive,
-// and the file removed either way. Best-effort: unreadable dirs and dead pids
-// are logged and skipped.
-func (d *Daemon) sweepWorkerPids() {
+// and the file removed either way. It returns the agent ids whose pidfiles
+// were present — every one of them belonged to the previous daemon instance,
+// so any board task they claimed is requeued. Best-effort: unreadable dirs
+// and dead pids are logged and skipped.
+func (d *Daemon) sweepWorkerPids() []string {
 	dir := workerPidDir(d.socketPath)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if !os.IsNotExist(err) {
 			slog.Warn("worker pid sweep: read dir", "dir", dir, "err", err)
 		}
-		return
+		return nil
 	}
+	var orphans []string
 	for _, e := range entries {
 		if !strings.HasSuffix(e.Name(), ".pid") {
 			continue
@@ -104,6 +107,7 @@ func (d *Daemon) sweepWorkerPids() {
 			os.Remove(path) //nolint:errcheck
 			continue
 		}
+		orphans = append(orphans, strings.TrimSuffix(e.Name(), ".pid"))
 		p, err := os.FindProcess(pid)
 		if err == nil && p.Signal(syscall.Signal(0)) == nil {
 			slog.Info("reaping orphan agent-worker from previous daemon", "pid", pid, "file", e.Name())
@@ -118,6 +122,38 @@ func (d *Daemon) sweepWorkerPids() {
 			}
 		}
 		os.Remove(path) //nolint:errcheck
+	}
+	return orphans
+}
+
+// requeueOrphanClaims puts board tasks claimed by dead agent-workers back to
+// queued, clearing the claim (adr/agent-processes.md §5: a crashed worker never
+// strands a task as running forever). Tasks claimed by anyone else are
+// untouched.
+func (d *Daemon) requeueOrphanClaims(orphanIDs []string) {
+	if d.registry == nil || len(orphanIDs) == 0 {
+		return
+	}
+	dead := make(map[string]bool, len(orphanIDs))
+	for _, id := range orphanIDs {
+		dead[id] = true
+	}
+	tasks, err := d.registry.BoardTaskList(memory.BoardRunning, 1000, 0)
+	if err != nil {
+		slog.Warn("requeue orphan claims: list running tasks", "err", err)
+		return
+	}
+	for _, t := range tasks {
+		if t.ClaimedBy == "" || !dead[t.ClaimedBy] {
+			continue
+		}
+		queued := memory.BoardQueued
+		clear := ""
+		if _, _, err := d.registry.BoardTaskUpdate(t.ID, memory.BoardTaskPatch{Status: &queued, Claimed: &clear}); err != nil {
+			slog.Warn("requeue orphan claim", "task", t.ID, "err", err)
+			continue
+		}
+		slog.Info("requeued board task claimed by dead agent-worker", "task", t.ID, "claimed_by", t.ClaimedBy)
 	}
 }
 

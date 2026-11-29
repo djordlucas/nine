@@ -495,7 +495,9 @@ func (d *Daemon) Start(ctx context.Context) error {
 	if protocol.CanConnect(d.socketPath) {
 		return fmt.Errorf("daemon already listening on %s", d.socketPath)
 	}
-	d.sweepWorkerPids()       // adr/agent-processes.md §5: reap a crashed daemon's orphan agent-workers
+	// adr/agent-processes.md §5: reap a crashed daemon's orphan agent-workers,
+	// then requeue any board tasks they had claimed.
+	d.requeueOrphanClaims(d.sweepWorkerPids())
 	os.Remove(d.socketPath) //nolint:errcheck // best-effort stale socket removal
 	ln, err := net.Listen("unix", d.socketPath)
 	if err != nil {

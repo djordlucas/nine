@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"nine/internal/agent"
+	"nine/internal/memory"
 	"nine/internal/protocol"
 )
 
@@ -127,5 +128,48 @@ func TestSweepWorkerPids(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(workerPidDir(sock), name)); !os.IsNotExist(err) {
 			t.Fatalf("%s still present after sweep", name)
 		}
+	}
+}
+
+// A board task claimed by an orphaned (dead) agent-worker is requeued at boot;
+// one claimed by anyone else stays running.
+func TestRequeueOrphanClaims(t *testing.T) {
+	store, err := memory.Open(filepath.Join(t.TempDir(), "reg.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close() //nolint:errcheck
+
+	dead, err := store.BoardTaskCreate("dead worker's task", "", "parent", "detached", "", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.BoardTaskClaim(dead.ID, "w-dead"); err != nil {
+		t.Fatal(err)
+	}
+	alive, err := store.BoardTaskCreate("live worker's task", "", "parent", "detached", "", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.BoardTaskClaim(alive.ID, "w-alive"); err != nil {
+		t.Fatal(err)
+	}
+
+	d := &Daemon{registry: store}
+	d.requeueOrphanClaims([]string{"w-dead"})
+
+	got, ok, err := store.BoardTaskGet(dead.ID)
+	if err != nil || !ok {
+		t.Fatalf("get dead task: %v %v", ok, err)
+	}
+	if got.Status != memory.BoardQueued || got.ClaimedBy != "" {
+		t.Fatalf("dead task = status %q claimed_by %q, want queued/\"\"", got.Status, got.ClaimedBy)
+	}
+	got, ok, err = store.BoardTaskGet(alive.ID)
+	if err != nil || !ok {
+		t.Fatalf("get alive task: %v %v", ok, err)
+	}
+	if got.Status != memory.BoardRunning || got.ClaimedBy != "w-alive" {
+		t.Fatalf("alive task = status %q claimed_by %q, want running/w-alive", got.Status, got.ClaimedBy)
 	}
 }
