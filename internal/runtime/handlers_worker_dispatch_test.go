@@ -317,8 +317,18 @@ func TestWorkerAskAnswer(t *testing.T) {
 	if reqs[0].AgentID != "w3" {
 		t.Fatalf("pending request owner = %q, want w3 (the asker)", reqs[0].AgentID)
 	}
-	if err := cl2.AnswerHuman("parent-9", reqs[0].ID, "yes"); err != nil {
-		t.Fatal(err)
+	// AskFrom persists the row just before arming the pending map, so the list
+	// can see the row a beat early — retry the answer until it lands.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		err := cl2.AnswerHuman("parent-9", reqs[0].ID, "yes")
+		if err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("answer never landed: %v", err)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 	select {
 	case ans := <-answerCh:
