@@ -2,8 +2,6 @@ package plugin
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,11 +10,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
 	"nine/internal/mcp"
+	"nine/internal/proc"
 )
 
 // Plugin transports (the manifest's `transport` key, R-PLUG.1): the default is
@@ -600,11 +598,7 @@ func ProbeAny(binaryPath string, env ...string) (DescribeResult, error) {
 
 // allocSocketPath returns a unique short socket path under socketDir.
 func allocSocketPath(name string) (string, error) {
-	var b [4]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", fmt.Errorf("alloc socket path: %w", err)
-	}
-	return filepath.Join(socketDir, fmt.Sprintf("%s.%s.sock", socketSafe(name), hex.EncodeToString(b[:]))), nil
+	return proc.AllocSocketPath(socketDir, name)
 }
 
 // socketSafe reduces a plugin name to characters safe in a filename. Plugin
@@ -612,16 +606,7 @@ func allocSocketPath(name string) (string, error) {
 // a name is not a path — a separator in one would silently place the socket
 // somewhere other than socketDir, which the macOS sun_path limit exists to keep
 // short and predictable.
-func socketSafe(name string) string {
-	return strings.Map(func(r rune) rune {
-		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
-			return r
-		default:
-			return '-'
-		}
-	}, name)
-}
+func socketSafe(name string) string { return proc.SocketSafe(name) }
 
 func (m *Manager) track(p *Plugin) {
 	m.mu.Lock()
