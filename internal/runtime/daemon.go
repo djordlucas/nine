@@ -681,7 +681,7 @@ func (d *Daemon) dispatch(ctx context.Context, conn net.Conn, enc *json.Encoder,
 		d.handleRolesList(enc)
 
 	case protocol.ToolCallReq:
-		d.handleToolCall(enc, r.Tool, r.Args, r.LiveState)
+		d.handleToolCall(conn, enc, r.Tool, r.Args, r.LiveState)
 	case protocol.ToolDeleteReq:
 		d.handleToolDelete(enc, r.Tool)
 	case protocol.ToolVersionsReq:
@@ -715,7 +715,7 @@ func (d *Daemon) dispatch(ctx context.Context, conn net.Conn, enc *json.Encoder,
 		}
 
 	case protocol.PluginCallReq:
-		d.handlePluginCall(ctx, enc, r.Tool, r.Args)
+		d.handlePluginCall(ctx, conn, enc, r.Tool, r.Args)
 
 	case protocol.HumanAnswerReq:
 		d.handleHumanAnswer(enc, r)

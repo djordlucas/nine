@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"strings"
 	"time"
 	"unicode"
@@ -809,7 +810,11 @@ func (d *Daemon) handleListTools(enc *json.Encoder) {
 // from the tool set that existed at boot. Agent loops have no such problem —
 // they are rebuilt per turn, which is exactly the next-turn visibility R-TVM.11
 // specifies — but this surface is built once and must not go stale.
-func (d *Daemon) handlePluginCall(ctx context.Context, enc *json.Encoder, toolName string, args json.RawMessage) {
+func (d *Daemon) handlePluginCall(ctx context.Context, conn net.Conn, enc *json.Encoder, toolName string, args json.RawMessage) {
+	if !d.toolAllowedOnConn(conn, toolName) {
+		enc.Encode(protocol.NewErrorMsg("llm_complete is only available to a registered agent-worker connection")) //nolint:errcheck
+		return
+	}
 	if d.core != nil && d.core.Has(toolName) {
 		result, err := d.core.Dispatch(ctx, toolName, args)
 		if err != nil {
@@ -1173,7 +1178,11 @@ func processInfoOf(s ProcessStatus) protocol.ProcessInfo {
 
 // handleToolCall runs one tool once, for testing: a Go builtin through the
 // core dispatcher, a plugin tool through the manager.
-func (d *Daemon) handleToolCall(enc *json.Encoder, tool string, args json.RawMessage, liveState bool) {
+func (d *Daemon) handleToolCall(conn net.Conn, enc *json.Encoder, tool string, args json.RawMessage, liveState bool) {
+	if !d.toolAllowedOnConn(conn, tool) {
+		enc.Encode(protocol.NewErrorMsg("llm_complete is only available to a registered agent-worker connection")) //nolint:errcheck
+		return
+	}
 	ctx := context.Background()
 	if d.core != nil && d.core.Has(tool) {
 		cr, err := d.core.Dispatch(ctx, tool, args)

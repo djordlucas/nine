@@ -36,6 +36,18 @@ func (d *Daemon) workerAgentID(conn net.Conn) string {
 	return d.workerConnAgent[conn]
 }
 
+// toolAllowedOnConn gates process-only tools by connection: llm_complete is
+// the daemon-side LLM entry point for agent-worker children
+// (adr/agent-processes.md Q1), so it is refused on any connection that has
+// not registered as a worker — the operator plugin_call surface must not
+// become a raw LLM pipe.
+func (d *Daemon) toolAllowedOnConn(conn net.Conn, tool string) bool {
+	if tool != llmCompleteToolName {
+		return true
+	}
+	return d.workerAgentID(conn) != ""
+}
+
 // handleWorkerEvent appends one progress/journal event from an agent-worker
 // child: forced onto the child's agent id, journaled durably, and fanned out
 // to the agent's live progress stream — the journal is the sink.

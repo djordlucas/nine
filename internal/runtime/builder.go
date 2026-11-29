@@ -907,6 +907,7 @@ const directCallAgentID = "direct-call"
 func (f *AgentBuilder) CoreDispatcher() *agent.Dispatcher {
 	d := agent.New()
 	f.registerCoreTools(d, f.cfg.Loop, directCallAgentID, nil, nil)
+	registerLLMCompleteTool(d, func() *llm.Queue { return f.queuePtr.Load() })
 	return d
 }
 
