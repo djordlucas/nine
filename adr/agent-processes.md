@@ -10,11 +10,12 @@ goroutines inside the daemon — and give the child **no bespoke wire protocol a
 just a client of the daemon's existing HTTP surface. Tool calls go over MCP
 (`/api/v1/mcp`, the repo's one cross-process tool protocol per `adr/modular_nine.md`),
 state and HITL go over REST (`/api/v1/…`), progress events are POSTed to the daemon's
-journal like any other sink, and the child exposes its own tiny API (run / status / result /
-cancel) on a Unix socket. The daemon stays the **single owner of the SQLite store**; one
-process holds one writer and all the in-memory machinery (event sink, HITL gate, LLM queue,
-progress fan-out). The same pattern — a child process that is only an API client of the
-daemon — is the template for splitting further components out later (§7, P4).
+journal like any other sink, LLM calls go through a daemon-side MCP tool so the one
+`llm.Queue` stays in the daemon, and the child exposes its own tiny API (run / status /
+result / cancel) on a Unix socket. The daemon stays the **single owner of the SQLite
+store**; one process holds one writer and all the in-memory machinery (event sink, HITL
+gate, LLM queue, progress fan-out). The same pattern — a child process that is only an API
+client of the daemon — is the template for splitting further components out later (§7, P4).
 
 ---
 
@@ -45,6 +46,7 @@ everything over HTTP.
 | Concern | Surface | Status |
 |---|---|---|
 | Tool calls, role-gated | MCP streamable HTTP at `/api/v1/mcp`; `tools/call` proxies to the daemon, built-ins advertised under the `core` plugin (`internal/api/handlers_mcp.go`; `adr/modular_nine.md` §6 P6) | exists; `nine mcp export` is the CLI direction |
+| LLM completion | none today — needs a small `llm_complete` tool exported over MCP that submits to the daemon's one `llm.Queue` (`internal/llm/queue.go:76`) and returns the `Response`; streamed chunks come back as journal events | **new** |
 | Memory | `GET /memory`, `GET /memory/value`, operator-only writes `POST/DELETE /memory/value` (`internal/api/openapi.yaml:178-313`) | exists |
 | Board (detached runs) | full CRUD at `/board`, `/board/{id}` (`openapi.yaml:2488-2698`) | exists |
 | Journal read | SSE stream `GET /events` with resume via `Last-Event-ID` (`openapi.yaml:1113`) | exists — read only |
@@ -72,6 +74,9 @@ serves: REST /api/v1/* · MCP /api/v1/mcp · SSE /api/v1/events
 │                        │   GET /result, POST /cancel   (Unix only — never a TCP listener)
 │                        ├── core tools (memory_*, board_*, notify_user, …)
 │                        │      → MCP tools/call against the daemon, role-gated as today
+│                        ├── LLM calls → MCP llm_complete → the daemon's single llm.Queue
+│                        │   (concurrency cap, rate-limit backoff, Usage recorded
+│                        │   store-side for budgets); chunks stream back as events
 │                        ├── HITL → POST /questions, then poll GET /questions / SSE /events;
 │                        │   the human answers through the existing path, the daemon's
 │                        │   HITL coordinator resolves the pending row
@@ -85,8 +90,10 @@ serves: REST /api/v1/* · MCP /api/v1/mcp · SSE /api/v1/events
 
 - **Child entrypoint.** A hidden `nine agent-worker` subcommand dispatched in
   `cmd/nine/main.go` next to `mcp serve`. It reads `nine.toml` for the API address, takes
-  the task over its own Unix-socket API (POST /run), builds its loop with a dispatcher whose
-  core handlers are MCP/REST calls to the daemon, runs, and exits. It never opens the store.
+  the task over its own Unix-socket API (POST /run), and builds its loop with a dispatcher
+  whose core handlers are MCP/REST calls to the daemon and whose `llm.Provider`
+  (`internal/llm/provider.go:100`) is an MCP client of `llm_complete`. It runs, and exits.
+  It never opens the store and never holds provider credentials.
 - **Spawn helper.** Lift `procWatch` / `waitForSocket` / `allocSocketPath` / `stopGrace` out
   of `internal/plugin` into a shared package; both the plugin manager and the agent spawner
   use it.
@@ -95,10 +102,10 @@ serves: REST /api/v1/* · MCP /api/v1/mcp · SSE /api/v1/events
   parallelism. The detached `wait=false` path (`builder.go:1020`) simply does not wait: the
   child completes its board task through the API, and the result is delivered as a
   restricted turn as today.
-- **Wire changes.** Only additions to existing surfaces: `POST /events` (sink append) and
-  `POST /questions` (HITL submit) in the API + OpenAPI doc, per the wire-contract rule in
-  `AGENT.md` (Msg fields, client method, daemon dispatch, handler, `spec/contracts`).
-  Incompatible changes bump `plugin.ProtocolVersion`.
+- **Wire changes.** Only additions to existing surfaces: `POST /events` (sink append),
+  `POST /questions` (HITL submit) and the `llm_complete` MCP tool, per the wire-contract
+  rule in `AGENT.md` (Msg fields, client method, daemon dispatch, handler,
+  `spec/contracts`). Incompatible changes bump `plugin.ProtocolVersion`.
 
 ## 4. What crosses the boundary — and what does not
 
@@ -107,7 +114,7 @@ serves: REST /api/v1/* · MCP /api/v1/mcp · SSE /api/v1/events
 | Memory, journal/events, board, notifications, skills, grants, HITL rows — all store-backed | The daemon, single DB owner | MCP tool calls / REST, auth as the child's scoped token |
 | Progress stream | The daemon's journal + SSE fan-out | `POST /events` per (batched) event — the daemon as sink |
 | HITL approval | The daemon's HITL coordinator, owned by the human-watched session (`gateCtx`/`subGate`, `builder.go:1082`) | Submit + poll over REST; identical semantics to a sub-agent today |
-| LLM queue (concurrency slots, rate-limit waits) | Per process — `llm.Queue` is in-memory (`internal/llm/queue.go:47`) | The child runs its own queue — open question Q1 |
+| LLM queue (concurrency slots, rate-limit waits) and token usage | The daemon — `llm.Queue.Submit` (`internal/llm/queue.go:76`); usage lands store-side where budgets read it (`process_budget.go:84`) | The child's `Complete` is an MCP `llm_complete` call; chunks arrive as journal events |
 | The loop itself, the workspace files, the child's own API | The child | Local; the workspace is the shared filesystem, as today |
 
 Because the child never opens the store, there is no second `AgentStores`, no diverging LRU
@@ -129,8 +136,10 @@ cache, no split event sink.
 ## 6. Config and credentials
 
 The child receives **paths and a token, not the store and not secrets in argv**: the config
-path (it re-reads `nine.toml` for the API address), plus a credential via environment —
-never argv, which `ps` exposes. Two options, decided at P1 (Q5): a scoped, short-lived
+path (it re-reads `nine.toml` for the API address and non-secret settings), plus a
+credential via environment — never argv, which `ps` exposes. Because its LLM calls go
+through the daemon, the child never needs provider API keys at all; they stay in the
+daemon's config. Two options for the credential, decided at P1 (Q5): a scoped, short-lived
 bearer token the daemon mints for the child (new, small), or the daemon's Unix-socket wire
 protocol, where socket file permissions are the authentication — the same trust the
 `nine api serve` process already runs under.
@@ -139,7 +148,7 @@ protocol, where socket file permissions are the authentication — the same trus
 
 | Phase | Work | Default behavior |
 |---|---|---|
-| P1 | Shared process-supervision package; `POST /events` sink; `nine agent-worker` as an MCP/REST client with its own Unix-socket API; swap `run` / `spawnOne` behind `[agents] spawn = "goroutine" \| "process"` | `"goroutine"` — unchanged |
+| P1 | Shared process-supervision package; `POST /events` sink; the `llm_complete` MCP tool; `nine agent-worker` as an MCP/REST client with its own Unix-socket API; swap `run` / `spawnOne` behind `[agents] spawn = "goroutine" \| "process"` | `"goroutine"` — unchanged |
 | P2 | HITL submit/poll over REST (`POST /questions` + poll/SSE) so gated sub-agents work as processes | unchanged |
 | P3 | Detached board workers (`wait=false`, board-claimed tasks) as long-lived child processes | unchanged |
 | P4 | Split more things — each a child process that is only an API client of the daemon: standing-agent supervisor, embedder/indexer, MCP bridge | unchanged |
@@ -154,19 +163,24 @@ record and replay child traffic.
 |---|---|
 | Children open the store directly (WAL multi-process) | Two owners of one SQLite file: writers serialize on the database lock, `SQLITE_BUSY` appears under load despite `busy_timeout`, and every in-memory structure (event sink, gate, queue, store LRU cache) silently diverges between processes. WAL makes this *safe*, not *coherent* — kept only as a fallback for a read-only path if an RPC ever proves too slow |
 | A bespoke daemon↔child NDJSON socket for task/progress | Duplicates what REST/MCP already carry, and adds a second wire contract to maintain; the wait path is a board-row poll in the store the parent owns, and cancel is a signal |
+| Per-process LLM queues in children | The concurrency cap multiplies by the child count, each child retries rate limits independently, and provider credentials would have to reach every child — rejected in favor of the daemon-owned queue via `llm_complete` (§9 Q1) |
+| Store-backed rate limiting | A store write on the hottest path in the system; the in-memory queue already serializes retries correctly in one process |
 | Keep goroutines | No isolation, no kernel-enforced caps; the problem in §1 stands |
 | Sandboxed in-process execution (wasm) | No fs/network; plugins are already processes, so a second sandbox runtime buys nothing |
 | One daemon per agent | Store contention across daemons and API fan-out for a single-instance tool; the registry/board model assumes one daemon |
 
 ## 9. Open questions
 
-- **Q1 — LLM queue.** `llm.Queue` is in-memory and per-process, so a child gets its own
-  concurrency slots and rate-limit retry waits. Options: leave per-process, move rate
-  limiting into the store, or expose LLM calls as a daemon tool the child invokes over MCP
-  (the channel already exists). Decided at P1.
-- **Q2 — cost.** Process spawn plus one HTTP/MCP round-trip per store operation. Mitigations:
-  streamable-MCP session reuse, batched `POST /events` (the `eventsink` already coalesces),
-  few memory reads per turn. Measured at P1.
+- **Q1 — LLM queue. Decided: the daemon owns it.** The child's `llm.Provider` is an MCP
+  client of a new `llm_complete` tool; the request enters the daemon's one `llm.Queue`, so
+  the concurrency cap, rate-limit backoff, queue stats (`/status`) and token-usage recording
+  all stay single-owner, and provider credentials never leave the daemon's config. The
+  rejected alternatives are in §8. Remaining measurement is under Q2: prompt payloads now
+  cross HTTP per call.
+- **Q2 — cost.** Process spawn plus one HTTP/MCP round-trip per store operation and per
+  LLM call. Mitigations: streamable-MCP session reuse, batched `POST /events` (the
+  `eventsink` already coalesces), few memory reads per turn, small leaf-role contexts
+  (`adr/deferred-tool-schemas.md`). Measured at P1.
 - **Q3 — concurrency cap.** `run_agents` with N tasks spawns N processes; the over-cap
   pattern from `internal/runtime/jobs.go:115` (reject or queue beyond a limit) applies.
 - **Q4 — mixed-version children.** A `nine agent-worker` child is the same binary as the
@@ -180,9 +194,8 @@ record and replay child traffic.
 | Limit | Detail |
 |---|---|
 | Proposed, not built | Nothing here changes default behavior; `[agents] spawn` defaults to `"goroutine"` in every phase until flipped |
-| New public endpoints | `POST /events` and `POST /questions` widen the REST surface and the OpenAPI document; they ship with docs and contract tests per `AGENT.md` |
-| RPC per store operation | Every memory/journal/board access by a child is an HTTP round-trip until Q2 is measured; the event sink's batching is the main mitigation |
-| Per-process LLM queue | Until Q1 is resolved, child processes do not share the daemon's concurrency slots or rate-limit waits |
-| Daemon is the single point for shared state | Store access, progress and approvals all route through the daemon; a daemon exit strands children (the boot sweep reaps them) |
+| New public endpoints | `POST /events`, `POST /questions` and the `llm_complete` MCP tool widen the API surface and the OpenAPI document; they ship with docs and contract tests per `AGENT.md` |
+| RPC per store operation and per LLM call | Every memory/journal/board access and every prompt crosses HTTP until Q2 is measured; the event sink's batching and MCP session reuse are the main mitigations |
+| Daemon is the single point for shared state | Store access, progress, approvals and LLM calls all route through the daemon; a daemon exit strands children (the boot sweep reaps them) |
 | No resource caps yet | Processes give the *place* for rlimits/cgroups/seccomp; none are wired in any phase above |
 | Child API is Unix-socket only | A TCP listener would be a network-reachable surface; it is deliberately out of scope |
