@@ -733,10 +733,6 @@ func (c *Config) GenesisReady() error {
 	return fmt.Errorf("genesis is suspended with the model-authored tool tier it wrote through (adr/modular_nine.md §9.10)")
 }
 
-// APIConfig holds the HTTP API server configuration for remote access to
-// Nine's functionality (spec/contracts/api.md). The API runs as a separate
-// process that communicates with the daemon via Unix socket, providing feature
-// parity with the CLI over HTTP/REST.
 // AgentsConfig is the `[agents]` table (adr/agent-processes.md).
 type AgentsConfig struct {
 	// Spawn is how sub-agent loops are spawned: "goroutine" (the default; the
@@ -752,6 +748,10 @@ type AgentsConfig struct {
 // SpawnProcess reports whether [agents].spawn = "process".
 func (a AgentsConfig) SpawnProcess() bool { return a.Spawn == "process" }
 
+// APIConfig holds the HTTP API server configuration for remote access to
+// Nine's functionality (spec/contracts/api.md). The API runs as a separate
+// process that communicates with the daemon via Unix socket, providing feature
+// parity with the CLI over HTTP/REST.
 type APIConfig struct {
 	// Enabled starts the API server. Off by default; when off, `nine api serve`
 	// still works but the daemon does not start it automatically.

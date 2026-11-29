@@ -329,6 +329,11 @@ func runDaemon() {
 	go runtime.RunJobSweeper(ctx, store, pluginManager, jobWaiters,
 		time.Duration(cfg.Plugins.JobPollSeconds)*time.Second, cfg.Plugins.JobMaxSeconds)
 
+	// Reap a crashed daemon's orphan workers (and requeue their board claims)
+	// before this boot spawns its own — startInternalAgent may start
+	// indexer/supervisor worker children whose pidfiles must not be swept.
+	daemon.SweepOrphanWorkers()
+
 	// Nine's own agent's background work and standing agents
 	// (internal_agent.go). The processes it writes are started by the runner.
 	startInternalAgent(ctx, cfg, store, embedder, daemon, supervisor)

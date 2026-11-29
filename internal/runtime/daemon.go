@@ -222,16 +222,14 @@ type Daemon struct {
 
 	// Agent-worker channel (adr/agent-processes.md): spawned `nine agent-worker`
 	// children register on their connection; workerConnAgent binds each
-	// connection to the agent id it registered, workerPids records pids for the
-	// boot sweep, and workerResultFn (wired by the builder) completes the board
-	// task and notifies the spawner when a result arrives.
+	// connection to the agent id it registered and workerRoles records the role
+	// the binding was made with (the scope a minted worker token gets).
 	workerMu        sync.Mutex
 	workerConnAgent map[net.Conn]string
 	workerConns     map[net.Conn]*workerConn
 	workerAgentConn map[string]*workerConn
-	workerPids      map[string]int
+	workerRoles     map[string]string
 	workerWaits     map[string]chan protocol.WorkerResultReq
-	workerResultFn  func(agentID, taskID, result, status string)
 	// workerDispatchers holds the per-child, role-scoped, gate-wrapped
 	// dispatcher built at register time (adr/agent-processes.md review finding
 	// 2): a worker connection's tool calls dispatch through its own dispatcher,
@@ -258,7 +256,7 @@ func New(socketPath string, a Agent, ckpt CheckpointStore) *Daemon {
 		workerConnAgent:    make(map[net.Conn]string),
 		workerConns:        make(map[net.Conn]*workerConn),
 		workerAgentConn:    make(map[string]*workerConn),
-		workerPids:         make(map[string]int),
+		workerRoles:        make(map[string]string),
 		workerWaits:        make(map[string]chan protocol.WorkerResultReq),
 		workerDispatchers:  make(map[string]*agent.Dispatcher),
 	}
@@ -276,12 +274,12 @@ func (d *Daemon) SetWorkerDispatcherFn(fn func(agentID, role, parentID string) *
 // the spawner hands it to each agent-worker child).
 func (d *Daemon) SocketPath() string { return d.socketPath }
 
-// SetWorkerResultFn registers the callback run when an agent-worker child
-// delivers its final result (adr/agent-processes.md §5).
-func (d *Daemon) SetWorkerResultFn(fn func(agentID, taskID, result, status string)) {
-	d.workerMu.Lock()
-	defer d.workerMu.Unlock()
-	d.workerResultFn = fn
+// SweepOrphanWorkers reaps a crashed daemon's orphan agent-worker children and
+// requeues any board tasks they had claimed (adr/agent-processes.md §5). It is
+// a boot action, not part of Start: the cmd layer calls it before spawning this
+// boot's own worker children, so their pidfiles are never swept by mistake.
+func (d *Daemon) SweepOrphanWorkers() {
+	d.requeueOrphanClaims(d.sweepWorkerPids())
 }
 
 // SetEventSink registers the durable session-event journal handed to every new
@@ -501,9 +499,6 @@ func (d *Daemon) Start(ctx context.Context) error {
 	if protocol.CanConnect(d.socketPath) {
 		return fmt.Errorf("daemon already listening on %s", d.socketPath)
 	}
-	// adr/agent-processes.md §5: reap a crashed daemon's orphan agent-workers,
-	// then requeue any board tasks they had claimed.
-	d.requeueOrphanClaims(d.sweepWorkerPids())
 	os.Remove(d.socketPath) //nolint:errcheck // best-effort stale socket removal
 	ln, err := net.Listen("unix", d.socketPath)
 	if err != nil {
@@ -569,14 +564,20 @@ func (d *Daemon) handleConn(ctx context.Context, conn net.Conn) {
 	defer func() {
 		d.workerMu.Lock()
 		agentID := d.workerConnAgent[conn]
+		// Only tear down the agent binding if this connection still owns it —
+		// a re-registered agent id may now belong to a different connection.
+		owns := agentID != "" && d.workerAgentConn[agentID] == d.workerConns[conn]
 		if agentID != "" {
 			delete(d.workerConnAgent, conn)
+		}
+		if owns {
 			delete(d.workerAgentConn, agentID)
 			delete(d.workerDispatchers, agentID)
+			delete(d.workerRoles, agentID)
 		}
 		delete(d.workerConns, conn)
 		d.workerMu.Unlock()
-		if agentID != "" && d.registry != nil {
+		if owns && d.registry != nil {
 			// The worker is gone; its scoped API tokens die with it
 			// (adr/agent-processes.md §5).
 			if err := d.registry.WorkerTokenRevokeAgent(agentID); err != nil {
@@ -726,7 +727,7 @@ func (d *Daemon) dispatch(ctx context.Context, conn net.Conn, enc *json.Encoder,
 	case protocol.WorkerResultReq:
 		d.handleWorkerResult(conn, enc, r)
 	case protocol.WorkerTokenReq:
-		d.handleWorkerToken(enc, r)
+		d.handleWorkerToken(conn, enc, r)
 	case protocol.WorkerTokenValidateReq:
 		d.handleWorkerTokenValidate(enc, r)
 	case protocol.WorkerAskReq:

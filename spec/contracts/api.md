@@ -1203,7 +1203,7 @@ One LLM completion through the daemon's single LLM queue — the REST alias of t
 
 **Response 200:** `LLMCompleteResponse` — `{ "text"?, "tool_calls"?, "stop_reason": "end_turn"|"tool_use"|"max_tokens", "thinking_used", "usage": { "input_tokens", "output_tokens" } }`.
 
-**Auth:** the operator bearer token, or a scoped worker token (minted over the wire with `worker_token`) bound to one agent and revoked when its daemon connection closes. Any other credential is `401`. Also `400` invalid body, `429` queue saturated, `503` daemon unavailable.
+**Auth:** a live scoped worker token (minted over the wire with `worker_token` by a registered agent-worker connection). The operator bearer token is NOT accepted — the daemon cannot verify `[api].auth_token` — so it answers `500` with the refusal. A worker token is bound to one agent and revoked when its daemon connection closes. Any other credential is `401`. Also `400` invalid body, `429` queue saturated, `503` daemon unavailable.
 
 ---
 
@@ -1575,7 +1575,7 @@ All API configuration options **MUST** be available via CLI flags.
 | — | POST `/api/v1/conversations/{id}/cancel` | Implemented |
 | — | GET `/api/v1/events` | Implemented |
 | — | GET `/api/v1/questions` | Implemented |
-| — | POST `/api/v1/llm/complete` | Implemented — operator bearer or scoped worker token |
+| — | POST `/api/v1/llm/complete` | Implemented — scoped worker token only |
 
 ---
 

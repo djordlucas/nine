@@ -239,6 +239,6 @@ record and replay child traffic.
 | RPC per store operation and per LLM call | Measured by the Q2 harness: ~80 ms fixed spawn+round-trip overhead per process run; LLM queueing is shared, so LLM latency is unchanged |
 | Long LLM calls over HTTP | `llm_complete` is synchronous over the unix socket today; chunks are journaled as events (§3). If HTTP proxies ever front it, the async job-pattern fallback (`jobs.go`) applies |
 | Daemon is the single point for shared state and enforcement | Store access, progress, approvals, LLM calls and all tool dispatch route through the daemon; a daemon exit strands children (the boot sweep reaps them and requeues their claims) |
-| Token machinery is new | Minting, registry storage, expiry enforcement and revocation-on-exit are built at P1; the configured TCP bearer is unchanged for external clients |
+| Token machinery is new | Minting, registry storage, expiry enforcement and revocation-on-exit are built at P1; only a registered worker connection may mint, for its own bound agent id and registered role, ttl default 1h capped at 24h; the configured TCP bearer is unchanged for external clients, and `POST /llm/complete` accepts worker tokens only (the daemon cannot verify `[api].auth_token`) |
 | Resource caps beyond memory | `[agents].max_memory_mb` wires RLIMIT_AS into each agent-worker child (env-passed, applied by the child); CPU/nofile/seccomp caps are not wired |
 | Child API is Unix-socket only | A TCP listener would be a network-reachable surface; it is deliberately out of scope |

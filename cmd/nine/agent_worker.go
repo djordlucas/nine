@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"nine/internal/agent"
@@ -64,6 +66,17 @@ func applyWorkerRlimits() error {
 		return nil
 	}
 	limit := syscall.Rlimit{Cur: uint64(mb) * 1024 * 1024, Max: uint64(mb) * 1024 * 1024}
+	// An unprivileged process cannot raise the hard limit: clamp the cap to
+	// what the daemon inherited instead of failing startup.
+	var cur syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_AS, &cur); err == nil {
+		if limit.Max > cur.Max {
+			limit.Max = cur.Max
+		}
+		if limit.Cur > limit.Max {
+			limit.Cur = limit.Max
+		}
+	}
 	if err := syscall.Setrlimit(syscall.RLIMIT_AS, &limit); err != nil {
 		return fmt.Errorf("RLIMIT_AS %d MB: %w", mb, err)
 	}
@@ -95,9 +108,11 @@ func runAgentWorker(socket, agentID, role, parentID string) error {
 		return fmt.Errorf("list tools: %w", err)
 	}
 	d := agent.New()
-	defs := make([]ninectx.ToolWithVector, 0, len(tools))
+	defs := make([]ninectx.ToolWithVector, 0, len(tools)+1)
+	advertised := make(map[string]bool, len(tools))
 	for _, t := range tools {
 		name := t.Name
+		advertised[name] = true
 		d.InjectHandler(name, func(_ context.Context, args json.RawMessage) (string, error) {
 			return cl.CallTool(name, args, false)
 		})
@@ -105,6 +120,26 @@ func runAgentWorker(socket, agentID, role, parentID string) error {
 			Name: t.Name, Description: t.Description, InputSchema: t.InputSchema,
 		}})
 	}
+	// Process children get ask_human mapped onto the worker_ask wire verb: the
+	// question is owned by the parent session, which is where a human answers
+	// it (adr/agent-processes.md P2). The daemon never sees this tool call —
+	// the child intercepts it here.
+	if !advertised["ask_human"] {
+		defs = append(defs, ninectx.ToolWithVector{Tool: agent.AskHumanDef})
+	}
+	d.InjectHandler("ask_human", func(_ context.Context, args json.RawMessage) (string, error) {
+		var req struct {
+			Question string   `json:"question"`
+			Options  []string `json:"options"`
+		}
+		if err := json.Unmarshal(args, &req); err != nil {
+			return "", fmt.Errorf("ask_human: %w", err)
+		}
+		if strings.TrimSpace(req.Question) == "" {
+			return "", errors.New("ask_human: question is required")
+		}
+		return cl.AskWorker(req.Question, req.Options, parentID)
+	})
 
 	loop := agent.NewLoop(agent.Config{
 		SessionID:  agentID,

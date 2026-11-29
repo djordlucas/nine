@@ -23,9 +23,15 @@ import (
 // socket, registers, takes the task, and delivers a canned result — the same
 // wire flow cmd/nine's agent-worker runs (covered there end-to-end).
 func TestMain(m *testing.M) {
-	if os.Getenv("NINE_TEST_AGENT_WORKER") == "1" {
+	switch os.Getenv("NINE_TEST_AGENT_WORKER") {
+	case "1":
 		fakeAgentWorkerChild()
 		os.Exit(0)
+	case "sleep":
+		// A long-lived process whose argv still says "agent-worker" — used by
+		// the boot-sweep test as a live orphan that the pid-identity check
+		// must recognize and reap.
+		select {}
 	}
 	os.Exit(m.Run())
 }
@@ -91,11 +97,9 @@ func TestRunSubAgentProcessEndToEnd(t *testing.T) {
 	if res.Result != "child says hi" {
 		t.Fatalf("result = %q, want %q", res.Result, "child says hi")
 	}
-	d.workerMu.Lock()
-	pid := d.workerPids["sub-1"]
-	d.workerMu.Unlock()
-	if pid == 0 {
-		t.Fatal("daemon pid registry has no entry for the child")
+	// The pidfile existed during the run and was removed when it finished.
+	if _, err := os.Stat(filepath.Join(workerPidDir(d.SocketPath()), "sub-1.pid")); !os.IsNotExist(err) {
+		t.Fatal("pidfile still present after the run finished")
 	}
 }
 

@@ -2115,7 +2115,7 @@ paths:
     post:
       operationId: llmComplete
       summary: One LLM completion through the daemon's queue
-      description: REST alias for the `llm_complete` tool (adr/agent-processes.md P2) for non-MCP external agents — the request enters the daemon's single LLM queue, so concurrency, rate limiting and token-usage accounting stay single-owner. Requires the operator bearer token or a live scoped worker token.
+      description: REST alias for the `llm_complete` tool (adr/agent-processes.md P2) for non-MCP external agents — the request enters the daemon's single LLM queue, so concurrency, rate limiting and token-usage accounting stay single-owner. Requires a live scoped worker token (minted over the wire with `worker_token` by a registered agent-worker; the operator bearer token is not accepted here — the daemon cannot verify it).
       tags:
       - tools
       requestBody:

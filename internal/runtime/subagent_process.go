@@ -138,11 +138,14 @@ func (f *AgentBuilder) runSubAgentProcess(ctx context.Context, parentID, task, s
 	if systemCore == "" {
 		systemCore = f.cfg.Loop.SystemPrompt
 	}
+	// Register the wait before delivering the task: a fast child could
+	// otherwise deliver worker_result in between, and with no waiter registered
+	// the result would be dropped and this run would hang until ctx timeout.
+	wait := sp.RegisterWorkerWait(subID)
 	if err := sp.SendWorkerTask(subID, taskID, systemCore, prompt, leaf.Name); err != nil {
 		return agent.SubAgentResult{Task: task, Err: err}, true
 	}
 
-	wait := sp.RegisterWorkerWait(subID)
 	select {
 	case res := <-wait:
 		if res.Status == "done" {

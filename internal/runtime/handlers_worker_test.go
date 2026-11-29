@@ -24,7 +24,7 @@ func workerTestDaemon(t *testing.T) (*Daemon, *fakeSink, net.Conn, *json.Encoder
 		workerConnAgent: make(map[net.Conn]string),
 		workerConns:     make(map[net.Conn]*workerConn),
 		workerAgentConn: make(map[string]*workerConn),
-		workerPids:      make(map[string]int),
+		workerRoles:     make(map[string]string),
 		workerWaits:     make(map[string]chan protocol.WorkerResultReq),
 	}
 	// net.Pipe is synchronous: drain the client end so the daemon's
@@ -41,8 +41,11 @@ func TestAgentWorkerRegisterBindsConn(t *testing.T) {
 	if got := d.workerAgentID(conn); got != "w1" {
 		t.Fatalf("workerAgentID = %q, want w1", got)
 	}
-	if d.workerPids["w1"] != 4242 {
-		t.Fatalf("pid registry = %d, want 4242", d.workerPids["w1"])
+	d.workerMu.Lock()
+	role := d.workerRoles["w1"]
+	d.workerMu.Unlock()
+	if role != "executor" {
+		t.Fatalf("registered role = %q, want executor", role)
 	}
 }
 
@@ -71,16 +74,19 @@ func TestWorkerEventRefusedBeforeRegister(t *testing.T) {
 	}
 }
 
-func TestWorkerResultCallsHook(t *testing.T) {
+func TestWorkerResultDeliveredToWaiter(t *testing.T) {
 	d, _, conn, enc := workerTestDaemon(t)
-	var gotAgent, gotTask, gotResult, gotStatus string
-	d.SetWorkerResultFn(func(agentID, taskID, result, status string) {
-		gotAgent, gotTask, gotResult, gotStatus = agentID, taskID, result, status
-	})
 	d.handleAgentWorkerRegister(conn, enc, protocol.AgentWorkerRegisterReq{AgentID: "w1", Role: "executor", Pid: 1})
+	wait := d.RegisterWorkerWait("w1")
+	// The payload claims another agent's id; delivery is keyed by the binding.
 	d.handleWorkerResult(conn, enc, protocol.WorkerResultReq{AgentID: "forged", TaskID: "task_1", Result: "42", Status: "done"})
-	if gotAgent != "w1" || gotTask != "task_1" || gotResult != "42" || gotStatus != "done" {
-		t.Fatalf("hook got (%q,%q,%q,%q)", gotAgent, gotTask, gotResult, gotStatus)
+	select {
+	case r := <-wait:
+		if r.TaskID != "task_1" || r.Result != "42" || r.Status != "done" {
+			t.Fatalf("waiter got (%q,%q,%q)", r.TaskID, r.Result, r.Status)
+		}
+	default:
+		t.Fatal("result not delivered to the registered waiter")
 	}
 }
 

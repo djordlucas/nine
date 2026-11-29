@@ -816,18 +816,23 @@ func (d *Daemon) handlePluginCall(ctx context.Context, conn net.Conn, enc *json.
 		return
 	}
 	// A registered agent-worker's calls run through its per-child dispatcher
-	// when it has the tool (role-scoped, gated, bound to the child's agent id);
-	// otherwise fall through to the operator surface as before.
+	// (role-scoped, gated, bound to the child's agent id); a tool outside that
+	// dispatcher is refused — there is no fallthrough to the operator surface,
+	// so the daemon stays the enforcement point (adr/agent-processes.md review
+	// finding 2). llm_complete is the exception and stays on core.
 	if agentID := d.workerAgentID(conn); agentID != "" && toolName != llmCompleteToolName {
-		if disp := d.workerDispatcher(agentID); disp != nil && disp.Has(toolName) {
-			result, err := disp.Dispatch(ctx, toolName, args)
-			if err != nil {
-				enc.Encode(protocol.NewErrorMsg(err.Error())) //nolint:errcheck
-				return
-			}
-			enc.Encode(protocol.NewTextMsg(protocol.TypePluginCall, result.Output)) //nolint:errcheck
+		disp := d.workerDispatcher(agentID)
+		if disp == nil || !disp.Has(toolName) {
+			enc.Encode(protocol.NewErrorMsg(fmt.Sprintf("tool %q is outside this agent-worker's role scope", toolName))) //nolint:errcheck
 			return
 		}
+		result, err := disp.Dispatch(ctx, toolName, args)
+		if err != nil {
+			enc.Encode(protocol.NewErrorMsg(err.Error())) //nolint:errcheck
+			return
+		}
+		enc.Encode(protocol.NewTextMsg(protocol.TypePluginCall, result.Output)) //nolint:errcheck
+		return
 	}
 	if d.core != nil && d.core.Has(toolName) {
 		result, err := d.core.Dispatch(ctx, toolName, args)
@@ -1199,9 +1204,12 @@ func (d *Daemon) handleToolCall(conn net.Conn, enc *json.Encoder, tool string, a
 	}
 	ctx := context.Background()
 	// A registered agent-worker's tool calls run through its own role-scoped,
-	// gate-wrapped dispatcher — never the operator-wide core dispatcher
-	// (adr/agent-processes.md review finding 2). llm_complete stays on core, but
-	// its streamed chunks are journaled under the worker's agent id.
+	// gate-wrapped dispatcher — never the operator-wide core dispatcher, and
+	// never a fallthrough: a tool outside the child's dispatcher is refused,
+	// so the daemon stays the enforcement point even if the child process is
+	// compromised (adr/agent-processes.md review finding 2). llm_complete is the
+	// one exception: it stays on core, with streamed chunks journaled under the
+	// worker's agent id.
 	if agentID := d.workerAgentID(conn); agentID != "" {
 		ctx = context.WithValue(ctx, workerAgentIDKey{}, agentID)
 		if tool == llmCompleteToolName {
@@ -1212,7 +1220,12 @@ func (d *Daemon) handleToolCall(conn net.Conn, enc *json.Encoder, tool string, a
 				}
 				d.EmitProgress(agentID, m)
 			}))
-		} else if disp := d.workerDispatcher(agentID); disp != nil && disp.Has(tool) {
+		} else {
+			disp := d.workerDispatcher(agentID)
+			if disp == nil || !disp.Has(tool) {
+				enc.Encode(protocol.NewErrorMsg(fmt.Sprintf("tool %q is outside this agent-worker's role scope", tool))) //nolint:errcheck
+				return
+			}
 			cr, err := disp.Dispatch(ctx, tool, args)
 			if err != nil {
 				enc.Encode(protocol.NewErrorMsg(err.Error())) //nolint:errcheck

@@ -63,9 +63,25 @@ func (w *workerConn) write(m protocol.Msg) {
 // builds the child's role-scoped dispatcher via the builder-wired factory.
 func (d *Daemon) handleAgentWorkerRegister(conn net.Conn, enc *json.Encoder, r protocol.AgentWorkerRegisterReq) {
 	d.workerMu.Lock()
+	// Rebind cleanly: if this connection was bound to another agent id, that
+	// binding dies with it (its tokens too); if the agent id was bound to a
+	// different connection, that connection loses its binding, so its later
+	// close cannot tear down this registration.
+	if prev, ok := d.workerConnAgent[conn]; ok && prev != r.AgentID {
+		if wc := d.workerAgentConn[prev]; wc == d.workerConns[conn] {
+			delete(d.workerAgentConn, prev)
+		}
+		delete(d.workerRoles, prev)
+		if d.registry != nil {
+			_ = d.registry.WorkerTokenRevokeAgent(prev)
+		}
+	}
+	if old, ok := d.workerAgentConn[r.AgentID]; ok && old != nil && old.Conn != conn {
+		delete(d.workerConnAgent, old.Conn)
+	}
 	d.workerConnAgent[conn] = r.AgentID
 	d.workerAgentConn[r.AgentID] = d.workerConns[conn]
-	d.workerPids[r.AgentID] = r.Pid
+	d.workerRoles[r.AgentID] = r.Role
 	fn := d.workerDispatcherFn
 	d.workerMu.Unlock()
 	if fn != nil {
@@ -96,11 +112,14 @@ func workerPidDir(socketPath string) string {
 }
 
 // sweepWorkerPids reaps orphan agent-worker children of a crashed daemon: each
-// pidfile's pid is SIGTERM'd (SIGKILL after proc.StopGrace) if still alive,
-// and the file removed either way. It returns the agent ids whose pidfiles
-// were present — every one of them belonged to the previous daemon instance,
-// so any board task they claimed is requeued. Best-effort: unreadable dirs
-// and dead pids are logged and skipped.
+// pidfile's pid is SIGTERM'd (SIGKILL after proc.StopGrace, polled — the orphan
+// is not our child, so Wait is meaningless here) if still alive, and the file
+// removed either way. It returns the agent ids whose pidfiles were present —
+// every one of them belonged to the previous daemon instance, so any board
+// task they claimed is requeued. Best-effort: unreadable dirs and dead pids
+// are logged and skipped. A pid whose /proc cmdline is readable and does not
+// look like a worker is left alone (pid reuse must not kill an innocent
+// process), but its file is still removed and its id still requeued.
 func (d *Daemon) sweepWorkerPids() []string {
 	dir := workerPidDir(d.socketPath)
 	entries, err := os.ReadDir(dir)
@@ -126,22 +145,49 @@ func (d *Daemon) sweepWorkerPids() []string {
 			continue
 		}
 		orphans = append(orphans, strings.TrimSuffix(e.Name(), ".pid"))
-		p, err := os.FindProcess(pid)
-		if err == nil && p.Signal(syscall.Signal(0)) == nil {
-			slog.Info("reaping orphan agent-worker from previous daemon", "pid", pid, "file", e.Name())
-			_ = p.Signal(syscall.SIGTERM)
-			done := make(chan struct{})
-			go func() { _, _ = p.Wait(); close(done) }()
-			select {
-			case <-done:
-			case <-time.After(proc.StopGrace):
-				_ = p.Kill()
-				<-done
+		if pidAlive(pid) {
+			if !pidLooksLikeWorker(pid) {
+				slog.Warn("worker pid sweep: pid does not look like a worker, not signaling (pid reuse?)", "pid", pid, "file", e.Name())
+			} else {
+				slog.Info("reaping orphan worker from previous daemon", "pid", pid, "file", e.Name())
+				_ = syscall.Kill(pid, syscall.SIGTERM)
+				if !waitPidExit(pid, proc.StopGrace) {
+					_ = syscall.Kill(pid, syscall.SIGKILL)
+					waitPidExit(pid, 5*time.Second)
+				}
 			}
 		}
 		os.Remove(path) //nolint:errcheck
 	}
 	return orphans
+}
+
+// pidAlive reports whether pid names a live process.
+func pidAlive(pid int) bool {
+	return syscall.Kill(pid, syscall.Signal(0)) == nil
+}
+
+// waitPidExit polls until pid is gone or the budget expires.
+func waitPidExit(pid int, budget time.Duration) bool {
+	deadline := time.Now().Add(budget)
+	for time.Now().Before(deadline) {
+		if !pidAlive(pid) {
+			return true
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	return !pidAlive(pid)
+}
+
+// pidLooksLikeWorker is the pid-reuse guard for the boot sweep: on Linux the
+// cmdline of a real worker child always contains its `-worker` subcommand. When
+// /proc is unreadable (non-Linux) it stays permissive and returns true.
+func pidLooksLikeWorker(pid int) bool {
+	raw, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
+	if err != nil {
+		return true
+	}
+	return strings.Contains(strings.ReplaceAll(string(raw), "\x00", " "), "-worker")
 }
 
 // requeueOrphanClaims puts board tasks claimed by dead agent-workers back to
@@ -156,22 +202,28 @@ func (d *Daemon) requeueOrphanClaims(orphanIDs []string) {
 	for _, id := range orphanIDs {
 		dead[id] = true
 	}
-	tasks, err := d.registry.BoardTaskList(memory.BoardRunning, 1000, 0)
-	if err != nil {
-		slog.Warn("requeue orphan claims: list running tasks", "err", err)
-		return
-	}
-	for _, t := range tasks {
-		if t.ClaimedBy == "" || !dead[t.ClaimedBy] {
-			continue
+	// Page through all running tasks; a single capped list could miss claims.
+	for offset := 0; ; offset += 1000 {
+		tasks, err := d.registry.BoardTaskList(memory.BoardRunning, 1000, offset)
+		if err != nil {
+			slog.Warn("requeue orphan claims: list running tasks", "err", err)
+			return
 		}
-		queued := memory.BoardQueued
-		clear := ""
-		if _, _, err := d.registry.BoardTaskUpdate(t.ID, memory.BoardTaskPatch{Status: &queued, Claimed: &clear}); err != nil {
-			slog.Warn("requeue orphan claim", "task", t.ID, "err", err)
-			continue
+		for _, t := range tasks {
+			if t.ClaimedBy == "" || !dead[t.ClaimedBy] {
+				continue
+			}
+			queued := memory.BoardQueued
+			clear := ""
+			if _, _, err := d.registry.BoardTaskUpdate(t.ID, memory.BoardTaskPatch{Status: &queued, Claimed: &clear}); err != nil {
+				slog.Warn("requeue orphan claim", "task", t.ID, "err", err)
+				continue
+			}
+			slog.Info("requeued board task claimed by dead agent-worker", "task", t.ID, "claimed_by", t.ClaimedBy)
 		}
-		slog.Info("requeued board task claimed by dead agent-worker", "task", t.ID, "claimed_by", t.ClaimedBy)
+		if len(tasks) < 1000 {
+			return
+		}
 	}
 }
 
@@ -276,7 +328,6 @@ func (d *Daemon) handleWorkerResult(conn net.Conn, enc *json.Encoder, r protocol
 	}
 	slog.Info("worker_result", "agent_id", agentID, "task", r.TaskID, "status", r.Status, "result_len", len(r.Result))
 	d.workerMu.Lock()
-	fn := d.workerResultFn
 	if ch, ok := d.workerWaits[agentID]; ok {
 		select {
 		case ch <- r:
@@ -285,19 +336,34 @@ func (d *Daemon) handleWorkerResult(conn net.Conn, enc *json.Encoder, r protocol
 		delete(d.workerWaits, agentID)
 	}
 	d.workerMu.Unlock()
-	if fn != nil {
-		fn(agentID, r.TaskID, r.Result, r.Status)
-	}
 	enc.Encode(protocol.NewOKMsg(agentID, "worker_result")) //nolint:errcheck
 }
 
 // defaultWorkerTokenTTL bounds a minted worker token when the request names no
-// ttl (adr/agent-processes.md Q5).
-const defaultWorkerTokenTTL = time.Hour
+// ttl, and maxWorkerTokenTTL caps one that does (adr/agent-processes.md Q5:
+// tokens are short-lived, never open-ended).
+const (
+	defaultWorkerTokenTTL = time.Hour
+	maxWorkerTokenTTL     = 24 * time.Hour
+)
 
 // handleWorkerToken mints a scoped, short-lived bearer token for API access.
+// Only a registered agent-worker connection may mint, and only for its own
+// bound agent id, with the role it registered under — an ordinary socket
+// client must not be able to mint a token that the API bearer check accepts.
 // The raw token is returned once; only its sha256 is stored in the registry.
-func (d *Daemon) handleWorkerToken(enc *json.Encoder, r protocol.WorkerTokenReq) {
+func (d *Daemon) handleWorkerToken(conn net.Conn, enc *json.Encoder, r protocol.WorkerTokenReq) {
+	d.workerMu.Lock()
+	bound := d.workerConnAgent[conn]
+	role := d.workerRoles[bound]
+	d.workerMu.Unlock()
+	if bound == "" || r.AgentID != bound {
+		enc.Encode(protocol.NewErrorMsg("worker_token: only a registered agent-worker connection can mint a token for its own agent id")) //nolint:errcheck
+		return
+	}
+	if role == "" {
+		role = r.Role
+	}
 	if d.registry == nil {
 		enc.Encode(protocol.NewErrorMsg("worker_token: no registry store wired")) //nolint:errcheck
 		return
@@ -305,8 +371,10 @@ func (d *Daemon) handleWorkerToken(enc *json.Encoder, r protocol.WorkerTokenReq)
 	ttl := time.Duration(r.TTL) * time.Second
 	if ttl <= 0 {
 		ttl = defaultWorkerTokenTTL
+	} else if ttl > maxWorkerTokenTTL {
+		ttl = maxWorkerTokenTTL
 	}
-	raw, err := d.registry.WorkerTokenCreate(r.AgentID, r.Role, ttl)
+	raw, err := d.registry.WorkerTokenCreate(bound, role, ttl)
 	if err != nil {
 		enc.Encode(protocol.NewErrorMsg("worker_token: "+err.Error())) //nolint:errcheck
 		return
