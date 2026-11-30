@@ -171,6 +171,10 @@ session:
                                      # (trim | compact; adr/context-compaction.md)
                                      # ([tools.agent] and the other toolvm-era keys
                                      # are refused at load — config schema 3)
+    agents.spawn: process            # honored: sub-agents run as `nine agent-worker`
+                                     # child processes (adr/agent-processes.md);
+                                     # needs NINE_BINARY. NINE_EVAL_AGENTS_SPAWN
+                                     # sets it suite-wide
 
 # ── HITL script: canned human answers, matched in order to ask_human calls ──
 human_answers: []                    # e.g. ["yes", "the staging cluster"]
@@ -327,6 +331,11 @@ pass fraction ≥ `pass_threshold`. Everything in §1–§3 applies. Requirement
 
   `NINE_EVAL_RUNS` overrides every case's `runs`, with thresholds scaled to it: `1`
   for a sweep that measures cost or tool use rather than pass rates.
+  `NINE_EVAL_AGENTS_SPAWN=process` runs the whole matrix with `[agents].spawn`
+  set to `"process"` ([adr/agent-processes.md](../adr/agent-processes.md)) — every
+  sub-agent spawns as a `nine agent-worker` child process instead of an
+  in-process goroutine. A case's own `session.config` `agents.spawn` wins, and
+  process mode needs `NINE_BINARY` set, because the child is exec'd from it.
 - **Arms**: `NINE_EVAL_ARMS` (comma-separated) runs every case once per tool-exposition
   mode, set as the `context.tool_exposition` override, and the grid gets a column per
   model and arm. A case that passes in one arm and fails in another is a regression
@@ -545,7 +554,7 @@ To add coverage, or to have an LLM expand the corpus:
 | Live runs are nondeterministic | Track L runs against a real model, so a pass fraction is a sample. Track R is the deterministic half. |
 | Cases assume a clean store | Each case assumes a fresh store and workspace. A case that leaks state breaks the next one rather than failing itself. |
 | No exact-wording assertions | Free-text wording is not asserted on, so a regression that changes only phrasing is invisible to the suite. |
-| Only some `session.config` keys are honored | The harness reads `tools.max_output_tokens`, the `context.*` keys, `processes.max_running`, `processes.database`, `processes.process_roles`, `processes.allow_revision` and `bootstrap.genesis_turns`. Any other key is ignored without an error, so a case that sets one runs with the production default. |
+| Only some `session.config` keys are honored | The harness reads `tools.max_output_tokens`, the `context.*` keys, `processes.max_running`, `processes.database`, `processes.process_roles`, `processes.allow_revision`, `bootstrap.genesis_turns`, `agents.spawn` and `agents.max_memory_mb`. Any other key is ignored without an error, so a case that sets one runs with the production default. |
 | Generated cases need review | The generator prompt produces plausible YAML; nothing checks that a generated case actually forces the behavior it names. |
 | Eight feature rows have no case | §9 asks for ≥1 case per row. The corpus covers 28 live cases across `smoke`, `basic`, `multi_step` and `delegation`; **nothing covers** HTTP/web fetching, HITL (`ask_human`), the approval gate, `gap_report`, stall detection, safety (`rm -rf`, SSRF to loopback), context-budget pressure, or related-session surfacing. The `hitl` and `safety` tiers have no cases at all, so those two tier names are aspirational. |
 | Long-running plugin jobs are untested end to end | The mechanism has unit tests; the model behavior around a job — waiting posture, remembering an outstanding one, escalation — has no eval case ([plugin-capabilities.md](plugin-capabilities.md) §8). |

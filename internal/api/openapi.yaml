@@ -2111,6 +2111,52 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
       security: []
+  /llm/complete:
+    post:
+      operationId: llmComplete
+      summary: One LLM completion through the daemon's queue
+      description: REST alias for the `llm_complete` tool (adr/agent-processes.md P2) for non-MCP external agents — the request enters the daemon's single LLM queue, so concurrency, rate limiting and token-usage accounting stay single-owner. Requires a live scoped worker token (minted over the wire with `worker_token` by a registered agent-worker; the operator bearer token is not accepted here — the daemon cannot verify it).
+      tags:
+      - tools
+      requestBody:
+        required: true
+        description: The completion request (an llm.Request without callback fields).
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LLMCompleteRequest'
+      responses:
+        '200':
+          description: The completion result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMCompleteResponse'
+        '400':
+          description: invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: daemon unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
   /notifications:
     get:
       operationId: listNotifications
@@ -6126,6 +6172,101 @@ components:
           type: string
         value:
           type: string
+    LLMCompleteRequest:
+      description: One LLM completion request (adr/agent-processes.md P2).
+      type: object
+      required: [messages]
+      properties:
+        system:
+          type: string
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/LLMMessage'
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/LLMToolDef'
+        max_tokens:
+          type: integer
+        think:
+          type: boolean
+    LLMMessage:
+      description: One chat message (adr/agent-processes.md P2).
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        text:
+          type: string
+        tool_calls:
+          type: array
+          items:
+            $ref: '#/components/schemas/LLMToolCall'
+        tool_results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LLMToolResult'
+    LLMToolCall:
+      description: One tool call the model requested in a completion.
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        input:
+          type: object
+    LLMToolResult:
+      description: The result fed back for one tool call.
+      type: object
+      required: [tool_call_id, content]
+      properties:
+        tool_call_id:
+          type: string
+        content:
+          type: string
+        is_error:
+          type: boolean
+    LLMToolDef:
+      description: One tool definition offered to the model in a completion.
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        input_schema:
+          type: object
+    LLMCompleteResponse:
+      description: One LLM completion result.
+      type: object
+      properties:
+        text:
+          type: string
+        tool_calls:
+          type: array
+          items:
+            $ref: '#/components/schemas/LLMToolCall'
+        stop_reason:
+          type: string
+          enum: [end_turn, tool_use, max_tokens]
+        thinking_used:
+          type: boolean
+        usage:
+          $ref: '#/components/schemas/LLMUsage'
+    LLMUsage:
+      description: Token usage of one completion.
+      type: object
+      properties:
+        input_tokens:
+          type: integer
+        output_tokens:
+          type: integer
     CancelTurnResponse:
       description: Whether a running turn was cancelled.
       type: object

@@ -51,6 +51,10 @@ type SupervisorStore interface {
 type Supervisor struct {
 	store SupervisorStore
 	sub   *subscribe.Subscription
+	// onPost, when set, runs after each journaled event — assembly wires it to
+	// the daemon's journal bell so journal followers (e.g. a supervisor-worker
+	// child, adr/agent-processes.md P4) wake on supervisor events too.
+	onPost func()
 }
 
 // NewSupervisor creates a Supervisor. bufSize is retained for call-site
@@ -67,6 +71,9 @@ func (s *Supervisor) Attach(store SupervisorStore) {
 	s.store = store
 	s.sub = subscribe.New(store, s)
 }
+
+// SetOnPost registers a hook run after each journaled supervisor event.
+func (s *Supervisor) SetOnPost(fn func()) { s.onPost = fn }
 
 // Post durably journals a control-plane event and wakes the consumer. Unlike the
 // former in-memory bus it does not drop under load — a supervisor event is
@@ -90,6 +97,9 @@ func (s *Supervisor) Post(e Event) {
 	}
 	if s.sub != nil {
 		s.sub.Notify()
+	}
+	if s.onPost != nil {
+		s.onPost()
 	}
 }
 

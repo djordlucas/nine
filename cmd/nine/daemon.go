@@ -218,6 +218,8 @@ func runDaemon() {
 		PlanMode:               cfg.Planning.Mode(),
 		DefaultLeafRole:        cfg.Roles.DefaultLeaf,
 		MaxDelegationDepth:     cfg.Roles.MaxDelegationDepth,
+		SpawnAgentsAsProcess:   cfg.Agents.SpawnProcess(),
+		WorkerMaxMemoryMB:      int64(cfg.Agents.MaxMemoryMB),
 		MaxRunning:             cfg.Processes.MaxRunningOrDefault(),
 		ProcessBudget:          cfg.Processes.Budget,
 		MaxDepth:               cfg.Processes.MaxDepthOrDefault(),
@@ -326,6 +328,11 @@ func runDaemon() {
 	// the next turn learns of it.
 	go runtime.RunJobSweeper(ctx, store, pluginManager, jobWaiters,
 		time.Duration(cfg.Plugins.JobPollSeconds)*time.Second, cfg.Plugins.JobMaxSeconds)
+
+	// Reap a crashed daemon's orphan workers (and requeue their board claims)
+	// before this boot spawns its own — startInternalAgent may start
+	// indexer/supervisor worker children whose pidfiles must not be swept.
+	daemon.SweepOrphanWorkers()
 
 	// Nine's own agent's background work and standing agents
 	// (internal_agent.go). The processes it writes are started by the runner.

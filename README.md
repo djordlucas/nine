@@ -220,6 +220,10 @@ cannot reach in and rewrite its own goal state.
 subscribable with durable per-subscriber cursors. The first subscriber links topically-similar
 sessions so a later turn can pull relevant prior context in.
 
+**Sub-agent loops run in-process by default**; `[agents].spawn = "process"` runs each
+delegation as its own supervised child process that talks to the daemon only over its socket
+and REST API.
+
 Topology, concurrency, the turn lifecycle, boot sequence and the invariants that hold it together:
 [docs/architecture.md](docs/architecture.md).
 

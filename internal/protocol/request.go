@@ -125,6 +125,40 @@ type AgentExportReq struct{ ID string }
 type AgentImportReq struct{ Bundle json.RawMessage }
 type AgentApproveReq struct{ ID string }
 
+// Agent-worker channel (adr/agent-processes.md): an agent-worker child process
+// registers its connection, streams progress/journal events, and delivers its
+// final result. The daemon forces agent_id from the connection binding, so the
+// worker's own agent_id field on worker_event/worker_result is advisory only.
+type AgentWorkerRegisterReq struct {
+	AgentID  string
+	Role     string
+	ParentID string
+	Pid      int
+}
+type WorkerEventReq struct{ Event json.RawMessage }
+type WorkerResultReq struct {
+	AgentID string
+	TaskID  string
+	Result  string
+	Status  string
+}
+type WorkerTokenReq struct {
+	AgentID string
+	Role    string
+	TTL     int
+}
+type WorkerTokenValidateReq struct{ Token string }
+type WorkerAskReq struct {
+	Question string
+	Options  []string
+	ParentID string
+}
+type IndexTurnReq struct {
+	AgentID string
+	Payload json.RawMessage
+	Token   string
+}
+
 // ToolDeleteReq deletes a tool Nine wrote; any other tool is refused.
 type ToolDeleteReq struct {
 	Tool string
@@ -147,6 +181,7 @@ type ToolCallReq struct {
 	Tool      string
 	Args      json.RawMessage
 	LiveState bool
+	Token     string // scoped worker token, for llm_complete from non-worker callers
 }
 
 // WorkflowStopReq cancels an active workflow.
@@ -307,6 +342,13 @@ func (AgentRunReq) Type() MsgType          { return TypeAgentRun }
 func (AgentExportReq) Type() MsgType       { return TypeAgentExport }
 func (AgentImportReq) Type() MsgType       { return TypeAgentImport }
 func (AgentApproveReq) Type() MsgType      { return TypeAgentApprove }
+func (AgentWorkerRegisterReq) Type() MsgType { return TypeAgentWorkerRegister }
+func (WorkerEventReq) Type() MsgType         { return TypeWorkerEvent }
+func (WorkerResultReq) Type() MsgType        { return TypeWorkerResult }
+func (WorkerTokenReq) Type() MsgType         { return TypeWorkerToken }
+func (WorkerTokenValidateReq) Type() MsgType { return TypeWorkerTokenValidate }
+func (WorkerAskReq) Type() MsgType          { return TypeWorkerAsk }
+func (IndexTurnReq) Type() MsgType           { return TypeIndexTurn }
 func (RolesListReq) Type() MsgType         { return TypeRolesList }
 func (ToolCallReq) Type() MsgType          { return TypeToolCall }
 func (ToolDeleteReq) Type() MsgType        { return TypeToolDelete }
@@ -429,6 +471,20 @@ func DecodeRequest(m Msg) (Request, error) {
 		return AgentImportReq{Bundle: json.RawMessage(m.Text)}, nil
 	case TypeAgentApprove:
 		return AgentApproveReq{ID: m.ID}, nil
+	case TypeAgentWorkerRegister:
+		return AgentWorkerRegisterReq{AgentID: m.AgentID, Role: m.Role, ParentID: m.ParentID, Pid: m.Pid}, nil
+	case TypeWorkerEvent:
+		return WorkerEventReq{Event: m.Event}, nil
+	case TypeWorkerResult:
+		return WorkerResultReq{AgentID: m.AgentID, TaskID: m.ID, Result: m.Text, Status: m.Status}, nil
+	case TypeWorkerToken:
+		return WorkerTokenReq{AgentID: m.AgentID, Role: m.Role, TTL: m.TimeoutSeconds}, nil
+	case TypeWorkerTokenValidate:
+		return WorkerTokenValidateReq{Token: m.Text}, nil
+	case TypeWorkerAsk:
+		return WorkerAskReq{Question: m.Question, Options: m.Options, ParentID: m.ParentID}, nil
+	case TypeIndexTurn:
+		return IndexTurnReq{AgentID: m.AgentID, Payload: json.RawMessage(m.Text), Token: m.Token}, nil
 	case TypeRolesList:
 		return RolesListReq{}, nil
 	case TypeToolDelete:
@@ -438,7 +494,7 @@ func DecodeRequest(m Msg) (Request, error) {
 	case TypeToolRestore:
 		return ToolRestoreReq{Tool: m.ToolName, Version: m.Text}, nil
 	case TypeToolCall:
-		return ToolCallReq{Tool: m.ToolName, Args: m.ToolInput, LiveState: m.Text == "--live-state"}, nil
+		return ToolCallReq{Tool: m.ToolName, Args: m.ToolInput, LiveState: m.Text == "--live-state", Token: m.Token}, nil
 	case TypeWorkflowStop:
 		return WorkflowStopReq{ID: m.Text}, nil
 	case TypeWorkflowFail:

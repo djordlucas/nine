@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"strings"
 	"time"
 	"unicode"
@@ -809,7 +810,30 @@ func (d *Daemon) handleListTools(enc *json.Encoder) {
 // from the tool set that existed at boot. Agent loops have no such problem —
 // they are rebuilt per turn, which is exactly the next-turn visibility R-TVM.11
 // specifies — but this surface is built once and must not go stale.
-func (d *Daemon) handlePluginCall(ctx context.Context, enc *json.Encoder, toolName string, args json.RawMessage) {
+func (d *Daemon) handlePluginCall(ctx context.Context, conn net.Conn, enc *json.Encoder, toolName string, args json.RawMessage) {
+	if !d.toolAllowedOnConn(conn, toolName, "") {
+		enc.Encode(protocol.NewErrorMsg("llm_complete is only available to a registered agent-worker connection")) //nolint:errcheck
+		return
+	}
+	// A registered agent-worker's calls run through its per-child dispatcher
+	// (role-scoped, gated, bound to the child's agent id); a tool outside that
+	// dispatcher is refused — there is no fallthrough to the operator surface,
+	// so the daemon stays the enforcement point (adr/agent-processes.md review
+	// finding 2). llm_complete is the exception and stays on core.
+	if agentID := d.workerAgentID(conn); agentID != "" && toolName != llmCompleteToolName {
+		disp := d.workerDispatcher(agentID)
+		if disp == nil || !disp.Has(toolName) {
+			enc.Encode(protocol.NewErrorMsg(fmt.Sprintf("tool %q is outside this agent-worker's role scope", toolName))) //nolint:errcheck
+			return
+		}
+		result, err := disp.Dispatch(ctx, toolName, args)
+		if err != nil {
+			enc.Encode(protocol.NewErrorMsg(err.Error())) //nolint:errcheck
+			return
+		}
+		enc.Encode(protocol.NewTextMsg(protocol.TypePluginCall, result.Output)) //nolint:errcheck
+		return
+	}
 	if d.core != nil && d.core.Has(toolName) {
 		result, err := d.core.Dispatch(ctx, toolName, args)
 		if err != nil {
@@ -1173,8 +1197,44 @@ func processInfoOf(s ProcessStatus) protocol.ProcessInfo {
 
 // handleToolCall runs one tool once, for testing: a Go builtin through the
 // core dispatcher, a plugin tool through the manager.
-func (d *Daemon) handleToolCall(enc *json.Encoder, tool string, args json.RawMessage, liveState bool) {
+func (d *Daemon) handleToolCall(conn net.Conn, enc *json.Encoder, tool string, args json.RawMessage, liveState bool, token string) {
+	if !d.toolAllowedOnConn(conn, tool, token) {
+		enc.Encode(protocol.NewErrorMsg("llm_complete is only available to a registered agent-worker connection")) //nolint:errcheck
+		return
+	}
 	ctx := context.Background()
+	// A registered agent-worker's tool calls run through its own role-scoped,
+	// gate-wrapped dispatcher — never the operator-wide core dispatcher, and
+	// never a fallthrough: a tool outside the child's dispatcher is refused,
+	// so the daemon stays the enforcement point even if the child process is
+	// compromised (adr/agent-processes.md review finding 2). llm_complete is the
+	// one exception: it stays on core, with streamed chunks journaled under the
+	// worker's agent id.
+	if agentID := d.workerAgentID(conn); agentID != "" {
+		ctx = context.WithValue(ctx, workerAgentIDKey{}, agentID)
+		if tool == llmCompleteToolName {
+			ctx = context.WithValue(ctx, llmChunkJournalKey{}, llmChunkJournal(func(m protocol.Msg) {
+				raw, _ := json.Marshal(m)
+				if d.sink != nil {
+					d.sink.Append(memory.SessionEvent{AgentID: agentID, Type: string(m.Type), Payload: raw, SpanID: "agent-worker"})
+				}
+				d.EmitProgress(agentID, m)
+			}))
+		} else {
+			disp := d.workerDispatcher(agentID)
+			if disp == nil || !disp.Has(tool) {
+				enc.Encode(protocol.NewErrorMsg(fmt.Sprintf("tool %q is outside this agent-worker's role scope", tool))) //nolint:errcheck
+				return
+			}
+			cr, err := disp.Dispatch(ctx, tool, args)
+			if err != nil {
+				enc.Encode(protocol.NewErrorMsg(err.Error())) //nolint:errcheck
+				return
+			}
+			enc.Encode(protocol.NewTextMsg(protocol.TypeToolCall, cr.Output)) //nolint:errcheck
+			return
+		}
+	}
 	if d.core != nil && d.core.Has(tool) {
 		cr, err := d.core.Dispatch(ctx, tool, args)
 		if err != nil {

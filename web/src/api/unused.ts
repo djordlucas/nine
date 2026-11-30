@@ -16,4 +16,5 @@ export const unused: Record<string, string> = {
   failWorkflow: 'Same: marked failed by the agent’s tools, shown in the conversation’s workflow box.',
   getSession: 'The Sessions view reads one session from the roster, which carries every field.',
   getHealth: 'The API server’s liveness probe for a load balancer; the UI learns reachability from /auth/session.',
+  llmComplete: 'One-shot LLM completion for external agents (adr/agent-processes.md P2); the UI drives turns through conversations, never raw completions.',
 };

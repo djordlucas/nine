@@ -19,6 +19,7 @@ import (
 	"nine/internal/agent"
 	"nine/internal/memory"
 	"nine/internal/plugin"
+	"nine/internal/embed"
 	"nine/internal/protocol"
 	"nine/internal/sqldb"
 	"nine/internal/subscribe"
@@ -193,6 +194,9 @@ type Daemon struct {
 	roles *RoleRegistry
 	hitl     *HITL
 	sink     EventSink // durable session-event journal for new workers (nil = disabled)
+	// embedder backs the daemon-side index_turn verb (adr/agent-processes.md P4);
+	// nil disables it.
+	embedder embed.Embedder
 
 	maxRunning int // see SetMaxRunning
 	// workspaceRoot is [workspace].root (ConfigureWorkspace).
@@ -216,6 +220,24 @@ type Daemon struct {
 
 	subs []*subscribe.Subscription // optional journal subscribers (adr/reactive-events.md)
 
+	// Agent-worker channel (adr/agent-processes.md): spawned `nine agent-worker`
+	// children register on their connection; workerConnAgent binds each
+	// connection to the agent id it registered and workerRoles records the role
+	// the binding was made with (the scope a minted worker token gets).
+	workerMu        sync.Mutex
+	workerConnAgent map[net.Conn]string
+	workerConns     map[net.Conn]*workerConn
+	workerAgentConn map[string]*workerConn
+	workerRoles     map[string]string
+	workerWaits     map[string]chan protocol.WorkerResultReq
+	// workerDispatchers holds the per-child, role-scoped, gate-wrapped
+	// dispatcher built at register time (adr/agent-processes.md review finding
+	// 2): a worker connection's tool calls dispatch through its own dispatcher,
+	// never the operator-wide CoreDispatcher. workerDispatcherFn is wired by
+	// the builder.
+	workerDispatchers map[string]*agent.Dispatcher
+	workerDispatcherFn func(agentID, role, parentID string) *agent.Dispatcher
+
 	mu       sync.RWMutex
 	sessions map[string]*AgentWorker
 	listener net.Listener
@@ -225,13 +247,39 @@ type Daemon struct {
 // disables persistence.
 func New(socketPath string, a Agent, ckpt CheckpointStore) *Daemon {
 	return &Daemon{
-		socketPath: socketPath,
-		agent:      a,
-		ckpt:       ckpt,
-		sessions:   make(map[string]*AgentWorker),
-		names:      make(map[string]string),
-		startedAt:  time.Now(),
+		socketPath:      socketPath,
+		agent:           a,
+		ckpt:            ckpt,
+		sessions:        make(map[string]*AgentWorker),
+		names:           make(map[string]string),
+		startedAt:       time.Now(),
+		workerConnAgent:    make(map[net.Conn]string),
+		workerConns:        make(map[net.Conn]*workerConn),
+		workerAgentConn:    make(map[string]*workerConn),
+		workerRoles:        make(map[string]string),
+		workerWaits:        make(map[string]chan protocol.WorkerResultReq),
+		workerDispatchers:  make(map[string]*agent.Dispatcher),
 	}
+}
+
+// SetWorkerDispatcherFn registers the factory that builds a per-child
+// dispatcher when an agent-worker registers (wired by the builder in assembly).
+func (d *Daemon) SetWorkerDispatcherFn(fn func(agentID, role, parentID string) *agent.Dispatcher) {
+	d.workerMu.Lock()
+	defer d.workerMu.Unlock()
+	d.workerDispatcherFn = fn
+}
+
+// SocketPath returns the daemon's unix socket path (adr/agent-processes.md:
+// the spawner hands it to each agent-worker child).
+func (d *Daemon) SocketPath() string { return d.socketPath }
+
+// SweepOrphanWorkers reaps a crashed daemon's orphan agent-worker children and
+// requeues any board tasks they had claimed (adr/agent-processes.md §5). It is
+// a boot action, not part of Start: the cmd layer calls it before spawning this
+// boot's own worker children, so their pidfiles are never swept by mistake.
+func (d *Daemon) SweepOrphanWorkers() {
+	d.requeueOrphanClaims(d.sweepWorkerPids())
 }
 
 // SetEventSink registers the durable session-event journal handed to every new
@@ -513,9 +561,36 @@ func (d *Daemon) Stop() {
 
 // handleConn processes all messages from one client connection.
 func (d *Daemon) handleConn(ctx context.Context, conn net.Conn) {
-	defer conn.Close()
+	defer func() {
+		d.workerMu.Lock()
+		agentID := d.workerConnAgent[conn]
+		// Only tear down the agent binding if this connection still owns it —
+		// a re-registered agent id may now belong to a different connection.
+		owns := agentID != "" && d.workerAgentConn[agentID] == d.workerConns[conn]
+		if agentID != "" {
+			delete(d.workerConnAgent, conn)
+		}
+		if owns {
+			delete(d.workerAgentConn, agentID)
+			delete(d.workerDispatchers, agentID)
+			delete(d.workerRoles, agentID)
+		}
+		delete(d.workerConns, conn)
+		d.workerMu.Unlock()
+		if owns && d.registry != nil {
+			// The worker is gone; its scoped API tokens die with it
+			// (adr/agent-processes.md §5).
+			if err := d.registry.WorkerTokenRevokeAgent(agentID); err != nil {
+				slog.Warn("revoke worker tokens", "agent_id", agentID, "err", err)
+			}
+		}
+		conn.Close()
+	}()
 	scanner := protocol.NewScanner(conn)
 	enc := json.NewEncoder(conn)
+	d.workerMu.Lock()
+	d.workerConns[conn] = &workerConn{Conn: conn, enc: enc}
+	d.workerMu.Unlock()
 
 	for scanner.Scan() {
 		var msg protocol.Msg
@@ -645,11 +720,26 @@ func (d *Daemon) dispatch(ctx context.Context, conn net.Conn, enc *json.Encoder,
 	case protocol.AgentApproveReq:
 		d.handleAgentApprove(enc, r.ID)
 
+	case protocol.AgentWorkerRegisterReq:
+		d.handleAgentWorkerRegister(conn, enc, r)
+	case protocol.WorkerEventReq:
+		d.handleWorkerEvent(conn, enc, r)
+	case protocol.WorkerResultReq:
+		d.handleWorkerResult(conn, enc, r)
+	case protocol.WorkerTokenReq:
+		d.handleWorkerToken(conn, enc, r)
+	case protocol.WorkerTokenValidateReq:
+		d.handleWorkerTokenValidate(enc, r)
+	case protocol.WorkerAskReq:
+		d.handleWorkerAsk(conn, enc, r)
+	case protocol.IndexTurnReq:
+		d.handleIndexTurn(conn, enc, r)
+
 	case protocol.RolesListReq:
 		d.handleRolesList(enc)
 
 	case protocol.ToolCallReq:
-		d.handleToolCall(enc, r.Tool, r.Args, r.LiveState)
+		d.handleToolCall(conn, enc, r.Tool, r.Args, r.LiveState, r.Token)
 	case protocol.ToolDeleteReq:
 		d.handleToolDelete(enc, r.Tool)
 	case protocol.ToolVersionsReq:
@@ -683,7 +773,7 @@ func (d *Daemon) dispatch(ctx context.Context, conn net.Conn, enc *json.Encoder,
 		}
 
 	case protocol.PluginCallReq:
-		d.handlePluginCall(ctx, enc, r.Tool, r.Args)
+		d.handlePluginCall(ctx, conn, enc, r.Tool, r.Args)
 
 	case protocol.HumanAnswerReq:
 		d.handleHumanAnswer(enc, r)
@@ -901,6 +991,11 @@ func (d *Daemon) ConfigureConfigView(toml string) { d.configView = toml }
 func (d *Daemon) ConfigureModel(provider, model string) {
 	d.llmProvider, d.llmModel = provider, model
 }
+
+// ConfigureEmbedder wires the embedder behind the index_turn verb
+// (adr/agent-processes.md P4: the indexer child embeds daemon-side, so embedding
+// credentials never leave the daemon).
+func (d *Daemon) ConfigureEmbedder(e embed.Embedder) { d.embedder = e }
 
 // ConfigureCapabilities installs the capability surface behind `grants_list` and
 // `grants_decide`. Nil leaves those messages answering that no store is present.

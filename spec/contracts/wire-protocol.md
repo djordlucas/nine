@@ -127,6 +127,13 @@ Msg {
 | `agent_export` | `id` = agent id (**required**) | export the agent as a bundle tar: an `agent.json` manifest plus the agent's own database as `agent.db` |
 | `agent_import` | `text` = JSON `AgentImportRequest { tar_base64 }` (**required**) | import a bundle; the agent is created **staged** and journaled, runnable only after `agent_approve` |
 | `agent_approve` | `id` = agent id (**required**) | approve a staged agent (staged → active), journaled |
+| `agent_worker_register` | `agent_id`, `pid` (both **required**), (`role`, `parent_id`) | an `nine agent-worker` child process announces itself on the daemon socket; the connection is bound to `agent_id`, the pid recorded for the boot sweep, and a per-child role-scoped dispatcher built; re-registering an agent id rebinds it cleanly (the previous connection loses the binding); `parent_id` (the spawning session) owns any approval gates the child raises (adr/agent-processes.md) |
+| `worker_event` | `event` = JSON `Msg` (**required**) | append one progress/journal event from an agent-worker child; `agent_id` is forced from the connection binding, never taken from the payload |
+| `worker_result` | `id` = board task id (**required**), `text` = result, `status` = `done` \| `failed` \| `timed_out` | an agent-worker child's final answer; the daemon completes the board task and notifies the spawner |
+| `worker_token` | `agent_id` (**required**), (`role`, `timeout_seconds` = ttl) | mint a scoped, short-lived bearer token for API access (adr/agent-processes.md Q5); only a registered `agent_worker_register` connection may mint, and only for its own bound `agent_id` with the role it registered under; ttl defaults to 1h and is capped at 24h; the raw token is returned once, only its sha256 is stored |
+| `worker_token_validate` | `text` = raw token (**required**) | daemon-side check used by the API bearer auth; reply `text` = JSON `{agent_id, role}` when live, else `error` |
+| `worker_ask` | `question` (**required**), (`options`, `parent_id`) | an agent-worker child raises a human question; answered with `ok`, then the resolution arrives as `worker_answer` on the same connection (adr/agent-processes.md P2) |
+| `index_turn` | `agent_id`, `text` = JSON `{seq, result}` (both **required**), (`token`) | hand one completed turn to the daemon-side related-session indexer (adr/agent-processes.md P4); `agent_id` is the SUBJECT session being indexed (the indexer child forwards other agents’ turns), authorized by a registered worker connection or live scoped worker token only |
 
 `plugin_call` (R-PROTO.5) is the only way to reach a tool without an agent loop; the CLI
 uses it for `nine workflow fail` when the daemon is up and for diagnostics.
@@ -186,6 +193,8 @@ uses it for `nine workflow fail` when the daemon is up and for diagnostics.
 | `agent_export` | `text` = JSON `AgentExportResult` | `{ filename, tar_base64 }`: the bundle tar, base64 |
 | `agent_import` | `text` = JSON `Agent` | the imported agent, staged (or `error` on a bad bundle / unknown role) |
 | `agent_approve` | `text` = JSON `Agent` | the approved agent, active (or `error` "… not found") |
+| `worker_task` | `agent_id`, `id` = board task id, `system` = assembled system prompt, `text` = task, `role` | one run delivered to a registered agent-worker child (adr/agent-processes.md); register/event/result are answered with `ok` |
+| `worker_answer` | `answer`, (`request_id`) | resolves a `worker_answer`'s ask: the human's answer text |
 
 **Streaming progress** (emitted during a turn, before `response`+`done`):
 

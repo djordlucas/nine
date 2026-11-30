@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -52,7 +53,10 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		next.ServeHTTP(w, r)
+		// Stash the accepted bearer token so token-scoped endpoints (e.g.
+		// /llm/complete, adr/agent-processes.md P2) can forward it to the daemon.
+		ctx := context.WithValue(r.Context(), bearerTokenKey{}, authHeader[len(bearerPrefix):])
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

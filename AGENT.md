@@ -35,6 +35,10 @@ obvious:
   Unix-socket **wire protocol** (`internal/protocol`, newline-delimited JSON).
 - The daemon routes each turn to a per-conversation **`AgentWorker`**, which
   drives the agent loop (`internal/agent`).
+- Sub-agent loops spawn as supervised `nine agent-worker` child processes by
+  default; `[agents] spawn = "goroutine"` (adr/agent-processes.md) runs each
+  in-process — a pure loop with all state through the daemon socket in
+  process mode.
 - **Persistence** — checkpoints, goals, workflows, the event journal — is
   a single SQLite file (`modernc.org/sqlite`, pure Go) in `internal/memory`.
   Config lives in `internal/config` (+ `nine.toml`; the database path is

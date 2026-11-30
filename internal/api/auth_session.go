@@ -116,14 +116,43 @@ func (s *Server) sessionFromRequest(r *http.Request) (*browserSession, bool) {
 	return s.sessions.lookup(c.Value)
 }
 
-// validBearer reports whether the request carries the configured token.
+// validBearer reports whether the request carries the configured token or a
+// live scoped worker token (adr/agent-processes.md Q5): the operator's
+// [api].auth_token, else a daemon-minted short-lived token validated against
+// the registry over the daemon socket.
 func (s *Server) validBearer(r *http.Request) bool {
 	const prefix = "Bearer "
 	h := r.Header.Get("Authorization")
 	if len(h) < len(prefix) || !strings.EqualFold(h[:len(prefix)], prefix) {
 		return false
 	}
-	return subtle.ConstantTimeCompare([]byte(h[len(prefix):]), []byte(s.config.AuthToken)) == 1
+	tok := h[len(prefix):]
+	if s.config.AuthToken != "" &&
+		subtle.ConstantTimeCompare([]byte(tok), []byte(s.config.AuthToken)) == 1 {
+		return true
+	}
+	return s.validWorkerToken(tok)
+}
+
+// validWorkerToken asks the daemon whether tok is a live scoped worker token.
+func (s *Server) validWorkerToken(tok string) bool {
+	cl, err := s.getDaemonClient()
+	if err != nil {
+		return false
+	}
+	defer cl.Close() //nolint:errcheck
+	_, err = cl.ValidateWorkerToken(tok)
+	return err == nil
+}
+
+// bearerTokenKey is the request-context key the auth middleware stashes the
+// accepted bearer token under, for endpoints that forward it to the daemon.
+type bearerTokenKey struct{}
+
+// bearerTokenFrom returns the bearer token accepted for this request.
+func bearerTokenFrom(ctx context.Context) string {
+	tok, _ := ctx.Value(bearerTokenKey{}).(string)
+	return tok
 }
 
 // sameOrigin reports whether a browser request came from a page this server

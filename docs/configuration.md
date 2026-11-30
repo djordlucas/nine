@@ -140,6 +140,16 @@ task_timeout_seconds = 1800
 # (a no-op when [embeddings] is disabled). Set false to disable.
 # related_sessions_index = false
 
+# Run that indexer as a `nine indexer-worker` child process instead of an
+# in-daemon subscriber. Off by default; requires related_sessions_index and an
+# embedder (adr/agent-processes.md).
+# related_sessions_index_process = false
+
+# Run the supervisor's journal consumer as a `nine supervisor-worker` child
+# process instead of an in-daemon goroutine; producers still journal
+# daemon-side. Off by default (adr/agent-processes.md).
+# supervisor_process = false
+
 
 # Processes (docs/processes.md): everything Nine does between your turns.
 # Each [[process]] is reconciled at boot; this file owns its definition and the
@@ -420,6 +430,21 @@ default_leaf = "executor"
 # decremented on every spawn; at zero a sub-agent has no delegation tool at all,
 # which is what stops a loop from spawning itself forever.
 max_delegation_depth = 2
+
+
+[agents]
+# How a sub-agent loop is spawned: "process" (the default; one
+# `nine agent-worker` child OS process per run, supervised by the daemon) or
+# "goroutine" — the loop runs in-process in the daemon (adr/agent-processes.md).
+# A worker child is a pure loop: it opens no database and reaches memory, board,
+# events and the LLM only through the daemon's socket and REST API, so the
+# daemon stays the single store owner. At boot the daemon reaps orphaned
+# workers and requeues board tasks they had claimed.
+spawn = "process"
+
+# Caps each agent-worker child's address space (RLIMIT_AS), in MiB. 0 (the
+# default) sets no cap. Only meaningful with spawn = "process".
+# max_memory_mb = 0
 
 
 [hitl]

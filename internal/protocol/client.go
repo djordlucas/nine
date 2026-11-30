@@ -608,6 +608,23 @@ func (c *Client) CallTool(tool string, args json.RawMessage, liveState bool) (st
 	return reply.Text, nil
 }
 
+// CallToolWithToken is CallTool carrying a scoped worker bearer token — used
+// for llm_complete by token-authenticated callers that are not on a registered
+// worker connection (adr/agent-processes.md P2).
+func (c *Client) CallToolWithToken(tool string, args json.RawMessage, token string) (string, error) {
+	if err := c.send(NewToolCallTokenMsg(tool, args, token)); err != nil {
+		return "", err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return "", err
+	}
+	if err := expectReply(reply, TypeToolCall); err != nil {
+		return "", err
+	}
+	return reply.Text, nil
+}
+
 // ListSkills requests the skill catalog: every skill's name, description, tags
 // and source, without its body.
 func (c *Client) ListSkills() ([]SkillInfo, error) {
@@ -1016,6 +1033,133 @@ func expectReply(reply Msg, want MsgType) error {
 }
 
 func (c *Client) send(m Msg) error { return c.enc.Encode(m) }
+
+// Recv reads one daemon→client message. An agent-worker child uses it to wait
+// for its worker_task after registering (adr/agent-processes.md).
+func (c *Client) Recv() (Msg, error) { return c.recv() }
+
+// RegisterAgentWorker announces an agent-worker child on the daemon socket:
+// the agent id it runs as, its resolved leaf role, the spawning session's agent
+// id (owner of any approval gates the child raises), and its pid for the
+// daemon's pid registry.
+func (c *Client) RegisterAgentWorker(agentID, role, parentID string, pid int) error {
+	if err := c.send(NewAgentWorkerRegisterMsg(agentID, role, parentID, pid)); err != nil {
+		return err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return err
+	}
+	return expectReply(reply, TypeOK)
+}
+
+// SendWorkerEvent appends one progress/journal event from an agent-worker
+// child. The daemon forces agent_id from the connection's register binding.
+func (c *Client) SendWorkerEvent(ev Msg) error {
+	if err := c.send(NewWorkerEventMsg(ev)); err != nil {
+		return err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return err
+	}
+	return expectReply(reply, TypeOK)
+}
+
+// SendWorkerResult delivers an agent-worker child's final answer for a board
+// task: the result text and the outcome status ("done" | "failed" |
+// "timed_out").
+func (c *Client) SendWorkerResult(taskID, result, status string) error {
+	if err := c.send(NewWorkerResultMsg("", taskID, result, status)); err != nil {
+		return err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return err
+	}
+	return expectReply(reply, TypeOK)
+}
+
+// MintWorkerToken mints a scoped, short-lived bearer token for agentID/role
+// (adr/agent-processes.md Q5). Returns the raw token; only its hash is stored.
+func (c *Client) MintWorkerToken(agentID, role string, ttlSeconds int) (string, error) {
+	if err := c.send(NewWorkerTokenMsg(agentID, role, ttlSeconds)); err != nil {
+		return "", err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return "", err
+	}
+	if err := expectReply(reply, TypeWorkerToken); err != nil {
+		return "", err
+	}
+	return reply.Text, nil
+}
+
+// ValidateWorkerToken asks the daemon whether raw is a live worker token; the
+// reply's text is JSON {agent_id, role} when it is.
+func (c *Client) ValidateWorkerToken(raw string) (string, error) {
+	if err := c.send(NewWorkerTokenValidateMsg(raw)); err != nil {
+		return "", err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return "", err
+	}
+	if reply.Type == TypeError {
+		return "", fmt.Errorf("daemon: %s", reply.Text)
+	}
+	return reply.Text, nil
+}
+
+// IndexTurn hands one completed turn to the daemon's related-session indexer
+// (adr/agent-processes.md P4); payload is JSON {seq, result}.
+func (c *Client) IndexTurn(agentID string, payload json.RawMessage) error {
+	return c.IndexTurnWithToken(agentID, payload, "")
+}
+
+// IndexTurnWithToken is IndexTurn carrying a scoped worker token for
+// token-authenticated (non-worker-connection) callers.
+func (c *Client) IndexTurnWithToken(agentID string, payload json.RawMessage, token string) error {
+	m := NewIndexTurnMsg(agentID, payload)
+	m.Token = token
+	if err := c.send(m); err != nil {
+		return err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return err
+	}
+	return expectReply(reply, TypeOK)
+}
+
+// AskWorker raises a human question from an agent-worker child and blocks until
+// the daemon delivers the worker_answer (adr/agent-processes.md P2). parentID
+// owns the pending request; empty lets the child's own agent id own it.
+func (c *Client) AskWorker(question string, options []string, parentID string) (string, error) {
+	if err := c.send(NewWorkerAskMsg(question, options, parentID)); err != nil {
+		return "", err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return "", err
+	}
+	if err := expectReply(reply, TypeOK); err != nil {
+		return "", err
+	}
+	for {
+		m, err := c.recv()
+		if err != nil {
+			return "", err
+		}
+		switch m.Type {
+		case TypeWorkerAnswer:
+			return m.Answer, nil
+		case TypeError:
+			return "", fmt.Errorf("daemon: %s", m.Text)
+		}
+	}
+}
 
 func (c *Client) recv() (Msg, error) {
 	if !c.scanner.Scan() {

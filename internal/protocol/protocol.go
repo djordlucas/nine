@@ -106,6 +106,26 @@ const (
 	TypeAgentExport       MsgType = "agent_export"
 	TypeAgentImport       MsgType = "agent_import"
 	TypeAgentApprove      MsgType = "agent_approve"
+
+	// Agent-worker channel (adr/agent-processes.md): a spawned `nine
+	// agent-worker` child connects to the daemon socket and speaks this small
+	// set. register binds the connection to an agent id and pid; worker_event
+	// appends one progress/journal event (agent_id is forced from the binding,
+	// never trusted from the payload); worker_result delivers the final answer.
+	TypeAgentWorkerRegister MsgType = "agent_worker_register"
+	TypeWorkerEvent         MsgType = "worker_event"
+	TypeWorkerResult        MsgType = "worker_result"
+	// worker_token mints a scoped, short-lived bearer token for API access
+	// (adr/agent-processes.md Q5): agent_id + role + timeout_seconds = ttl.
+	// worker_token_validate checks one (used by the API server's auth).
+	TypeWorkerToken         MsgType = "worker_token"
+	TypeWorkerTokenValidate MsgType = "worker_token_validate"
+	// worker_ask raises a human question from an agent-worker child
+	// (question, options; parent_id owns the pending request).
+	TypeWorkerAsk MsgType = "worker_ask"
+	// index_turn hands one completed turn to the daemon's related-session
+	// indexer (adr/agent-processes.md P4): agent_id + text = JSON {seq, result}.
+	TypeIndexTurn MsgType = "index_turn"
 )
 
 // Daemon → client.
@@ -133,6 +153,12 @@ const (
 	TypePlanStart     MsgType = "plan_start"
 	TypePlanEnd       MsgType = "plan_end"
 	TypeNotice        MsgType = "notice"
+
+	// worker_task (daemon → agent-worker child): the run to execute. Text is
+	// the assembled prompt (system prompt + task), ID the board task id.
+	TypeWorkerTask MsgType = "worker_task"
+	// worker_answer (daemon → agent-worker child): resolves a worker_ask.
+	TypeWorkerAnswer MsgType = "worker_answer"
 )
 
 // Status values that qualify a user_turn's outcome, carried in Msg.Status.
@@ -265,6 +291,13 @@ var ClientMsgTypes = []MsgType{
 	TypeAgentExport,
 	TypeAgentImport,
 	TypeAgentApprove,
+	TypeAgentWorkerRegister,
+	TypeWorkerEvent,
+	TypeWorkerResult,
+	TypeWorkerToken,
+	TypeWorkerTokenValidate,
+	TypeWorkerAsk,
+	TypeIndexTurn,
 	TypeHumanInputAnswer,
 }
 
@@ -466,6 +499,23 @@ type Msg struct {
 	// Schedule is goal_create's cadence for a recurring top-level goal: a
 	// duration ("24h") or a cron expression.
 	Schedule string `json:"schedule,omitempty"`
+
+	// agent_worker_register: the child process's pid, recorded in the daemon's
+	// pid registry so a crashed daemon's orphans are swept at boot.
+	Pid int `json:"pid,omitempty"`
+	// worker_event: one progress/journal event as a serialized Msg. The daemon
+	// forces agent_id from the connection's register binding onto it.
+	Event json.RawMessage `json:"event,omitempty"`
+	// worker_task: the assembled system prompt; text carries the task itself.
+	System string `json:"system,omitempty"`
+	// agent_worker_register: the spawning session's agent id. Approval gates
+	// raised by the child are owned by that session (R-HITL.5), so a human
+	// watching it answers them.
+	ParentID string `json:"parent_id,omitempty"`
+	// tool_call/plugin_call with tool llm_complete: a scoped worker bearer
+	// token, for token-authenticated (non-worker-connection) callers such as
+	// the REST alias (adr/agent-processes.md P2). Empty on worker connections.
+	Token string `json:"token,omitempty"`
 }
 
 // HumanRequest is a pending request for human input, surfaced to a client as
@@ -1183,6 +1233,63 @@ func NewAgentApproveMsg(id string) Msg {
 	return Msg{Type: TypeAgentApprove, ID: id}
 }
 
+// NewAgentWorkerRegisterMsg announces an agent-worker child on its daemon
+// socket connection: the agent id it runs as, its resolved leaf role, the
+// spawning session's agent id, and its pid for the daemon's pid registry.
+func NewAgentWorkerRegisterMsg(agentID, role, parentID string, pid int) Msg {
+	return Msg{Type: TypeAgentWorkerRegister, AgentID: agentID, Role: role, ParentID: parentID, Pid: pid}
+}
+
+// NewWorkerTaskMsg delivers one run to an agent-worker child: the board task
+// id, the assembled system prompt, the task as the user turn, and the role.
+func NewWorkerTaskMsg(agentID, taskID, system, task, role string) Msg {
+	return Msg{Type: TypeWorkerTask, AgentID: agentID, ID: taskID, System: system, Text: task, Role: role}
+}
+
+// NewWorkerEventMsg wraps one progress/journal event for worker_event. The
+// daemon forces agent_id from the connection's register binding onto the
+// event before journaling it.
+func NewWorkerEventMsg(ev Msg) Msg {
+	data, err := json.Marshal(ev)
+	if err != nil {
+		data = nil
+	}
+	return Msg{Type: TypeWorkerEvent, Event: json.RawMessage(data)}
+}
+
+// NewWorkerResultMsg delivers an agent-worker child's final answer: the board
+// task id, the result text, and the outcome status ("done" | "failed" |
+// "timed_out").
+func NewWorkerResultMsg(agentID, taskID, result, status string) Msg {
+	return Msg{Type: TypeWorkerResult, AgentID: agentID, ID: taskID, Text: result, Status: status}
+}
+
+// NewWorkerTokenMsg mints a scoped bearer token; TimeoutSeconds is the ttl.
+func NewWorkerTokenMsg(agentID, role string, ttlSeconds int) Msg {
+	return Msg{Type: TypeWorkerToken, AgentID: agentID, Role: role, TimeoutSeconds: ttlSeconds}
+}
+
+// NewWorkerTokenValidateMsg checks one raw token; Text carries it.
+func NewWorkerTokenValidateMsg(raw string) Msg {
+	return Msg{Type: TypeWorkerTokenValidate, Text: raw}
+}
+
+// NewWorkerAskMsg raises a human question from an agent-worker child.
+func NewWorkerAskMsg(question string, options []string, parentID string) Msg {
+	return Msg{Type: TypeWorkerAsk, Question: question, Options: options, ParentID: parentID}
+}
+
+// NewWorkerAnswerMsg resolves a worker_ask.
+func NewWorkerAnswerMsg(requestID, answer string) Msg {
+	return Msg{Type: TypeWorkerAnswer, RequestID: requestID, Answer: answer}
+}
+
+// NewIndexTurnMsg hands one completed turn to the daemon's indexer; text is
+// JSON {seq, result}.
+func NewIndexTurnMsg(agentID string, payload json.RawMessage) Msg {
+	return Msg{Type: TypeIndexTurn, AgentID: agentID, Text: string(payload)}
+}
+
 // NewAgentImportMsg builds an agent_import from a bundle's raw tar bytes.
 func NewAgentImportMsg(tarBytes []byte) Msg {
 	raw, _ := json.Marshal(AgentImportRequest{TarBase64: base64.StdEncoding.EncodeToString(tarBytes)})
@@ -1226,6 +1333,12 @@ func NewToolCallMsg(tool string, args json.RawMessage, liveState bool) Msg {
 // core-intercepted tools (memory/file/skill/doc) first, then the plugin roster.
 func NewPluginCallMsg(tool string, args json.RawMessage) Msg {
 	return Msg{Type: TypePluginCall, ToolName: tool, ToolInput: args}
+}
+
+// NewToolCallTokenMsg is NewToolCallMsg carrying a scoped worker token, for
+// llm_complete from a token-authenticated non-worker caller (P2 external).
+func NewToolCallTokenMsg(tool string, args json.RawMessage, token string) Msg {
+	return Msg{Type: TypeToolCall, ToolName: tool, ToolInput: args, Token: token}
 }
 
 // NewGoalCreateMsg creates a goal on the operator's behalf. parentID names a

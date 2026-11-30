@@ -54,6 +54,10 @@ type Config struct {
 	// process that communicates with the daemon via Unix socket.
 	API APIConfig `toml:"api"`
 
+	// Agents is the `[agents]` table: how sub-agent loops are spawned
+	// (adr/agent-processes.md).
+	Agents AgentsConfig `toml:"agents"`
+
 	// Bootstrap is the `[bootstrap]` table: a declarative self-model seeded on
 	// first boot (adr/personality-pattern.md §4). It exists so a packaged
 	// instance starts knowing who it is, rather than starting as generic Nine and
@@ -587,12 +591,32 @@ type DaemonConfig struct {
 	// no-op (skipped with a warning) when embeddings are disabled. A *bool so an
 	// unset value can default to on while an explicit false still disables it.
 	RelatedSessionsIndex *bool `toml:"related_sessions_index"`
+	// RelatedSessionsIndexProcess runs the indexer as a `nine indexer-worker`
+	// child process instead of an in-daemon subscriber (adr/agent-processes.md
+	// P4). Default off; requires related_sessions_index and an embedder.
+	RelatedSessionsIndexProcess *bool `toml:"related_sessions_index_process"`
+	// SupervisorProcess runs the supervisor's consumer as a `nine
+	// supervisor-worker` child process instead of an in-daemon goroutine
+	// (adr/agent-processes.md P4). Producers still journal daemon-side. Default off.
+	SupervisorProcess *bool `toml:"supervisor_process"`
 }
 
 // RelatedSessionsIndexEnabled reports whether the related-session indexer and
 // its context surfacing are enabled, defaulting to true when the key is unset.
 func (d DaemonConfig) RelatedSessionsIndexEnabled() bool {
 	return d.RelatedSessionsIndex == nil || *d.RelatedSessionsIndex
+}
+
+// RelatedSessionsIndexProcessEnabled reports whether the indexer runs as a child
+// process, defaulting to false when the key is unset.
+func (d DaemonConfig) RelatedSessionsIndexProcessEnabled() bool {
+	return d.RelatedSessionsIndexProcess != nil && *d.RelatedSessionsIndexProcess
+}
+
+// SupervisorProcessEnabled reports whether the supervisor's consumer runs as a
+// child process, defaulting to false when the key is unset.
+func (d DaemonConfig) SupervisorProcessEnabled() bool {
+	return d.SupervisorProcess != nil && *d.SupervisorProcess
 }
 
 type PluginsConfig struct {
@@ -708,6 +732,22 @@ func (c *Config) GenesisReady() error {
 	}
 	return fmt.Errorf("genesis is suspended with the model-authored tool tier it wrote through (adr/modular_nine.md §9.10)")
 }
+
+// AgentsConfig is the `[agents]` table (adr/agent-processes.md).
+type AgentsConfig struct {
+	// Spawn is how sub-agent loops are spawned: "process" (the default; one
+	// `nine agent-worker` child OS process per run, supervised by the daemon)
+	// or "goroutine" (the loop runs in-process).
+	Spawn string `toml:"spawn"`
+	// MaxMemoryMB caps each agent-worker child's address space via
+	// RLIMIT_AS (adr/agent-processes.md, Limits: resource caps). 0 (the
+	// default) sets no cap. Only meaningful with spawn = "process".
+	MaxMemoryMB int `toml:"max_memory_mb"`
+}
+
+// SpawnProcess reports whether [agents].spawn resolves to "process" — the
+// default when unset; only an explicit "goroutine" opts back into in-process.
+func (a AgentsConfig) SpawnProcess() bool { return a.Spawn != "goroutine" }
 
 // APIConfig holds the HTTP API server configuration for remote access to
 // Nine's functionality (spec/contracts/api.md). The API runs as a separate
@@ -1085,6 +1125,14 @@ func warnUndecoded(path string, md toml.MetaData) {
 // [plugin.<name>.settings] key names and value types (docs/plugin-capabilities.md
 // §3); it is the natural home for future cross-field checks.
 func (cfg *Config) Validate() error {
+	switch cfg.Agents.Spawn {
+	case "", "goroutine", "process":
+	default:
+		return fmt.Errorf("[agents].spawn must be \"goroutine\" or \"process\", got %q", cfg.Agents.Spawn)
+	}
+	if cfg.Agents.MaxMemoryMB < 0 {
+		return fmt.Errorf("[agents].max_memory_mb must be >= 0, got %d", cfg.Agents.MaxMemoryMB)
+	}
 	for name, entry := range cfg.Plugin {
 		if _, err := pluginSettingsEnv(name, entry.Settings); err != nil {
 			return err

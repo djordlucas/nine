@@ -545,3 +545,24 @@ func TestProcessRolesDefault(t *testing.T) {
 		t.Errorf("processes.process_roles = %+v", cfg.Processes.ProcessRoles)
 	}
 }
+
+func TestAgentsConfigValidation(t *testing.T) {
+	cfg := &config.Config{}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("default agents config invalid: %v", err)
+	}
+	cfg.Agents.Spawn = "process"
+	cfg.Agents.MaxMemoryMB = 512
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("valid agents config rejected: %v", err)
+	}
+	cfg.Agents.Spawn = "sidecar"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("bad spawn accepted")
+	}
+	cfg.Agents.Spawn = "process"
+	cfg.Agents.MaxMemoryMB = -1
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("negative max_memory_mb accepted")
+	}
+}

@@ -720,6 +720,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/llm/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One LLM completion through the daemon's queue
+         * @description REST alias for the `llm_complete` tool (adr/agent-processes.md P2) for non-MCP external agents — the request enters the daemon's single LLM queue, so concurrency, rate limiting and token-usage accounting stay single-owner. Requires a live scoped worker token (minted over the wire with `worker_token` by a registered agent-worker; the operator bearer token is not accepted here — the daemon cannot verify it).
+         */
+        post: operations["llmComplete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -2609,6 +2629,54 @@ export interface components {
         MemorySetRequest: {
             key: string;
             value: string;
+        };
+        /** @description One LLM completion request (adr/agent-processes.md P2). */
+        LLMCompleteRequest: {
+            system?: string;
+            messages: components["schemas"]["LLMMessage"][];
+            tools?: components["schemas"]["LLMToolDef"][];
+            max_tokens?: number;
+            think?: boolean;
+        };
+        /** @description One chat message (adr/agent-processes.md P2). */
+        LLMMessage: {
+            /** @enum {string} */
+            role: "user" | "assistant";
+            text?: string;
+            tool_calls?: components["schemas"]["LLMToolCall"][];
+            tool_results?: components["schemas"]["LLMToolResult"][];
+        };
+        /** @description One tool call the model requested in a completion. */
+        LLMToolCall: {
+            id: string;
+            name: string;
+            input?: Record<string, never>;
+        };
+        /** @description The result fed back for one tool call. */
+        LLMToolResult: {
+            tool_call_id: string;
+            content: string;
+            is_error?: boolean;
+        };
+        /** @description One tool definition offered to the model in a completion. */
+        LLMToolDef: {
+            name: string;
+            description?: string;
+            input_schema?: Record<string, never>;
+        };
+        /** @description One LLM completion result. */
+        LLMCompleteResponse: {
+            text?: string;
+            tool_calls?: components["schemas"]["LLMToolCall"][];
+            /** @enum {string} */
+            stop_reason?: "end_turn" | "tool_use" | "max_tokens";
+            thinking_used?: boolean;
+            usage?: components["schemas"]["LLMUsage"];
+        };
+        /** @description Token usage of one completion. */
+        LLMUsage: {
+            input_tokens?: number;
+            output_tokens?: number;
         };
         /** @description Whether a running turn was cancelled. */
         CancelTurnResponse: {
@@ -5511,6 +5579,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    llmComplete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The completion request (an llm.Request without callback fields). */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LLMCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description The completion result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LLMCompleteResponse"];
+                };
+            };
+            /** @description invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description daemon unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
