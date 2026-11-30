@@ -1,6 +1,9 @@
 # Design note  Codebase Improvement and Performance Optimizations
 
 **Status:** Proposed (design note)  **Date:** 2026-08-26  **Author:** Vibe Code
+**Update 2026-11-30:** every WASM item in Part II is obsolete — the toolvm host (wazero/QuickJS)
+was deleted in `d56ec252` (adr/modular_nine.md §9.10); shipped tools are in-process Go handlers.
+Struck-through WASM rows below are kept as the record.
 **Scope:** Architecture refactoring, runtime performance, memory usage, concurrency  **Depends on:** None
 **Follows:** `adr/architecture-review.md` (addresses F1, F2, F6 findings as resolved; extends performance focus)
 **Amends:** None  **Supersedes:** `adr/performance-optimizations.md`
@@ -12,11 +15,11 @@
 This document combines two concerns:
 
 1. **Codebase Refactoring Suggestions**  Architectural improvements to clarify the design, reduce coupling, and make the system more maintainable without changing its external behavior.
-2. **Performance Optimizations**  A coordinated set of optimizations targeting the critical paths in Nine: token budgeting accuracy, WASM tool instantiation, database operations, and concurrent tool execution.
+2. **Performance Optimizations**  A coordinated set of optimizations targeting the critical paths in Nine: token budgeting accuracy, ~~WASM tool instantiation~~ (host deleted 2026-11, `d56ec252`), database operations, and concurrent tool execution.
 
 The refactoring suggestions focus on **separation of concerns**, **explicit over implicit design**, **unification of similar concepts**, **testability**, and **extensibility**. The performance optimizations are grouped into two phases: **Phase A** (quick wins, low risk) and **Phase B** (architectural, higher risk/reward).
 
-The cumulative effect of the performance work is a **210x improvement** in end-to-end turn latency for common workflows, with bounded memory growth and no erosion of the sandbox or capability model.
+The cumulative effect of the performance work is a **210x improvement** in end-to-end turn latency for common workflows, with bounded memory growth and no erosion of the capability model (the sandbox tier itself was removed with the toolvm).
 
 ---
 
@@ -222,7 +225,7 @@ type CapabilityEnforcer interface {
 }
 ```
 
-**Benefits:** Can test capability enforcement without wasm, easier to add new capability types, clearer separation.
+**Benefits:** ~~Can test capability enforcement without wasm~~ (sandbox removed with the toolvm, `d56ec252`), easier to add new capability types, clearer separation.
 
 #### C. Unify Developer and Generated Tools
 Create a common `ToolSource` interface for file-based, store-based, and shipped tools to unify the loading code paths.
@@ -398,7 +401,7 @@ That stability creates the headroom to optimize without fear of chasing a moving
 | Component | Current Behavior | Bottleneck |
 |---|---|---|
 | Token counting | `(len(s)+3)/4` estimate | 24x inaccuracy; no reconciliation |
-| WASM tool host | New instance per call | ~50200ms initialization overhead |
+| ~~WASM tool host~~ | ~~New instance per call~~ — **removed**: the toolvm was deleted (`d56ec252`, adr/modular_nine.md §9.10); tools are in-process Go handlers or plugin subprocesses now | ~~50200ms per call~~ 0 |
 | SQLite store | Single connection, no WAL | Serialized writes, read contention |
 | Tool execution | Sequential | No parallelism for independent calls |
 | Context assembly | String concatenation | Allocations, repeated token counting |
@@ -419,7 +422,7 @@ Every optimization below is audited against the 11 invariants from `spec/overvie
 | **I3**  one store, writer pool of one, concurrent read pool | No | Connection pooling adds readers; writer remains one |
 | **I11**  every step is journaled | No | All optimizations preserve the journal contract (R-JOURNAL.114) |
 
-The **capability model** (I-TVM.1I-TVM.10) is untouched: WASM instance pooling does not change the per-call isolation boundary, and parallel execution does not change the role-gated tool allowlist.
+Parallel execution does not change the role-gated tool allowlist. (The I-TVM sandbox invariants went away with the toolvm deletion in `d56ec252`; the capability-grant model for plugins remains.)
 
 ---
 
@@ -490,9 +493,9 @@ The **capability model** (I-TVM.1I-TVM.10) is untouched: WASM instance pooling 
 
 #### 4.2 Phase B  Architectural (Higher Risk/Reward)
 
-##### B1: WASM Instance Pooling
+##### ~~B1: WASM Instance Pooling~~ **REMOVED 2026-11-30** — the toolvm host this pooled no longer exists (`d56ec252`, adr/modular_nine.md §9.10); there is no WASM instance to pool.
 
-**Problem:** Each tool call creates a new WASM instance, adding 50200ms overhead.
+~~**Problem:** Each tool call creates a new WASM instance, adding 50200ms overhead.~~
 
 **Design:**
 1. Pool WASM runtimes keyed by (module_hash, capability_set)
@@ -597,10 +600,9 @@ The **capability model** (I-TVM.1I-TVM.10) is untouched: WASM instance pooling 
 
 #### Phase 2: Core Optimizations (24 weeks)
 - [ ] B3: Context assembly optimization
-- [ ] B1: WASM instance pooling (behind feature flag)
-- [ ] Add integration tests for pooled WASM
+- [ ] ~~B1: WASM instance pooling~~ (removed — host deleted, `d56ec252`)
 
-**Gate:** WASM pool stress tests pass; no memory leaks detected.
+**Gate:** benchmarks stable; no memory leaks detected.
 
 #### Phase 3: Advanced (46 weeks)
 - [ ] B2: Parallel tool execution (behind feature flag)
@@ -619,10 +621,6 @@ New configuration options (all in `nine.toml`):
 [performance]
 # Enable accurate token counting (Phase A1)
 accurate_token_counting = true
-
-# WASM instance pool settings (Phase B1)
-wasm_pool_enabled = true
-wasm_pool_size_per_tool = 10
 
 # Parallel tool execution (Phase B2)
 parallel_tools_enabled = true
@@ -644,9 +642,6 @@ New metrics (exposed via Prometheus or logging):
 | Metric | Type | Description |
 |---|---|---|
 | `nine_token_count_accuracy` | Gauge | Ratio of estimated vs actual tokens |
-| `nine_wasm_pool_hits` | Counter | WASM instance pool hits |
-| `nine_wasm_pool_misses` | Counter | WASM instance pool misses |
-| `nine_wasm_pool_size` | Gauge | Current pool size |
 | `nine_tools_parallel_count` | Gauge | Concurrent parallel tool executions |
 | `nine_context_assembly_time` | Histogram | Time to assemble context |
 | `nine_db_query_time` | Histogram | Database query latency |
@@ -657,7 +652,7 @@ New metrics (exposed via Prometheus or logging):
 
 #### Unit Tests
 - Token counter accuracy tests with known tokenizer outputs
-- WASM pool isolation tests (verify no state leakage)
+- ~~WASM pool isolation tests~~ (obsolete — host removed)
 - Parallel tool execution ordering tests
 
 #### Integration Tests

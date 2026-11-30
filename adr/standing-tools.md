@@ -1,6 +1,8 @@
 # Design note — Standing tools
 
 **Status:** **Implemented** — `R-TVM.20`, all five phases; driven by `runtime.StandingRunner`,
+Update 2026-11-30: references to the toolvm/wasm sandbox below describe the pre-removal design; the host was deleted in `d56ec252` (adr/modular_nine.md §9.10) and the shipped tools are in-process Go handlers now.
+
 wired at `cmd/nine/daemon.go:299-313`. Open questions §12.1 and §12.3 are answered; see
 `adr/tool-facilities.md`. · **Depends on:** `adr/durable-and-long-running-tools.md`
 (Parts A and B) · **Related:** standing agents, goal sessions, scheduling ·

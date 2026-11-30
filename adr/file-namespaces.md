@@ -5,6 +5,8 @@
   Three places where the implementation diverged from this note are corrected
   in place below, marked **As built**.
 - **Date:** 2026-09-20. Corrected 2026-09-21, after implementation.
+Update 2026-11-30: references to the toolvm/wasm sandbox below describe the pre-removal design; the host was deleted in `d56ec252` (adr/modular_nine.md §9.10) and the shipped tools are in-process Go handlers now.
+
 - **Depends on:** `tool-output-spill.md`, `rich-js-tools.md` (§6.4, why `nine:fs`
   is libc rather than host functions), `spec/contracts/memory-store.md` (R-MEM.2,
   R-MEM.3, R-MEM.9), `spec/contracts/dispatcher.md` (R-DISP.2),

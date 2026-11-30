@@ -146,8 +146,9 @@ configuration reference: [installation](docs/installation.md),
 Every other term — workflow, process, standing agent, supervisor, checkpoint, journal —
 is defined in the [glossary](docs/glossary.md).
 
-**Modular.** Built-in tools, custom plugins, MCP servers, and JS/Wasm tools all reach the agent
-through one dispatcher. Roles gate which of them a given worker may call.
+**Modular.** Built-in tools, custom plugins and MCP servers all reach the agent
+through one dispatcher (the JS/Wasm tool tier was removed, adr/modular_nine.md §9.10).
+Roles gate which of them a given worker may call.
 
 **Persistent.** Conversations, goals, workflows, memory, files, skills and processes live
 in a database file, and every turn is checkpointed — kill the daemon mid-task and it resumes

@@ -86,12 +86,12 @@ with their own analysis.
 | Component | Current behavior | Cost |
 |---|---|---|
 | Token counting | `(len+3)/4` estimate; `Response.Usage` journaled but never reconciled (F1 partial) | 2–4× budgeting error → wasted context, premature compaction |
-| WASM tool host | new instance per call | 50–200 ms per sandboxed tool call |
+| ~~WASM tool host~~ | **gone** — the toolvm (wazero/QuickJS) was deleted in `d56ec252` (adr/modular_nine.md §9.10); tools are in-process Go handlers or the confined `shell` plugin subprocess | 0 (this 50–200 ms/call row in `adr/codebase-improvement.md` Part II is obsolete — struck there) |
 | SQLite store | single connection, no WAL | serialized writes, read contention |
 | Tool execution | sequential within a turn | independent calls don't overlap |
 | Context assembly | string concatenation, repeated counting | allocations + repeated token counts per turn |
 | History | in-memory slice, unbounded | memory growth over long sessions |
-| Process-mode RPC | per-LLM-call prompt payload crosses the internal channel | unmeasured at scale (Q2's remaining half) |
+| Process-mode RPC | per-LLM-call prompt payload crosses the internal channel; ~80 ms fixed spawn per child | LLM latency unchanged (shared queue); payload overhead unmeasured at scale (Q2's remaining half) |
 
 ### Proposals
 
@@ -101,15 +101,16 @@ with their own analysis.
   single writer); A3 interning of common identifiers. Each audited against the
   invariants in `spec/overview.md` §5 (I1, I2, I3, I11) — all below the queue, all
   journal-preserving.
-- **Phase B — architectural:** B1 WASM instance pooling keyed by
-  (module hash, capability set) with full memory reset between calls (the
-  capability boundary is unchanged — pooling is per-call isolation, not shared
-  state); B2 parallel execution of independent tool calls within a turn
-  (dependency graph at dispatch, deterministic result order, per-session and
-  global caps — I1's single-slot inbox is untouched); B3 context assembly with
-  `strings.Builder`, cached token counts, precomputed system sections, and
-  incremental budget tracking; B4 SQLite-backed history with in-memory window of
-  the N most recent messages.
+- **Phase B — architectural:** B2 parallel execution of independent tool calls
+  within a turn (dependency graph at dispatch, deterministic result order,
+  per-session and global caps — I1's single-slot inbox is untouched); B3 context
+  assembly with `strings.Builder`, cached token counts, precomputed system
+  sections, and incremental budget tracking; B4 SQLite-backed history with an
+  in-memory window of the N most recent messages. (B1, WASM pooling, is obsolete:
+  the toolvm host it pooled was deleted in `d56ec252` — no WASM instance exists
+  to pool. Do not resurrect it; if sandboxed execution of model-authored code is
+  ever wanted again, adr/agent-processes.md §8 already rejected re-adding it as
+  wasm.)
 - **Process-mode specific:** measure `llm_complete` payload bytes and
   chunk-journaling overhead at scale using the eval report cost tables (prompt
   tokens, tool-token max) before/after; MCP session reuse; batched `POST
@@ -148,7 +149,7 @@ ranking exists.
 | F-f | **Safety/HITL eval coverage through process children** (the P0 item above) | R1/R2 — features that can harm are the untested ones; also the only coverage of the child dispatcher | M |
 | F-g | **P4 completion + coverage**: supervisor/indexer workers behind an `Assemble`-reachable seam, eval-driven | R5 | M |
 | F-h | **API surface completion**: the six 501 endpoints in `internal/api`, now wider with `POST /events`, `POST /questions`, `/llm/complete` | C8 / R9 | M |
-| F-i | **Hardening beyond sandboxed tools**: extend the capability ceiling to `shell` and native plugins | C4 second half; framing (c) — multi-quarter, highest defensibility | L |
+| F-i | **Hardening**: extend the capability ceiling to `shell` and native plugins — the only tools left running with the daemon's uid (the sandboxed JS tier was removed with the toolvm, `d56ec252`) | C4 second half; framing (c) — multi-quarter, highest defensibility | L |
 | F-j | **Multi-backend model routing** with per-backend `max_concurrent` division | R10 — decided but unimplemented; defer until F-f lands (critic §4) | M |
 
 ### Suggested sequencing

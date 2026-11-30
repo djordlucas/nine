@@ -1,6 +1,8 @@
 # Design note — Process sessions
 
 **Status:** **Phases 1 to 8 implemented** (2026-10-07; revised 2026-10-06: one concept for all background work) ·
+Update 2026-11-30: references to the toolvm/wasm sandbox below describe the pre-removal design; the host was deleted in `d56ec252` (adr/modular_nine.md §9.10) and the shipped tools are in-process Go handlers now.
+
 **Related:** `adr/standing-tools.md`, `adr/tool-facilities.md`, `adr/reactive-events.md`,
 `adr/predefined-agents-design.md`, `adr/roles-design.md`, `adr/personality-pattern.md`,
 `adr/agent-boundary.md` · **Amends:** R-SUB.7, the stance of `docs/self-modification.md`, and
