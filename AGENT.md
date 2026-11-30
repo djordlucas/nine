@@ -12,9 +12,9 @@ directly to `main`.**
 3. **Push and open a PR:** `git push -u origin HEAD && gh pr create --fill`.
    Work reaches `main` by merging the PR, never by a local commit to `main`.
 
-A `PreToolUse` hook (`.claude/hooks/branch-guard.sh`, wired in
-`.claude/settings.json`) enforces this by **blocking `git commit` while HEAD is
-on `main`**. If you hit that block, you are on `main` — branch and retry.
+This rule is enforced by convention, not tooling: **never `git commit` while
+HEAD is on `main`** — if you are about to, you are on `main`; branch first and
+retry there.
 
 ### Release tags (the /sync-nine workflow)
 
@@ -81,9 +81,7 @@ Two patterns are easy to half-complete — do the whole checklist:
 ## Documentation style
 
 **`DOCS_STYLE.md` governs every Markdown file in this repo. Read it before
-writing or editing one.** A `PreToolUse` hook
-(`.claude/hooks/docs-style-guard.sh`) surfaces its rules on every `.md` read or
-edit. In short: conclusion first, every sentence carries a fact, headings name
+writing or editing one.** In short: conclusion first, every sentence carries a fact, headings name
 their subject, tables for anything with more than one attribute, a `## Limits`
 section last, and no superseded content.
 
@@ -113,6 +111,29 @@ lint-host` uses the installed binary when you want a quicker inner loop.
 in-process daemon per test and deadlocks intermittently, so it is excluded from
 the gate exactly as the workflow excluded it. `make test` still runs
 everything.
+
+## Sync discipline — docs, spec, eval harness
+
+Three rules used to be enforced by hooks in `.claude/` (now removed); they are
+convention now, so follow them explicitly:
+
+1. **Source changes mirror into `docs/` + `spec/` in the same change.** When
+   `cmd/`, `internal/`, `plugins/`, `Makefile` or `go.mod` change, establish the
+   change set (`git log <latest-tag>..HEAD --stat`, plus the working tree), map
+   each real change to the document or contract that describes that surface, and
+   edit it — a wire format, method, config field or interface change **MUST**
+   touch the matching `spec/contracts/` file too. Pure test-only changes need no
+   doc edits. Version bumps follow `docs/versioning.md` (major = breaking,
+   minor = additive, patch = fix; tag only after the PR merges on `main`, and
+   only when asked).
+2. **The eval harness mirrors the daemon assembly.** `cmd/nine/daemon.go` and
+   `tests/evals/runner/harness.go` both fill in an `runtime.AssemblyConfig`; a
+   new field passed only by production compiles cleanly at the harness call site
+   and silently takes the zero value there. When changing assembly, decide
+   explicitly what the harness passes (mirror it, or record why it is skipped),
+   then run `make eval-replay`.
+3. **Branch rule:** see "Branching & pull requests" above — never commit on
+   `main`.
 
 ## Tests & toolchain
 

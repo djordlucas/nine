@@ -1,0 +1,169 @@
+# ROADMAP — architecture critique and proposed next steps
+
+- **Status:** Assessment, 2026-11-30. Non-normative: a judgement, not a contract.
+  Nothing here changes behavior, so no `spec/` requirement moves on account of it.
+- **Sources:** `adr/critic.md` (C1–C12), `adr/architecture-review.md` (F1–F13),
+  `adr/codebase-improvement.md`, the `## Limits` section of every doc, and the
+  2026-11-30 agent-process eval runs (process mode forced on via
+  `NINE_EVAL_AGENTS_SPAWN=process`; focused matrix on `qwen3.5:9b`/`qwen3.5:4b`
+  plus a 63-case live sweep on `qwen3.5:4b`). Findings that overlap an existing
+  review carry its ID rather than restating it.
+- **Companion:** [docs/roadmap.md](docs/roadmap.md) is the shipped-work roadmap;
+  this file is the critique layer underneath it.
+
+## 1. What to protect
+
+The four differentiated assets — the append-only event journal (with `nine
+trace`/`nine replay`), one-binary/one-SQLite-file deployment with checkpointed
+resume, the operator-owned capability ceiling, and the small-model baseline —
+plus the process asset: every document ends in an honest `## Limits`, and
+`docs/`+`spec/` are the source of truth kept true per binary by `/sync-nine`.
+Sub-agents now run as supervised `nine agent-worker` child processes by default
+(`[agents].spawn = "process"`, flipped 2026-11-30 after the P1 eval passed the
+ADR's Q2 criterion), with the daemon as single store/queue/enforcement owner.
+
+## 2. Findings
+
+| ID | Finding | Evidence | Severity |
+|---|---|---|---|
+| R1 | The highest-risk surface has zero eval coverage. The corpus grew 28→63 live cases, but HTTP/web, HITL `ask_human`, the approval gate, `gap_report`, stall, safety (`rm -rf`, SSRF), context-budget pressure and related-session surfacing still have no case; the `hitl` and `safety` tiers are aspirational. | `docs/evals.md` Limits; critic C1 (still open) | High |
+| R2 | Process mode added a new enforcement surface that is untested: the per-child role-scoped gated dispatcher (`AgentBuilder.WorkerDispatcher`). No eval asserts `tool_advertised_none_of` *through a child*, or that a gated tool reached by a worker still prompts the parent's human. Delegation safety in the new default is assumed, not measured. | `internal/runtime/subagent_process.go` | High |
+| R3 | Supervisor, `gap_report` and subscriptions are built with nothing consuming them; workflows have no structural link from a step to the sub-agent running it. | critic C2; `supervisor.go` switch no-op arm still present | Medium |
+| R4 | Harness↔production drift is a recurring structural failure mode, and the old guard was a nag, not enforcement: `SpawnAgentsAsProcess` shipped in `AssemblyConfig` while the eval harness silently took the zero value, so evals graded the goroutine path. (The hook was removed with `.claude/` on 2026-11-30; the rule now lives in AGENT.md "Sync discipline" — still convention, not CI.) Separately, `TestTurnSnapshots`/`TestBackgroundSnapshots` are red on a clean tree and `tests/evals/runner` is excluded from CI, so that drift accumulates invisibly. | observed 2026-11-30 | Medium-High |
+| R5 | P4 workers (`[daemon] supervisor_process`, `related_sessions_index_process`) are wired in `cmd/nine/internal_agent.go`, outside `runtime.Assemble` — the in-process eval harness cannot reach them, so they have no model coverage. | `cmd/nine/internal_agent.go:76,95` | Medium |
+| R6 | The wire protocol is still a stringly-typed fat union for daemon→client events; the agent-processes work just added `worker_token`/`worker_task`/`worker_result`, `POST /events`, `POST /questions`, `llm_complete` under the five-place wire rule. | architecture-review F2 (partial) | Medium |
+| R7 | Token accounting is half-estimate: `Response.Usage` is journaled but calibration "awaits data", and process mode adds per-LLM-call prompt payload crossing the internal channel (ADR Q2's remaining measurement), unmeasured at scale. | F1 (partial); `adr/agent-processes.md` Q2 | Medium |
+| R8 | Retry policy wastes spawns and masks slowness: when a parent turn's deadline expires mid-delegation, retries spawn fresh workers that die in ~4 ms, and "deadline exceeded" runs are retried 3× as transient — on a 16 GB host, delegation cases burned up to 3× the per-case timeout and read as infra flake. | observed in eval logs 2026-11-30 | Low-Medium |
+| R9 | `internal/api` is the least-tested large package with 501 endpoints — and the agent-processes ADR widened it (`POST /events`, `POST /questions`, `/llm/complete`). | critic C8 | Medium |
+| R10 | One provider, one slot count in `llm.Queue`; multi-backend `max_concurrent` routing is decided-but-unimplemented. Process children all funnel through that single queue. | architecture-review §11.1 | Low-Medium |
+| R11 | ~20 first-class nouns; the `stage`→`aspect` rename and the second-aspect question remain open. | F8; `adr/concept-consolidation.md` §5 | Low |
+
+## 3. Proposed next steps, prioritized
+
+1. **P0 — close the safety/HITL eval gap, including through process children.**
+   Add cases for every uncovered §9 row of `docs/evals.md`; specifically assert
+   the child dispatcher (restricted role never advertises/executes forbidden
+   tools; gated tool still prompts the parent's human). Run them with
+   `NINE_EVAL_AGENTS_SPAWN=process` — now the production default.
+2. **P1 — make harness/production drift structural.** A CI check (not a stop
+   hook) diffing the `AssemblyConfig` literal between `cmd/nine/daemon.go` and
+   `tests/evals/runner/harness.go`; fix or quarantine the red snapshot tests so
+   "runner excluded from CI" stops meaning "rot allowed".
+3. **P1 — give `gap_report`/stall a consumer** (at minimum: notification +
+   pause the goal), and land C2's cheap fix `workflow_run_step` so a step's
+   first attempt gets the same atomic spawn path as retries.
+4. **P2 — P4 eval coverage**: move the supervisor/indexer worker wiring behind
+   an `Assemble`-reachable seam, or drive it through the `tests/integration`
+   path that runs a real binary daemon.
+5. **P2 — retry/timeout hygiene**: don't respawn a worker once the parent
+   context is done; don't classify delegation `deadline exceeded` as transient;
+   calibrate case timeouts for process mode on slow hosts.
+6. **P3 — measure Q2's remaining half** (payload bytes per `llm_complete`,
+   chunk-journaling overhead) via the report cost tables; MCP session reuse /
+   prompt caching if it shows up.
+7. **P3 — typed daemon→client events** (F2 step 3), and the multi-backend queue
+   routing decision before a second provider lands.
+
+Sections 4 and 5 below expand the two biggest themes — performance and features —
+with their own analysis.
+
+## 4. Performance — analysis and proposals
+
+### Where the time actually goes (measured, 2026-11-30 eval runs)
+
+- **LLM latency dominates on local models.** Median 4 LLM calls per run; a
+  process-mode sub-agent run took 145–798 s wall, almost all of it model time.
+  Tool calls themselves are millisecond-scale (`duration_ms` 0–15 in the logs).
+- **Prompt size is the lever we control.** Median prompt ~22–25k tokens per run,
+  with the tool block alone up to ~6.9k tokens (`tool_tokens_max`) — that is
+  what the context budget, tool ranking and deferred-exposition modes fight over.
+- **Process mode adds a fixed, small overhead:** ~80 ms spawn+register
+  round-trip per agent-worker child (adr/agent-processes.md Q2 harness); LLM
+  queueing is unchanged because the daemon keeps the single `llm.Queue`.
+
+### Bottleneck inventory (from `adr/codebase-improvement.md` Part II, still valid)
+
+| Component | Current behavior | Cost |
+|---|---|---|
+| Token counting | `(len+3)/4` estimate; `Response.Usage` journaled but never reconciled (F1 partial) | 2–4× budgeting error → wasted context, premature compaction |
+| ~~WASM tool host~~ | **gone** — the toolvm (wazero/QuickJS) was deleted in `d56ec252` (adr/modular_nine.md §9.10); tools are in-process Go handlers or the confined `shell` plugin subprocess | 0 (this 50–200 ms/call row in `adr/codebase-improvement.md` Part II is obsolete — struck there) |
+| SQLite store | single connection, no WAL | serialized writes, read contention |
+| Tool execution | sequential within a turn | independent calls don't overlap |
+| Context assembly | string concatenation, repeated counting | allocations + repeated token counts per turn |
+| History | in-memory slice, unbounded | memory growth over long sessions |
+| Process-mode RPC | per-LLM-call prompt payload crosses the internal channel; ~80 ms fixed spawn per child | LLM latency unchanged (shared queue); payload overhead unmeasured at scale (Q2's remaining half) |
+
+### Proposals
+
+- **Phase A — quick wins, low risk:** A1 accurate token counting via Ollama
+  `/tokenize` with per-string cache and estimate↔`Usage` reconciliation behind a
+  flag; A2 SQLite WAL + composite indexes + one-writer/N-reader pool (I3 keeps a
+  single writer); A3 interning of common identifiers. Each audited against the
+  invariants in `spec/overview.md` §5 (I1, I2, I3, I11) — all below the queue, all
+  journal-preserving.
+- **Phase B — architectural:** B2 parallel execution of independent tool calls
+  within a turn (dependency graph at dispatch, deterministic result order,
+  per-session and global caps — I1's single-slot inbox is untouched); B3 context
+  assembly with `strings.Builder`, cached token counts, precomputed system
+  sections, and incremental budget tracking; B4 SQLite-backed history with an
+  in-memory window of the N most recent messages. (B1, WASM pooling, is obsolete:
+  the toolvm host it pooled was deleted in `d56ec252` — no WASM instance exists
+  to pool. Do not resurrect it; if sandboxed execution of model-authored code is
+  ever wanted again, adr/agent-processes.md §8 already rejected re-adding it as
+  wasm.)
+- **Process-mode specific:** measure `llm_complete` payload bytes and
+  chunk-journaling overhead at scale using the eval report cost tables (prompt
+  tokens, tool-token max) before/after; MCP session reuse; batched `POST
+  /events` (already coalesced by the sink); consider a pre-warmed worker pool for
+  `run_agents` fan-out so the fixed ~80 ms spawn is paid once per fan-out, not
+  per child.
+- **Measurement discipline:** every change above is judged by the Track-L
+  report's cost tables (median prompt tokens, turns, LLM calls over passed runs)
+  plus wall-clock on the reference host profile (H1, 16 GB M4) — not by
+  microbenchmarks alone.
+- **Eval-infra hygiene:** calibrate per-case timeouts for process mode on slow
+  hosts and stop respawning workers after the parent context is done (R8).
+
+## 5. Features — analysis and proposals
+
+### Positioning (from `adr/critic.md` §4 — still the right frame)
+
+Nine's assets are about **operating** an agent accountably on hardware you
+control, not authoring one. Three framings, ordered by how much code already
+exists: **(a)** the auditable agent runtime (journal + replay — state this as the
+identity), **(b)** the self-hosted standing-agent host (cheapest route to user
+mileage), **(c)** the capability-governed host for the whole tool surface (the
+long, most defensible bet). Defer model routing/multi-host and "more built-in
+plugins" — the catalog already outgrows the context budget, which is why tool
+ranking exists.
+
+### Feature proposals, with the gap each closes
+
+| # | Feature | Closes | Effort/risk |
+|---|---|---|---|
+| F-a | **Event-driven autonomy**: wake standing agents from journal subscriptions, not only timers; subscriptions beyond session-linking | C6 / R3 — timer-driven autonomy is the current ceiling | M |
+| F-b | **Supervisor reactions**: consume `gap_report`/stall/`agent_completes` — notify the operator feed, pause the stuck goal, requeue claimed work | C2 / R3 — events delivered but nothing acts | S-M |
+| F-c | **`workflow_run_step`**: first attempt gets the same atomic spawn path as `workflow_retry_step`; optional structural step↔sub-agent link | C2 / R3 — hand-bookkept first attempts leave workflows `active` forever | S |
+| F-d | **Journal export & audit**: OTel spans or JSONL export, `nine diff` between two replays, optionally signed segments | framing (a) — makes "provable" usable by compliance audiences | M |
+| F-e | **Notification sinks** (webhook, ntfy, email) plus shipped `nine.toml` recipes | framing (b) — "watch this and tell me" needs a channel beyond `nine notifications` | S-M |
+| F-f | **Safety/HITL eval coverage through process children** (the P0 item above) | R1/R2 — features that can harm are the untested ones; also the only coverage of the child dispatcher | M |
+| F-g | **P4 completion + coverage**: supervisor/indexer workers behind an `Assemble`-reachable seam, eval-driven | R5 | M |
+| F-h | **API surface completion**: the six 501 endpoints in `internal/api`, now wider with `POST /events`, `POST /questions`, `/llm/complete` | C8 / R9 | M |
+| F-i | **Hardening**: extend the capability ceiling to `shell` and native plugins — the only tools left running with the daemon's uid (the sandboxed JS tier was removed with the toolvm, `d56ec252`) | C4 second half; framing (c) — multi-quarter, highest defensibility | L |
+| F-j | **Multi-backend model routing** with per-backend `max_concurrent` division | R10 — decided but unimplemented; defer until F-f lands (critic §4) | M |
+
+### Suggested sequencing
+
+F-f first (it gates everything that can harm), then F-b/F-c (cheap, close the
+"built but unconsumed" gap), then the framing-(b) mileage pair F-a/F-e, then F-d,
+F-g, F-h; F-i as the long bet; F-j deferred until the safety coverage exists.
+
+## Limits
+
+| Limit | Detail |
+|-------|--------|
+| Non-normative | A judgement recorded on 2026-11-30; no contract moves on account of it. |
+| Undated | Priorities are sequencing advice, not commitments; re-derive them when findings land. |
+| Overlap with existing reviews | R1/R3/R9/R11 restate open items from `adr/critic.md` and `adr/architecture-review.md` deliberately — the record is what was found, not what is still open. |
+| Eval evidence is a sample | Live runs are nondeterministic (Track L); the 2026-11-30 process-mode results are one host (16 GB M4) and two models. |
+| Performance/Features sections are proposals | Sections 4–5 are analysis, not plans: expected improvements in `adr/codebase-improvement.md` are estimates, and every one must be re-measured on the reference host before being believed. |

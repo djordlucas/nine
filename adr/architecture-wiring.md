@@ -87,11 +87,10 @@ disagree, the source is right.
  3.  plugin.NewManager + TryStartBuiltin(shell)
      + startMCPServers([[mcp.server]])              ← one bridge each, before user plugins
      + LoadUserPlugins([plugins].user_dir)          ← after the built-ins; names reserved
- 3a. OpenSandboxedTools(cfg, store, mgr)            ← nil unless [tools] enabled;
-     → toolvm.Open (compile QuickJS) → SetAgentConfig → Load → LoadGeneratedTools
-     after the plugins, so a colliding sandboxed tool is skipped, not honored
- 3b. NewGeneratedToolStore(store, host, mgr, NewDepsBundler(cfg), …)
-     ← the tool_write/tool_delete/js_eval backend; inert when [tools.agent] is off
+ 3a. Built-in tools (file, http, time, …) register as in-process Go handlers on
+     the core dispatcher (internal/builtins); only `shell` runs as a plugin
+     subprocess. The toolvm/wasm sandboxed-tool host was removed (d56ec252,
+     adr/modular_nine.md §9.10) — there is no OpenSandboxedTools/generated tier.
  4.  NewStores(store) → checkpoint, notif, notifAdd
  5.  embed.Build(...)                               ← embedder (keyword default)
  6.  NewSupervisor(64)  +  supervisor.Attach(store) ← durable, journal-backed bus
@@ -134,7 +133,8 @@ resumed.
    │  plans ───────────────► PlanStore / sessionPlanState ─► StageHandler
    │  sup ─────────────────► runtime.Supervisor
    │  mgr ─────────────────► plugin.Manager ──spawns──────► plugin subprocs
-   │  tools ───────────────► toolvm.Host ──instantiates──► wazero (in-process)
+   │  tools ───────────────► core dispatcher ──► in-process Go handlers;
+   │                        shell via a confined plugin subprocess
    │  ckpt / notif / store ► memory.Store  (sole handle → SQLite file)
    │  sink ─────────────────► EventSink ──► session_events journal
    │  subscribers[] ────────► RelatedIndexer (out-of-band, cursor-backed)
@@ -148,8 +148,7 @@ resumed.
             ├─ core tools    ──► in-process handlers
             │                    (memory, embed, run_agent,
             │                     workflow_*, goal_*, gap_report)
-            └─ sandboxed     ──► toolvm.Host.Call
-                                 (developer tools.d + generated store rows)
+            └─ shell         ──► plugin subprocess (shell_security.go confinement)
 
    embed.Embedder ──► used by: ninectx tool ranking, skill search,
                                 memory_query / file_search_semantic,
@@ -158,11 +157,9 @@ resumed.
 
 Dependency direction is acyclic and downward: `cmd` → `runtime` →
 {`agent`, `plugin`, `memory`, `llm`, `context`, `selfmodel`, `embed`,
-`workflow`, `toolvm`}. The `protocol` package is shared by both the daemon and
+`workflow`}. The `protocol` package is shared by both the daemon and
 the client/TUI but depends on neither, so client code never pulls in the runtime.
-`agent` reaches the sandbox only through the two-method `SandboxedHost`
-interface — it imports `toolvm` for the `Tool` type but never touches the wazero
-API itself, which is what lets a dispatcher test substitute a fake host with no
-wasm runtime in it.
+(The `toolvm` package and its wazero host were deleted in `d56ec252`; nothing
+imports a sandbox host anymore.)
 
 ---

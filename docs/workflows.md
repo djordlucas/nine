@@ -89,7 +89,7 @@ Workflows that still have `pending` steps are left `active` so the LLM can resum
 
 | Limit | Detail |
 |-------|--------|
-| No goroutine kill on stop | `workflow stop` marks steps as cancelled but does not interrupt running sub-agent goroutines. They continue to their natural completion and their results are discarded. Hard cancellation is deferred. |
+| Cancellation mode follows spawn mode | `workflow stop` marks steps as cancelled. With the default `[agents].spawn = "process"` a running child is hard-cancelled (SIGTERM→SIGKILL, adr/agent-processes.md §5); with `"goroutine"` an in-process child continues to its natural completion and its result is discarded. |
 | Single-owner | A workflow belongs to the agent that created it. The `workflow_*` tools are registered only for a delegating role with depth remaining, the same gate `run_agent` sits behind, so a leaf sub-agent cannot create a child workflow. |
 | No real-time streaming | Step status changes are delivered as notifications at the start of the next turn, not mid-turn. True real-time push is deferred. |
 | Nothing drives a workflow | A workflow with `pending` steps and no model calling `workflow_*` sits at `active` indefinitely. It is a record of intent, not a scheduler — `nine workflow fail` is the cleanup path when one will never complete. |

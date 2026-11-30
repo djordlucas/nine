@@ -37,6 +37,13 @@ task_timeout_seconds    = 1800  # default sub-agent group timeout (30 min); <=0 
 event_retention_turns   = 0     # journal scrub: keep last N turns/agent; 0 → default, <0 → keep all
 event_retention_days    = 0     # journal scrub: max event age in days; 0 → no age limit
 related_sessions_index  = true  # out-of-band related-session indexing + surfacing (default on; no-op without embedder)
+related_sessions_index_process = false  # run the related-session indexer as an `nine indexer-worker` child (adr/agent-processes.md P4)
+supervisor_process      = false # run the supervisor consumer as a `nine supervisor-worker` child (adr/agent-processes.md P4)
+
+[agents]
+spawn = "process"          # how a sub-agent loop is spawned: "process" (default; one supervised
+                           # `nine agent-worker` OS child per run) or "goroutine" (in-process loop)
+max_memory_mb = 0          # RLIMIT_AS cap per agent-worker child, MiB; 0 = no cap
 # [[process]] … declared processes, standing agents among them (see processes contract)
 # [processes]  max_running (the one cap on running processes), authoritative,
 #              budget = { turns_per_day, tokens_per_day } (200 and 2000000 a rolling day)

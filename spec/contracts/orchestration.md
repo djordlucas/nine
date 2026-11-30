@@ -27,13 +27,21 @@ known-quick tasks.)
 
 ### R-ORCH.2 — execution model
 
-A child runs a **fresh `agent.Loop` in its leaf role at depthGuard-1, synchronously**
-(`RunSubAgentSync`).
+By default (`[agents].spawn = "process"`) each child is a **supervised
+`nine agent-worker` OS process** — a pure loop that opens no store and reaches the
+daemon's state, tools and single LLM queue only through the daemon socket/API
+(adr/agent-processes.md; wire verbs in [`wire-protocol.md`](wire-protocol.md)). With
+`[agents].spawn = "goroutine"` a child instead runs a **fresh `agent.Loop` in its
+leaf role at depthGuard-1, in-process and synchronously** (`RunSubAgentSync`). Both
+modes resolve the leaf role the same way and stream the same lifecycle.
 `run_agents` runs its tasks **concurrently and joins** (waits for all to finish), then
 returns the collected results to the parent as a single tool observation. Child lifecycle streams to
 the parent (and through to the client) as `sub_agent_start` / `sub_agent_end{status}`
 events (R-PROTO.3), each carrying the child's resolved leaf `role` so a client can
-show which kind of agent is running.
+show which kind of agent is running. In process mode, cancel is SIGTERM→SIGKILL of
+the child (or `POST /cancel` on its Unix-socket API), a child crash fails its run and
+its board task without touching the daemon, and a boot sweep reaps orphaned workers
+and requeues their claimed tasks.
 
 ### R-ORCH.3 — delegation termination (I6)
 
