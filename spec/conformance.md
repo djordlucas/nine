@@ -260,7 +260,7 @@ dormant, and the wire verbs that read them answer with the removal.
 | ID | Property | Observable check |
 |----|----------|------------------|
 | R-ORCH.1 | Tools | `run_agent` and `run_agents` registered for delegating roles; both accept an optional `role` field. |
-| R-ORCH.2 | Execution model | A child runs a fresh loop in its leaf role at depthGuard-1 synchronously (`RunSubAgentSync`); lifecycle streams as `sub_agent_start`/`sub_agent_end`. |
+| R-ORCH.2 | Execution model | By default (`[agents].spawn = "process"`) a child is a supervised `nine agent-worker` OS process reaching the daemon only via socket/API; `"goroutine"` runs a fresh in-process loop in its leaf role at depthGuard-1 (`RunSubAgentSync`). Either way lifecycle streams as `sub_agent_start`/`sub_agent_end`. |
 | R-ORCH.3 | Delegation termination (I6) | An `executor` child can `run_agent`; its grandchild cannot (tool absent, guard exhausted). `run_agents` group timeout = 1800s; stragglers cancelled and marked `timed_out`. |
 
 ### Workflows — [`orchestration.md`](contracts/orchestration.md) (§ workflows)
