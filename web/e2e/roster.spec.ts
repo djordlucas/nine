@@ -22,7 +22,9 @@ async function newNamed(page: Page, text: string) {
   await send(page, text);
   // The daemon slugs the first message: non-alphanumerics are dropped, spaces become dashes.
   const name = text.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim().replace(/\s+/g, '-');
-  await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+  // The rename lands when the first turn completes; late desktop runs on a
+  // loaded CI runner have stalled past the shared 20s expect timeout.
+  await expect(page.getByRole('heading', { level: 2, name })).toBeVisible({ timeout: 60_000 });
   await page.goto('/conversations');
   return { id, name };
 }
