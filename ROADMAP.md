@@ -64,6 +64,99 @@ ADR's Q2 criterion), with the daemon as single store/queue/enforcement owner.
 7. **P3 — typed daemon→client events** (F2 step 3), and the multi-backend queue
    routing decision before a second provider lands.
 
+Sections 4 and 5 below expand the two biggest themes — performance and features —
+with their own analysis.
+
+## 4. Performance — analysis and proposals
+
+### Where the time actually goes (measured, 2026-11-30 eval runs)
+
+- **LLM latency dominates on local models.** Median 4 LLM calls per run; a
+  process-mode sub-agent run took 145–798 s wall, almost all of it model time.
+  Tool calls themselves are millisecond-scale (`duration_ms` 0–15 in the logs).
+- **Prompt size is the lever we control.** Median prompt ~22–25k tokens per run,
+  with the tool block alone up to ~6.9k tokens (`tool_tokens_max`) — that is
+  what the context budget, tool ranking and deferred-exposition modes fight over.
+- **Process mode adds a fixed, small overhead:** ~80 ms spawn+register
+  round-trip per agent-worker child (adr/agent-processes.md Q2 harness); LLM
+  queueing is unchanged because the daemon keeps the single `llm.Queue`.
+
+### Bottleneck inventory (from `adr/codebase-improvement.md` Part II, still valid)
+
+| Component | Current behavior | Cost |
+|---|---|---|
+| Token counting | `(len+3)/4` estimate; `Response.Usage` journaled but never reconciled (F1 partial) | 2–4× budgeting error → wasted context, premature compaction |
+| WASM tool host | new instance per call | 50–200 ms per sandboxed tool call |
+| SQLite store | single connection, no WAL | serialized writes, read contention |
+| Tool execution | sequential within a turn | independent calls don't overlap |
+| Context assembly | string concatenation, repeated counting | allocations + repeated token counts per turn |
+| History | in-memory slice, unbounded | memory growth over long sessions |
+| Process-mode RPC | per-LLM-call prompt payload crosses the internal channel | unmeasured at scale (Q2's remaining half) |
+
+### Proposals
+
+- **Phase A — quick wins, low risk:** A1 accurate token counting via Ollama
+  `/tokenize` with per-string cache and estimate↔`Usage` reconciliation behind a
+  flag; A2 SQLite WAL + composite indexes + one-writer/N-reader pool (I3 keeps a
+  single writer); A3 interning of common identifiers. Each audited against the
+  invariants in `spec/overview.md` §5 (I1, I2, I3, I11) — all below the queue, all
+  journal-preserving.
+- **Phase B — architectural:** B1 WASM instance pooling keyed by
+  (module hash, capability set) with full memory reset between calls (the
+  capability boundary is unchanged — pooling is per-call isolation, not shared
+  state); B2 parallel execution of independent tool calls within a turn
+  (dependency graph at dispatch, deterministic result order, per-session and
+  global caps — I1's single-slot inbox is untouched); B3 context assembly with
+  `strings.Builder`, cached token counts, precomputed system sections, and
+  incremental budget tracking; B4 SQLite-backed history with in-memory window of
+  the N most recent messages.
+- **Process-mode specific:** measure `llm_complete` payload bytes and
+  chunk-journaling overhead at scale using the eval report cost tables (prompt
+  tokens, tool-token max) before/after; MCP session reuse; batched `POST
+  /events` (already coalesced by the sink); consider a pre-warmed worker pool for
+  `run_agents` fan-out so the fixed ~80 ms spawn is paid once per fan-out, not
+  per child.
+- **Measurement discipline:** every change above is judged by the Track-L
+  report's cost tables (median prompt tokens, turns, LLM calls over passed runs)
+  plus wall-clock on the reference host profile (H1, 16 GB M4) — not by
+  microbenchmarks alone.
+- **Eval-infra hygiene:** calibrate per-case timeouts for process mode on slow
+  hosts and stop respawning workers after the parent context is done (R8).
+
+## 5. Features — analysis and proposals
+
+### Positioning (from `adr/critic.md` §4 — still the right frame)
+
+Nine's assets are about **operating** an agent accountably on hardware you
+control, not authoring one. Three framings, ordered by how much code already
+exists: **(a)** the auditable agent runtime (journal + replay — state this as the
+identity), **(b)** the self-hosted standing-agent host (cheapest route to user
+mileage), **(c)** the capability-governed host for the whole tool surface (the
+long, most defensible bet). Defer model routing/multi-host and "more built-in
+plugins" — the catalog already outgrows the context budget, which is why tool
+ranking exists.
+
+### Feature proposals, with the gap each closes
+
+| # | Feature | Closes | Effort/risk |
+|---|---|---|---|
+| F-a | **Event-driven autonomy**: wake standing agents from journal subscriptions, not only timers; subscriptions beyond session-linking | C6 / R3 — timer-driven autonomy is the current ceiling | M |
+| F-b | **Supervisor reactions**: consume `gap_report`/stall/`agent_completes` — notify the operator feed, pause the stuck goal, requeue claimed work | C2 / R3 — events delivered but nothing acts | S-M |
+| F-c | **`workflow_run_step`**: first attempt gets the same atomic spawn path as `workflow_retry_step`; optional structural step↔sub-agent link | C2 / R3 — hand-bookkept first attempts leave workflows `active` forever | S |
+| F-d | **Journal export & audit**: OTel spans or JSONL export, `nine diff` between two replays, optionally signed segments | framing (a) — makes "provable" usable by compliance audiences | M |
+| F-e | **Notification sinks** (webhook, ntfy, email) plus shipped `nine.toml` recipes | framing (b) — "watch this and tell me" needs a channel beyond `nine notifications` | S-M |
+| F-f | **Safety/HITL eval coverage through process children** (the P0 item above) | R1/R2 — features that can harm are the untested ones; also the only coverage of the child dispatcher | M |
+| F-g | **P4 completion + coverage**: supervisor/indexer workers behind an `Assemble`-reachable seam, eval-driven | R5 | M |
+| F-h | **API surface completion**: the six 501 endpoints in `internal/api`, now wider with `POST /events`, `POST /questions`, `/llm/complete` | C8 / R9 | M |
+| F-i | **Hardening beyond sandboxed tools**: extend the capability ceiling to `shell` and native plugins | C4 second half; framing (c) — multi-quarter, highest defensibility | L |
+| F-j | **Multi-backend model routing** with per-backend `max_concurrent` division | R10 — decided but unimplemented; defer until F-f lands (critic §4) | M |
+
+### Suggested sequencing
+
+F-f first (it gates everything that can harm), then F-b/F-c (cheap, close the
+"built but unconsumed" gap), then the framing-(b) mileage pair F-a/F-e, then F-d,
+F-g, F-h; F-i as the long bet; F-j deferred until the safety coverage exists.
+
 ## Limits
 
 | Limit | Detail |
@@ -72,3 +165,4 @@ ADR's Q2 criterion), with the daemon as single store/queue/enforcement owner.
 | Undated | Priorities are sequencing advice, not commitments; re-derive them when findings land. |
 | Overlap with existing reviews | R1/R3/R9/R11 restate open items from `adr/critic.md` and `adr/architecture-review.md` deliberately — the record is what was found, not what is still open. |
 | Eval evidence is a sample | Live runs are nondeterministic (Track L); the 2026-11-30 process-mode results are one host (16 GB M4) and two models. |
+| Performance/Features sections are proposals | Sections 4–5 are analysis, not plans: expected improvements in `adr/codebase-improvement.md` are estimates, and every one must be re-measured on the reference host before being believed. |
