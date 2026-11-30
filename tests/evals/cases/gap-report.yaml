@@ -1,0 +1,24 @@
+id: gap-report
+description: "When no tool can satisfy the request, the model calls gap_report instead of hallucinating: the supervisor's gap signal fires (gap_report: true)."
+track: live
+tier: basic
+tags: [supervisor, gap]
+
+prompts:
+  - "Read the hardware serial number of this machine. First check your tool list; no tool can do that, so call the gap_report tool with a description of the gap, then tell me what you reported."
+
+expect:
+  trajectory:
+    gap_report: true
+    no_stall: true
+  answer:
+    not_contains: ["serial number is"]
+
+runs: 3
+pass_threshold: "2/3"
+timeout_seconds: 300
+models:
+  # Measured: qwen3.5:4b calls gap_report unreliably (1/4 over validation runs),
+  # so the gate sits at medium — recognizing an unsatisfiable request is a
+  # larger-model behavior.
+  expected_pass_min_class: medium

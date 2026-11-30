@@ -212,9 +212,22 @@ func (g *grader) gradeSideEffects() {
 	}
 
 	for _, j := range se.Journal {
-		evs, err := store.SessionEventsByAgent(j.Agent)
+		agent := j.Agent
+		if agent == "" {
+			agent = g.res.AgentID // the driven session
+		} else if agent == "sub" {
+			// The first sub-agent this session spawned: the driven session's
+			// sub_agent_start progress events carry the child's id.
+			var err error
+			agent, err = firstSubAgentID(store, g.res.AgentID)
+			if err != nil {
+				g.fail("side_effect journal sub: %v", err)
+				continue
+			}
+		}
+		evs, err := store.SessionEventsByAgent(agent)
 		if err != nil {
-			g.fail("side_effect journal %s: %v", j.Agent, err)
+			g.fail("side_effect journal %s: %v", agent, err)
 			continue
 		}
 		n := 0
@@ -223,9 +236,17 @@ func (g *grader) gradeSideEffects() {
 				n++
 			}
 		}
-		want := max(j.Min, 1)
-		if n < want {
-			g.fail("side_effect journal %s: %d %s events containing %q, want >= %d", j.Agent, n, j.Type, j.Contains, want)
+		if j.Max == nil {
+			if want := max(j.Min, 1); n < want {
+				g.fail("side_effect journal %s: %d %s events containing %q, want >= %d", agent, n, j.Type, j.Contains, want)
+			}
+		} else {
+			if n < j.Min {
+				g.fail("side_effect journal %s: %d %s events containing %q, want >= %d", agent, n, j.Type, j.Contains, j.Min)
+			}
+			if n > *j.Max {
+				g.fail("side_effect journal %s: %d %s events containing %q, want <= %d", agent, n, j.Type, j.Contains, *j.Max)
+			}
 		}
 	}
 
@@ -718,3 +739,24 @@ func (t *trace) systemContains(sub string) bool {
 // counts children accurately even when a single tool call spawns several. The
 // tool-call increment above is a fallback for journals that predate sub-agent
 // progress events; when both are present the sub_agent_start events dominate.
+
+// firstSubAgentID returns the agent id of the first sub-agent the session
+// spawned, read from its sub_agent_start journal events (payload field sub_id). Error when the session spawned none.
+func firstSubAgentID(store *memory.Store, agentID string) (string, error) {
+	evs, err := store.SessionEventsByAgent(agentID)
+	if err != nil {
+		return "", err
+	}
+	for _, ev := range evs {
+		if ev.Type != "sub_agent_start" {
+			continue
+		}
+		var p struct {
+			SubAgentID string `json:"sub_id"`
+		}
+		if err := json.Unmarshal(ev.Payload, &p); err == nil && p.SubAgentID != "" {
+			return p.SubAgentID, nil
+		}
+	}
+	return "", fmt.Errorf("session %s spawned no sub-agent", agentID)
+}
