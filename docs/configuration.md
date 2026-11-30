@@ -433,14 +433,14 @@ max_delegation_depth = 2
 
 
 [agents]
-# How a sub-agent loop is spawned: "goroutine" (the default; the loop runs
-# in-process in the daemon) or "process" — one `nine agent-worker` child OS
-# process per run, supervised by the daemon (adr/agent-processes.md). A worker
-# child is a pure loop: it opens no database and reaches memory, board, events
-# and the LLM only through the daemon's socket and REST API, so the daemon
-# stays the single store owner. At boot the daemon reaps orphaned workers and
-# requeues board tasks they had claimed.
-spawn = "goroutine"
+# How a sub-agent loop is spawned: "process" (the default; one
+# `nine agent-worker` child OS process per run, supervised by the daemon) or
+# "goroutine" — the loop runs in-process in the daemon (adr/agent-processes.md).
+# A worker child is a pure loop: it opens no database and reaches memory, board,
+# events and the LLM only through the daemon's socket and REST API, so the
+# daemon stays the single store owner. At boot the daemon reaps orphaned
+# workers and requeues board tasks they had claimed.
+spawn = "process"
 
 # Caps each agent-worker child's address space (RLIMIT_AS), in MiB. 0 (the
 # default) sets no cap. Only meaningful with spawn = "process".

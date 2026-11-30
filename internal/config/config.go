@@ -735,9 +735,9 @@ func (c *Config) GenesisReady() error {
 
 // AgentsConfig is the `[agents]` table (adr/agent-processes.md).
 type AgentsConfig struct {
-	// Spawn is how sub-agent loops are spawned: "goroutine" (the default; the
-	// loop runs in-process) or "process" (one `nine agent-worker` child OS
-	// process per run, supervised by the daemon).
+	// Spawn is how sub-agent loops are spawned: "process" (the default; one
+	// `nine agent-worker` child OS process per run, supervised by the daemon)
+	// or "goroutine" (the loop runs in-process).
 	Spawn string `toml:"spawn"`
 	// MaxMemoryMB caps each agent-worker child's address space via
 	// RLIMIT_AS (adr/agent-processes.md, Limits: resource caps). 0 (the
@@ -745,8 +745,9 @@ type AgentsConfig struct {
 	MaxMemoryMB int `toml:"max_memory_mb"`
 }
 
-// SpawnProcess reports whether [agents].spawn = "process".
-func (a AgentsConfig) SpawnProcess() bool { return a.Spawn == "process" }
+// SpawnProcess reports whether [agents].spawn resolves to "process" — the
+// default when unset; only an explicit "goroutine" opts back into in-process.
+func (a AgentsConfig) SpawnProcess() bool { return a.Spawn != "goroutine" }
 
 // APIConfig holds the HTTP API server configuration for remote access to
 // Nine's functionality (spec/contracts/api.md). The API runs as a separate

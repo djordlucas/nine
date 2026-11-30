@@ -155,7 +155,7 @@ type AgentBuilderConfig struct {
 
 	// SpawnAgentsAsProcess is [agents].spawn = "process" (adr/agent-processes.md):
 	// sub-agent runs exec `nine agent-worker` child processes instead of running
-	// in-process. False ("goroutine") is the default.
+	// in-process. True is the config default; false ("goroutine") opts back in.
 	SpawnAgentsAsProcess bool
 	// WorkerMaxMemoryMB is [agents].max_memory_mb: the RLIMIT_AS cap passed to
 	// each agent-worker child via env. 0 sets no cap.

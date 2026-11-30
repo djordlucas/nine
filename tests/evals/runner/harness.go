@@ -742,9 +742,11 @@ func caseStrings(c *Case, key string) []string {
 
 // spawnAgentsAsProcess reads session.config "agents.spawn" — the harness's
 // mirror of nine.toml's [agents].spawn (adr/agent-processes.md). Absent or
-// "goroutine" is the default and runs sub-agents in-process; "process" execs a
-// `nine agent-worker` child per sub-agent. An invalid value is rejected in
-// start, as config.Validate rejects it in production.
+// "goroutine" runs sub-agents in-process — the harness default, so harness
+// unit tests without NINE_BINARY still run; production defaults to "process",
+// so suite-wide runs that mean to test the default set NINE_EVAL_AGENTS_SPAWN.
+// "process" execs a `nine agent-worker` child per sub-agent. An invalid value
+// is rejected in start, as config.Validate rejects it in production.
 func spawnAgentsAsProcess(c *Case) bool {
 	return caseString(c, "agents.spawn") == "process"
 }

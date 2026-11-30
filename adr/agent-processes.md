@@ -1,6 +1,6 @@
 # Design note — Agents as OS processes
 
-**Status:** Proposed — P1–P4 implemented behind config flags in PR #358; the default flip awaits the local eval · **Related:** `adr/agent-boundary.md`, `adr/orchestrator-board.md`,
+**Status:** Accepted — P1–P4 implemented behind config flags in PR #358; the default flipped to `"process"` after the P1 eval passed the Q2 criterion · **Related:** `adr/agent-boundary.md`, `adr/orchestrator-board.md`,
 `adr/process-sessions.md`, `adr/modular_nine.md`, `adr/plugin-http-transport-design.md`,
 `docs/glossary.md`, `docs/api.md` · **Amends:** nothing in default behavior until a phase
 ships — see §7
@@ -176,14 +176,15 @@ reduction of exposure, not an elimination of file access.
 
 | Phase | Work | Default behavior |
 |---|---|---|
-| P1 | Shared process-supervision package (`internal/proc`); worker wire channel with register binding and forced `agent_id`; scoped-token minting (`worker_token`/`worker_token_validate`, API bearer fallback); per-child role-scoped gated dispatcher; `llm_complete` through the daemon's `llm.Queue` with chunk journaling; `nine agent-worker` child; `[agents] spawn = "goroutine" \| "process"` | `"goroutine"` — unchanged |
+| P1 | Shared process-supervision package (`internal/proc`); worker wire channel with register binding and forced `agent_id`; scoped-token minting (`worker_token`/`worker_token_validate`, API bearer fallback); per-child role-scoped gated dispatcher; `llm_complete` through the daemon's `llm.Queue` with chunk journaling; `nine agent-worker` child; `[agents] spawn = "goroutine" \| "process"` | `"process"` — flipped after the P1 eval passed Q2 |
 | P2 | Per-child gated dispatch (done in P1's channel); `worker_ask`/`worker_answer` HITL verbs; `POST /api/v1/llm/complete` REST alias for non-MCP external clients | unchanged |
 | P3 | Detached runs as processes (works via the same spawn path); pidfile registry + boot sweep of orphan workers; requeue of board tasks claimed by dead workers | unchanged |
 | P4 | `nine indexer-worker` (`[daemon] related_sessions_index_process`) and `nine supervisor-worker` (`[daemon] supervisor_process`) as API-client children; tool hosts for further side-effecting built-ins remain future work | unchanged |
 
-The `[agents] spawn` default flips from `"goroutine"` to `"process"` only after the P1
-eval passes the Q2 criterion (LLM-call queueing not worsened); until then it stays
-`"goroutine"`.
+The `[agents] spawn` default flipped from `"goroutine"` to `"process"` after the P1
+eval passed the Q2 criterion (LLM-call queueing not worsened): the sub-agent cases
+passed on both eval models with every child running `mode=process`, and the full
+live corpus showed no collateral regressions.
 
 Tests: the sub-agent tests in `internal/runtime/protocol_test.go` run in-process loops;
 P1 adds a harness flag to run them against the process path, using `internal/replay` to
@@ -234,7 +235,7 @@ record and replay child traffic.
 
 | Limit | Detail |
 |---|---|
-| Proposed, not built | Nothing changes until P1 ships; `[agents] spawn` defaults to `"goroutine"` and flips to `"process"` only after the P1 eval passes the Q2 criterion |
+| Default flipped | `[agents] spawn` defaults to `"process"` since the P1 eval passed the Q2 criterion; `"goroutine"` remains as the opt-out |
 | New public endpoints | `POST /events`, `POST /questions` and the `llm_complete` MCP tool widen the API surface, OpenAPI document and `spec/contracts`; they ship with docs and contract tests per `AGENT.md` |
 | RPC per store operation and per LLM call | Measured by the Q2 harness: ~80 ms fixed spawn+round-trip overhead per process run; LLM queueing is shared, so LLM latency is unchanged |
 | Long LLM calls over HTTP | `llm_complete` is synchronous over the unix socket today; chunks are journaled as events (§3). If HTTP proxies ever front it, the async job-pattern fallback (`jobs.go`) applies |
