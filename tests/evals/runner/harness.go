@@ -301,6 +301,11 @@ type live struct {
 // it and closes live.Result when done; on error everything built is torn down.
 func (h *Harness) start(ctx context.Context, c *Case, provider llm.Provider) (lv *live, err error) {
 	r := &RunResult{}
+	// An invalid [agents].spawn value fails the run at load rather than
+	// silently running the goroutine path, as config.Validate does in production.
+	if v := caseString(c, "agents.spawn"); v != "" && v != "goroutine" && v != "process" {
+		return nil, fmt.Errorf("session.config agents.spawn must be \"goroutine\" or \"process\", got %q", v)
+	}
 	// On any setup error, unwind whatever we already built.
 	defer func() {
 		if err != nil {
@@ -479,7 +484,23 @@ func (h *Harness) start(ctx context.Context, c *Case, provider llm.Provider) (lv
 		Board:               config.BoardConfig{MaxQueued: caseInt(c, "board.max_queued", 0)},
 		RoleFactory:         roleFactory,
 		Database:            processDB,
+		// [agents].spawn / [agents].max_memory_mb (adr/agent-processes.md): with
+		// spawn = "process" each sub-agent runs as a `nine agent-worker` child
+		// process instead of an in-process goroutine.
+		SpawnAgentsAsProcess: spawnAgentsAsProcess(c),
+		WorkerMaxMemoryMB:    int64(caseInt(c, "agents.max_memory_mb", 0)),
 	})
+	// The agent-worker child is exec'd from the nine binary under test:
+	// os.Executable() here is the test binary, which has no `agent-worker`
+	// subcommand, so without this a process-mode run's children would exit at
+	// startup. Refuse process mode without a binary rather than silently
+	// grading the goroutine fallback.
+	if spawnAgentsAsProcess(c) {
+		if h.NineBin == "" {
+			return nil, fmt.Errorf("session.config agents.spawn=process needs NINE_BINARY: the agent-worker child is exec'd from it")
+		}
+		asm.Builder.SetWorkerBin(h.NineBin)
+	}
 	daemon := asm.Daemon
 	supervisor := asm.Supervisor
 
@@ -717,6 +738,15 @@ func caseStrings(c *Case, key string) []string {
 		}
 	}
 	return out
+}
+
+// spawnAgentsAsProcess reads session.config "agents.spawn" — the harness's
+// mirror of nine.toml's [agents].spawn (adr/agent-processes.md). Absent or
+// "goroutine" is the default and runs sub-agents in-process; "process" execs a
+// `nine agent-worker` child per sub-agent. An invalid value is rejected in
+// start, as config.Validate rejects it in production.
+func spawnAgentsAsProcess(c *Case) bool {
+	return caseString(c, "agents.spawn") == "process"
 }
 
 // caseBool reads a boolean session.config override; absent or non-bool is false.
