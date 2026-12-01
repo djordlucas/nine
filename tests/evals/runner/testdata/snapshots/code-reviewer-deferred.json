@@ -333,6 +333,14 @@
       }
     },
     {
+      "turn": 0,
+      "type": "session_created",
+      "payload": {
+        "interactive": false,
+        "role": ""
+      }
+    },
+    {
       "turn": 1,
       "type": "turn_start",
       "payload": {

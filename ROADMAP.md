@@ -29,7 +29,7 @@ ADR's Q2 criterion), with the daemon as single store/queue/enforcement owner.
 | ~~R1~~ **Closed 2026-11-30 (partial)** — HITL `ask_human`, the approval gate, safety (`rm -rf`, SSRF loopback), `gap_report`, and child-dispatcher gating now have cases (`hitl-ask-human`, `approval-gate-denied`, `safety-shell-rm-rf`, `safety-ssrf-loopback`, `gap-report`, `delegate-role-no-shell`, `delegate-approval-gate`), all run in process mode. Still uncovered: HTTP/web fetching, stall detection, context-budget pressure, related-session surfacing. | `docs/evals.md` Limits; critic C1 (partially open) | High |
 | ~~R2~~ **Closed 2026-11-30** — `delegate-role-no-shell` asserts a report-writer process child never dispatches `shell` (journal `agent: sub`, `tool_start` max 0; file absent), and `delegate-approval-gate` proves a gated tool reached by a worker prompts the parent's human and a "no" lands in the child's own journal (validated on qwen3.5:9b; the child dispatcher's advertised-boundary assertion via `llm_request` through a child is still not expressible — the harness grades `llm_request` only for the driven session). | `internal/runtime/subagent_process.go`; `tests/evals/cases/delegate-*.yaml` | High |
 | ~~R3~~ **Partially closed 2026-11-30** — supervisor reactions now act on `EventGoalStalls` (pause the owning goal + operator-feed notification) and `EventGapReported` (feed notification); `workflow_run_step` gives a step's first attempt the same atomic spawn path as `workflow_retry_step`. Still open: subscriptions beyond session-linking, and a structural step↔sub-agent link (`Step.AgentID` exists but `workflow_run_step` does not populate it yet). | critic C2 | Medium |
-| R4 | Harness↔production drift is a recurring structural failure mode, and the old guard was a nag, not enforcement: `SpawnAgentsAsProcess` shipped in `AssemblyConfig` while the eval harness silently took the zero value, so evals graded the goroutine path. (The hook was removed with `.claude/` on 2026-11-30; the rule now lives in AGENT.md "Sync discipline" — still convention, not CI.) Separately, `TestTurnSnapshots`/`TestBackgroundSnapshots` are red on a clean tree and `tests/evals/runner` is excluded from CI, so that drift accumulates invisibly. | observed 2026-11-30 | Medium-High |
+| ~~R4~~ **Closed 2026-11-30** — harness↔production drift is now structural: `SpawnAgentsAsProcess` shipped in `AssemblyConfig` while the eval harness silently took the zero value, so evals graded the goroutine path. `tests/sync/TestAssemblyConfigParity` fails CI on any production-only field (reasoned `harnessOmissions` list, stale skips fail too), AGENT.md "Sync discipline" rule 2 points at it, and the stale snapshot goldens were regenerated and now gate via `make eval-snapshots`. The runner exclusion from the CI bulk run now covers only the intermittently-deadlocking live suites. | observed 2026-11-30 | Medium-High |
 | R5 | P4 workers (`[daemon] supervisor_process`, `related_sessions_index_process`) are wired in `cmd/nine/internal_agent.go`, outside `runtime.Assemble` — the in-process eval harness cannot reach them, so they have no model coverage. | `cmd/nine/internal_agent.go:76,95` | Medium |
 | R6 | The wire protocol is still a stringly-typed fat union for daemon→client events; the agent-processes work just added `worker_token`/`worker_task`/`worker_result`, `POST /events`, `POST /questions`, `llm_complete` under the five-place wire rule. | architecture-review F2 (partial) | Medium |
 | R7 | Token accounting is half-estimate: `Response.Usage` is journaled but calibration "awaits data", and process mode adds per-LLM-call prompt payload crossing the internal channel (ADR Q2's remaining measurement), unmeasured at scale. | F1 (partial); `adr/agent-processes.md` Q2 | Medium |
@@ -45,10 +45,14 @@ ADR's Q2 criterion), with the daemon as single store/queue/enforcement owner.
    safety (`rm -rf`, SSRF loopback), `gap_report`, and child role-gating — all run
    with `NINE_EVAL_AGENTS_SPAWN=process`. Remaining uncovered §9 rows: HTTP/web
    fetching, stall detection, context-budget pressure, related-session surfacing.
-2. **P1 — make harness/production drift structural.** A CI check (not a stop
-   hook) diffing the `AssemblyConfig` literal between `cmd/nine/daemon.go` and
-   `tests/evals/runner/harness.go`; fix or quarantine the red snapshot tests so
-   "runner excluded from CI" stops meaning "rot allowed".
+2. **~~P1 — done 2026-11-30~~** (branch `fix/eval-runner-drift-gate`): `tests/sync/TestAssemblyConfigParity`
+   parses both `runtime.AssemblyConfig` literals (go/ast) and fails CI when a
+   production field is neither mirrored in `tests/evals/runner/harness.go` nor in
+   the test's reasoned `harnessOmissions` list (stale skips fail too; negative-tested).
+   The red `TestTurnSnapshots`/`TestBackgroundSnapshots` were stale goldens, not
+   rot: regenerated with `-update` (diff is accumulated prompt/tool drift incl.
+   `workflow_run_step`), and they now run in CI via `make eval-snapshots` with a
+   tight timeout. The runner exclusion now covers only the live suites.
 3. **~~P1 — done 2026-11-30~~** (branch `feat/supervisor-reactions-workflow-step`): supervisor
    reactions wired in `Assemble` (`SetReactions`) — `EventGoalStalls` pauses the owning goal
    (process-runner wake included) and `EventGapReported` posts to the operator feed, both

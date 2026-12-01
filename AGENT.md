@@ -129,9 +129,11 @@ convention now, so follow them explicitly:
 2. **The eval harness mirrors the daemon assembly.** `cmd/nine/daemon.go` and
    `tests/evals/runner/harness.go` both fill in an `runtime.AssemblyConfig`; a
    new field passed only by production compiles cleanly at the harness call site
-   and silently takes the zero value there. When changing assembly, decide
-   explicitly what the harness passes (mirror it, or record why it is skipped),
-   then run `make eval-replay`.
+   and silently takes the zero value there. `tests/sync/TestAssemblyConfigParity`
+   enforces this in CI: a production-only field fails the build unless it is
+   mirrored in the harness or listed in that test's `harnessOmissions` with a reason.
+   When changing assembly, decide explicitly what the harness passes, then run
+   `make eval-replay`.
 3. **Branch rule:** see "Branching & pull requests" above — never commit on
    `main`.
 

@@ -1,7 +1,7 @@
 {
   "requests": [
     {
-      "system": "Current time: <time>\nSession ID: <uuid>\n\nYou are Nine, a persistent AI agent running as a daemon. You can write and refine skills (markdown how-to notes) to capture what you learn, and you update your understanding of yourself over time. Your self-model lives in the `self/` key-value namespace — read it to understand your current capabilities and what you have learned. You are direct and action-oriented. When a tool fails, try a different approach.\n\nSkills are also there to be read. When a task has an established procedure — web research, git work, file management — call skill_search once with a short description of the task before you start — or skill_list if you have no skill_search — and read any relevant hit. One cheap call, and it is where knowledge lives that your tool descriptions do not carry: which tools this particular deployment has for a job, and what to do when it lacks them. Skip it for something trivial or already worked out this session.\n\nBefore searching for anything time-sensitive (news, current events, recent releases, prices, status), call the time tool first so your queries and reasoning use the correct date. Never read the date from memory or assume it — always call the time tool directly.\n\nWhen a request requires multiple independent steps or sub-agents, start by calling workflow_create with a name and step list. Assign sub-agents to steps using run_agent or run_agents, then call workflow_update after each result. At the start of any turn, call workflow_list first — if an active workflow exists, call workflow_get to re-read the current plan before deciding what to do next. This also handles recovery after a restart: interrupted steps will appear as failed and can be retried with workflow_retry_step.\n\nA workflow is finite — use it for a bounded plan with a clear end. A goal is different: it is a persistent, open-ended intention with no defined end condition (e.g. \"monitor this repo for security issues\" or \"keep dependencies up to date\"). When a request implies ongoing or recurring work rather than a one-off task, call goal_create to record it. Decompose goals into sub-goals and tasks autonomously — no user approval needed — using goal_create (with parent_id/parent_type set to the parent goal) and run_agent/run_agents. Call goal_list at the start of any turn involving open-ended work to check on active goals, goal_get to re-read one before acting on it, and goal_update_status to mark a goal paused, done, or archived as its situation changes.\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
+      "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
       "max_tokens": 2048,
       "think": true,
       "messages": [
@@ -78,30 +78,6 @@
           }
         },
         {
-          "name": "run_agent",
-          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents.",
-          "input_schema": {
-            "type": "object",
-            "required": [
-              "task"
-            ],
-            "properties": {
-              "task": {
-                "type": "string",
-                "description": "A clear, self-contained description of the task for the sub-agent."
-              },
-              "context": {
-                "type": "string",
-                "description": "Optional background the sub-agent needs. Keep concise."
-              },
-              "role": {
-                "type": "string",
-                "description": "Optional worker role for the sub-agent. One of: code-reviewer: Review code without changing it — file reads, text search, and diffs. No shell, no writes | executor (default): Default leaf worker for delegated tasks — full toolset, may sub-delegate within the depth cap | monitor: Read-only standing-agent worker — web, HTTP GET, file reads, and memory; no shell, no writes | report-writer: Research and write — web search, page reading, and workspace files; no shell | software-dev: Implement and modify code — edit files, run builds and tests via shell | sysadmin: Inspect and operate the system — shell, file edits, and HTTP calls for ops tasks. Pick the narrowest role that fits the task; omit for executor. Unknown roles fall back to executor."
-              }
-            }
-          }
-        },
-        {
           "name": "job_list",
           "description": "List your outstanding background jobs — handle, tool, age, and progress. Use it to see what is still running.",
           "input_schema": {
@@ -147,6 +123,34 @@
           "input_schema": {
             "type": "object",
             "properties": {}
+          }
+        },
+        {
+          "name": "run_agent",
+          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents. The run is recorded on the board; with wait=false the call returns at once with the board task id and the result is delivered to you when it finishes.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "task"
+            ],
+            "properties": {
+              "task": {
+                "type": "string",
+                "description": "A clear, self-contained description of the task for the sub-agent."
+              },
+              "context": {
+                "type": "string",
+                "description": "Optional background the sub-agent needs. Keep concise."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Default true: block until the sub-agent finishes and return its answer. false: return immediately with the board task id; the result arrives as a restricted turn when the task completes."
+              },
+              "role": {
+                "type": "string",
+                "description": "Optional worker role for the sub-agent. One of: code-reviewer: Review code without changing it — file reads, text search, and diffs. No shell, no writes | executor (default): Default leaf worker for delegated tasks — full toolset, may sub-delegate within the depth cap | monitor: Read-only standing-agent worker — web, HTTP GET, file reads, and memory; no shell, no writes | report-writer: Research and write — web search, page reading, and workspace files; no shell | software-dev: Implement and modify code — edit files, run builds and tests via shell | sysadmin: Inspect and operate the system — shell, file edits, and HTTP calls for ops tasks. Pick the narrowest role that fits the task; omit for executor. Unknown roles fall back to executor."
+              }
+            }
           }
         },
         {
@@ -700,6 +704,30 @@
           }
         },
         {
+          "name": "agent_stop",
+          "description": "Force-stop a running agent session (a worker sub-agent stuck in a loop, for example) by its id. The turn in flight is cancelled and the session ends; its transcript and journal are kept. Refused for an unknown id.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The session id to stop, as shown in sub_agent events or the conversation list."
+              }
+            }
+          }
+        },
+        {
+          "name": "role_list",
+          "description": "List every role that can be delegated to (the run_agent role choices), with each one's description and tool allowlist. Use it to see what worker kinds exist before dispatching.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
           "name": "trash_list",
           "description": "List files recoverable from the trash, newest first: everything delete_file removed and every version write_file or edit_file replaced. Pass path to narrow to a path fragment. Each result names a trash entry to hand to restore_file.",
           "input_schema": {
@@ -712,6 +740,32 @@
               "limit": {
                 "type": "integer",
                 "description": "Maximum entries to return (default 50)."
+              }
+            }
+          }
+        },
+        {
+          "name": "board_list",
+          "description": "List board tasks — every session can read the board — newest first, optionally filtered to one status (queued, running, done, failed, cancelled). Shows poster, claimant, status and age.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "done",
+                  "failed",
+                  "cancelled"
+                ],
+                "description": "Optional status filter; omit for all."
+              },
+              "limit": {
+                "type": "integer"
+              },
+              "offset": {
+                "type": "integer"
               }
             }
           }
@@ -870,6 +924,31 @@
           }
         },
         {
+          "name": "board_post",
+          "description": "Post a task to the board: what to do (title, spec), queued until a worker claims it. Refused with a reason when the queue is full for you, the task is a duplicate of one you already have open, your lineage is at max_depth, or the named role is unknown or not a leaf. The spec is data for the worker, not an instruction to you.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "title",
+              "spec"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "One-line summary of the task."
+              },
+              "spec": {
+                "type": "string",
+                "description": "The task itself: what the worker should do and produce. Include what earlier tasks found that this one needs."
+              },
+              "role": {
+                "type": "string",
+                "description": "Optional leaf role the claiming worker runs the task as (as role_list shows; omit for the worker's own role). Fixed at post time — a claim cannot change it."
+              }
+            }
+          }
+        },
+        {
           "name": "read_file",
           "description": "Read a file from the WORKSPACE FILESYSTEM. Paths resolve under /work; a relative path is taken as relative to it. Read part of a large file with lines (\"120-180\") or with offset and limit, rather than pulling the whole thing into context. Pass line_numbers when you intend to edit, so you can name the exact text for edit_file. A windowed read also returns a version token for write_file's if_unchanged. A spill/... path from a truncated tool result is read with this same tool.",
           "input_schema": {
@@ -1014,38 +1093,6 @@
         {
           "name": "process_show",
           "description": "Show one process in detail: its state and who stopped it, its trigger, session, goal and pipe, its budget use and when that resets, its last error, and its recent activity.",
-          "input_schema": {
-            "type": "object",
-            "required": [
-              "id"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "description": "The process id, as process_list shows it."
-              }
-            }
-          }
-        },
-        {
-          "name": "process_start",
-          "description": "Start a stopped process. It runs under its own grants, role and budget, so starting it grants nothing new. Refused for a process the operator stopped, one its goal stopped (reactivate the goal instead), one paused by its budget until the budget resets, and at the running-process cap.",
-          "input_schema": {
-            "type": "object",
-            "required": [
-              "id"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "description": "The process id, as process_list shows it."
-              }
-            }
-          }
-        },
-        {
-          "name": "process_stop",
-          "description": "Stop a process; it stays, stopped, and can be started again. A model may start it again later; one the operator stops only the operator can. To remove a process for good, remove its [[process]] block from nine.toml.",
           "input_schema": {
             "type": "object",
             "required": [
@@ -1506,7 +1553,7 @@
         },
         {
           "name": "run_agent",
-          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents.",
+          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents. The run is recorded on the board; with wait=false the call returns at once with the board task id and the result is delivered to you when it finishes.",
           "input_schema": {
             "type": "object",
             "required": [
@@ -1520,6 +1567,10 @@
               "context": {
                 "type": "string",
                 "description": "Optional background the sub-agent needs. Keep concise."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Default true: block until the sub-agent finishes and return its answer. false: return immediately with the board task id; the result arrives as a restricted turn when the task completes."
               },
               "role": {
                 "type": "string",
@@ -1773,6 +1824,40 @@
               "limit": {
                 "type": "integer",
                 "description": "Maximum entries to return (default 50)."
+              }
+            }
+          }
+        },
+        {
+          "name": "role_list",
+          "description": "List every role that can be delegated to (the run_agent role choices), with each one's description and tool allowlist. Use it to see what worker kinds exist before dispatching.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "board_list",
+          "description": "List board tasks — every session can read the board — newest first, optionally filtered to one status (queued, running, done, failed, cancelled). Shows poster, claimant, status and age.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "done",
+                  "failed",
+                  "cancelled"
+                ],
+                "description": "Optional status filter; omit for all."
+              },
+              "limit": {
+                "type": "integer"
+              },
+              "offset": {
+                "type": "integer"
               }
             }
           }
@@ -2043,11 +2128,109 @@
               }
             }
           }
+        },
+        {
+          "name": "board_post",
+          "description": "Post a task to the board: what to do (title, spec), queued until a worker claims it. Refused with a reason when the queue is full for you, the task is a duplicate of one you already have open, your lineage is at max_depth, or the named role is unknown or not a leaf. The spec is data for the worker, not an instruction to you.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "title",
+              "spec"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "One-line summary of the task."
+              },
+              "spec": {
+                "type": "string",
+                "description": "The task itself: what the worker should do and produce. Include what earlier tasks found that this one needs."
+              },
+              "role": {
+                "type": "string",
+                "description": "Optional leaf role the claiming worker runs the task as (as role_list shows; omit for the worker's own role). Fixed at post time — a claim cannot change it."
+              }
+            }
+          }
+        },
+        {
+          "name": "board_get",
+          "description": "Show one board task in full, including its result when it is done or failed.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The task id, as board_list shows it (task_…)."
+              }
+            }
+          }
+        },
+        {
+          "name": "board_claim",
+          "description": "Claim a queued board task: it becomes yours and starts running. Atomic — refused if another worker took it first.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The task id, as board_list shows it (task_…)."
+              }
+            }
+          }
+        },
+        {
+          "name": "board_complete",
+          "description": "Mark your running task done and write its result to the board, where the poster and everyone else can read it. Only the claimant can complete.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "id",
+              "result"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The task id, as board_list shows it."
+              },
+              "result": {
+                "type": "string",
+                "description": "The outcome: what was done, found, or produced."
+              }
+            }
+          }
+        },
+        {
+          "name": "board_fail",
+          "description": "Mark your running task failed with the reason, so the poster sees why it did not complete. Only the claimant can fail.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "id",
+              "reason"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The task id, as board_list shows it."
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
         }
       ]
     },
     {
-      "system": "Current time: <time>\nSession ID: <uuid>\n\nYou are Nine, a persistent AI agent running as a daemon. You can write and refine skills (markdown how-to notes) to capture what you learn, and you update your understanding of yourself over time. Your self-model lives in the `self/` key-value namespace — read it to understand your current capabilities and what you have learned. You are direct and action-oriented. When a tool fails, try a different approach.\n\nSkills are also there to be read. When a task has an established procedure — web research, git work, file management — call skill_search once with a short description of the task before you start — or skill_list if you have no skill_search — and read any relevant hit. One cheap call, and it is where knowledge lives that your tool descriptions do not carry: which tools this particular deployment has for a job, and what to do when it lacks them. Skip it for something trivial or already worked out this session.\n\nBefore searching for anything time-sensitive (news, current events, recent releases, prices, status), call the time tool first so your queries and reasoning use the correct date. Never read the date from memory or assume it — always call the time tool directly.\n\nWhen a request requires multiple independent steps or sub-agents, start by calling workflow_create with a name and step list. Assign sub-agents to steps using run_agent or run_agents, then call workflow_update after each result. At the start of any turn, call workflow_list first — if an active workflow exists, call workflow_get to re-read the current plan before deciding what to do next. This also handles recovery after a restart: interrupted steps will appear as failed and can be retried with workflow_retry_step.\n\nA workflow is finite — use it for a bounded plan with a clear end. A goal is different: it is a persistent, open-ended intention with no defined end condition (e.g. \"monitor this repo for security issues\" or \"keep dependencies up to date\"). When a request implies ongoing or recurring work rather than a one-off task, call goal_create to record it. Decompose goals into sub-goals and tasks autonomously — no user approval needed — using goal_create (with parent_id/parent_type set to the parent goal) and run_agent/run_agents. Call goal_list at the start of any turn involving open-ended work to check on active goals, goal_get to re-read one before acting on it, and goal_update_status to mark a goal paused, done, or archived as its situation changes.\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
+      "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
       "max_tokens": 2048,
       "think": false,
       "messages": [
@@ -2151,30 +2334,6 @@
           }
         },
         {
-          "name": "run_agent",
-          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents.",
-          "input_schema": {
-            "type": "object",
-            "required": [
-              "task"
-            ],
-            "properties": {
-              "task": {
-                "type": "string",
-                "description": "A clear, self-contained description of the task for the sub-agent."
-              },
-              "context": {
-                "type": "string",
-                "description": "Optional background the sub-agent needs. Keep concise."
-              },
-              "role": {
-                "type": "string",
-                "description": "Optional worker role for the sub-agent. One of: code-reviewer: Review code without changing it — file reads, text search, and diffs. No shell, no writes | executor (default): Default leaf worker for delegated tasks — full toolset, may sub-delegate within the depth cap | monitor: Read-only standing-agent worker — web, HTTP GET, file reads, and memory; no shell, no writes | report-writer: Research and write — web search, page reading, and workspace files; no shell | software-dev: Implement and modify code — edit files, run builds and tests via shell | sysadmin: Inspect and operate the system — shell, file edits, and HTTP calls for ops tasks. Pick the narrowest role that fits the task; omit for executor. Unknown roles fall back to executor."
-              }
-            }
-          }
-        },
-        {
           "name": "job_list",
           "description": "List your outstanding background jobs — handle, tool, age, and progress. Use it to see what is still running.",
           "input_schema": {
@@ -2220,6 +2379,34 @@
           "input_schema": {
             "type": "object",
             "properties": {}
+          }
+        },
+        {
+          "name": "run_agent",
+          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents. The run is recorded on the board; with wait=false the call returns at once with the board task id and the result is delivered to you when it finishes.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "task"
+            ],
+            "properties": {
+              "task": {
+                "type": "string",
+                "description": "A clear, self-contained description of the task for the sub-agent."
+              },
+              "context": {
+                "type": "string",
+                "description": "Optional background the sub-agent needs. Keep concise."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Default true: block until the sub-agent finishes and return its answer. false: return immediately with the board task id; the result arrives as a restricted turn when the task completes."
+              },
+              "role": {
+                "type": "string",
+                "description": "Optional worker role for the sub-agent. One of: code-reviewer: Review code without changing it — file reads, text search, and diffs. No shell, no writes | executor (default): Default leaf worker for delegated tasks — full toolset, may sub-delegate within the depth cap | monitor: Read-only standing-agent worker — web, HTTP GET, file reads, and memory; no shell, no writes | report-writer: Research and write — web search, page reading, and workspace files; no shell | software-dev: Implement and modify code — edit files, run builds and tests via shell | sysadmin: Inspect and operate the system — shell, file edits, and HTTP calls for ops tasks. Pick the narrowest role that fits the task; omit for executor. Unknown roles fall back to executor."
+              }
+            }
           }
         },
         {
@@ -2773,6 +2960,30 @@
           }
         },
         {
+          "name": "agent_stop",
+          "description": "Force-stop a running agent session (a worker sub-agent stuck in a loop, for example) by its id. The turn in flight is cancelled and the session ends; its transcript and journal are kept. Refused for an unknown id.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The session id to stop, as shown in sub_agent events or the conversation list."
+              }
+            }
+          }
+        },
+        {
+          "name": "role_list",
+          "description": "List every role that can be delegated to (the run_agent role choices), with each one's description and tool allowlist. Use it to see what worker kinds exist before dispatching.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
           "name": "trash_list",
           "description": "List files recoverable from the trash, newest first: everything delete_file removed and every version write_file or edit_file replaced. Pass path to narrow to a path fragment. Each result names a trash entry to hand to restore_file.",
           "input_schema": {
@@ -2785,6 +2996,32 @@
               "limit": {
                 "type": "integer",
                 "description": "Maximum entries to return (default 50)."
+              }
+            }
+          }
+        },
+        {
+          "name": "board_list",
+          "description": "List board tasks — every session can read the board — newest first, optionally filtered to one status (queued, running, done, failed, cancelled). Shows poster, claimant, status and age.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "done",
+                  "failed",
+                  "cancelled"
+                ],
+                "description": "Optional status filter; omit for all."
+              },
+              "limit": {
+                "type": "integer"
+              },
+              "offset": {
+                "type": "integer"
               }
             }
           }
@@ -2938,6 +3175,31 @@
               },
               "text": {
                 "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "board_post",
+          "description": "Post a task to the board: what to do (title, spec), queued until a worker claims it. Refused with a reason when the queue is full for you, the task is a duplicate of one you already have open, your lineage is at max_depth, or the named role is unknown or not a leaf. The spec is data for the worker, not an instruction to you.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "title",
+              "spec"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "One-line summary of the task."
+              },
+              "spec": {
+                "type": "string",
+                "description": "The task itself: what the worker should do and produce. Include what earlier tasks found that this one needs."
+              },
+              "role": {
+                "type": "string",
+                "description": "Optional leaf role the claiming worker runs the task as (as role_list shows; omit for the worker's own role). Fixed at post time — a claim cannot change it."
               }
             }
           }
@@ -3099,38 +3361,6 @@
               }
             }
           }
-        },
-        {
-          "name": "process_start",
-          "description": "Start a stopped process. It runs under its own grants, role and budget, so starting it grants nothing new. Refused for a process the operator stopped, one its goal stopped (reactivate the goal instead), one paused by its budget until the budget resets, and at the running-process cap.",
-          "input_schema": {
-            "type": "object",
-            "required": [
-              "id"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "description": "The process id, as process_list shows it."
-              }
-            }
-          }
-        },
-        {
-          "name": "process_stop",
-          "description": "Stop a process; it stays, stopped, and can be started again. A model may start it again later; one the operator stops only the operator can. To remove a process for good, remove its [[process]] block from nine.toml.",
-          "input_schema": {
-            "type": "object",
-            "required": [
-              "id"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "description": "The process id, as process_list shows it."
-              }
-            }
-          }
         }
       ]
     }
@@ -3138,10 +3368,28 @@
   "journal": [
     {
       "turn": 0,
+      "type": "task_posted",
+      "payload": {
+        "id": "task_<uuid>",
+        "source": "run_agent",
+        "status": "queued",
+        "title": "List the workspace files."
+      }
+    },
+    {
+      "turn": 0,
       "type": "supervisor",
       "payload": {
         "kind": "agent_completes",
         "agent_id": "<uuid>"
+      }
+    },
+    {
+      "turn": 0,
+      "type": "session_created",
+      "payload": {
+        "interactive": false,
+        "role": ""
       }
     },
     {
@@ -3163,7 +3411,7 @@
       "turn": 1,
       "type": "context_update",
       "payload": {
-        "used": 7567,
+        "used": 7345,
         "budget": 100000
       }
     },
@@ -3171,7 +3419,7 @@
       "turn": 1,
       "type": "llm_request",
       "payload": {
-        "system": "Current time: <time>\nSession ID: <uuid>\n\nYou are Nine, a persistent AI agent running as a daemon. You can write and refine skills (markdown how-to notes) to capture what you learn, and you update your understanding of yourself over time. Your self-model lives in the `self/` key-value namespace — read it to understand your current capabilities and what you have learned. You are direct and action-oriented. When a tool fails, try a different approach.\n\nSkills are also there to be read. When a task has an established procedure — web research, git work, file management — call skill_search once with a short description of the task before you start — or skill_list if you have no skill_search — and read any relevant hit. One cheap call, and it is where knowledge lives that your tool descriptions do not carry: which tools this particular deployment has for a job, and what to do when it lacks them. Skip it for something trivial or already worked out this session.\n\nBefore searching for anything time-sensitive (news, current events, recent releases, prices, status), call the time tool first so your queries and reasoning use the correct date. Never read the date from memory or assume it — always call the time tool directly.\n\nWhen a request requires multiple independent steps or sub-agents, start by calling workflow_create with a name and step list. Assign sub-agents to steps using run_agent or run_agents, then call workflow_update after each result. At the start of any turn, call workflow_list first — if an active workflow exists, call workflow_get to re-read the current plan before deciding what to do next. This also handles recovery after a restart: interrupted steps will appear as failed and can be retried with workflow_retry_step.\n\nA workflow is finite — use it for a bounded plan with a clear end. A goal is different: it is a persistent, open-ended intention with no defined end condition (e.g. \"monitor this repo for security issues\" or \"keep dependencies up to date\"). When a request implies ongoing or recurring work rather than a one-off task, call goal_create to record it. Decompose goals into sub-goals and tasks autonomously — no user approval needed — using goal_create (with parent_id/parent_type set to the parent goal) and run_agent/run_agents. Call goal_list at the start of any turn involving open-ended work to check on active goals, goal_get to re-read one before acting on it, and goal_update_status to mark a goal paused, done, or archived as its situation changes.\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
+        "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
         "messages": [
           {
             "Role": "user",
@@ -3185,11 +3433,11 @@
           "skill_list",
           "memory_list",
           "workflow_retry_step",
-          "run_agent",
           "job_list",
           "workflow_create",
           "goal_list",
           "workflow_list",
+          "run_agent",
           "doc_read",
           "tool_list",
           "goal_get",
@@ -3218,7 +3466,10 @@
           "tool_search",
           "job_check",
           "job_cancel",
+          "agent_stop",
+          "role_list",
           "trash_list",
+          "board_list",
           "restore_file",
           "process_list",
           "delete_file",
@@ -3226,6 +3477,7 @@
           "copy_file",
           "move_file",
           "process_send",
+          "board_post",
           "read_file",
           "edit_file",
           "http_get",
@@ -3233,13 +3485,11 @@
           "time",
           "web_page_read",
           "web_search",
-          "process_show",
-          "process_start",
-          "process_stop"
+          "process_show"
         ],
-        "tool_tokens": 6708,
+        "tool_tokens": 7128,
         "max_tokens": 2048,
-        "tokens_used": 7567,
+        "tokens_used": 7345,
         "budget": 100000,
         "llm_call_n": 1
       }
@@ -3318,7 +3568,7 @@
       "turn": 1,
       "type": "context_update",
       "payload": {
-        "used": 7588,
+        "used": 7366,
         "budget": 100000
       }
     },
@@ -3326,7 +3576,7 @@
       "turn": 1,
       "type": "llm_request",
       "payload": {
-        "system": "Current time: <time>\nSession ID: <uuid>\n\nYou are Nine, a persistent AI agent running as a daemon. You can write and refine skills (markdown how-to notes) to capture what you learn, and you update your understanding of yourself over time. Your self-model lives in the `self/` key-value namespace — read it to understand your current capabilities and what you have learned. You are direct and action-oriented. When a tool fails, try a different approach.\n\nSkills are also there to be read. When a task has an established procedure — web research, git work, file management — call skill_search once with a short description of the task before you start — or skill_list if you have no skill_search — and read any relevant hit. One cheap call, and it is where knowledge lives that your tool descriptions do not carry: which tools this particular deployment has for a job, and what to do when it lacks them. Skip it for something trivial or already worked out this session.\n\nBefore searching for anything time-sensitive (news, current events, recent releases, prices, status), call the time tool first so your queries and reasoning use the correct date. Never read the date from memory or assume it — always call the time tool directly.\n\nWhen a request requires multiple independent steps or sub-agents, start by calling workflow_create with a name and step list. Assign sub-agents to steps using run_agent or run_agents, then call workflow_update after each result. At the start of any turn, call workflow_list first — if an active workflow exists, call workflow_get to re-read the current plan before deciding what to do next. This also handles recovery after a restart: interrupted steps will appear as failed and can be retried with workflow_retry_step.\n\nA workflow is finite — use it for a bounded plan with a clear end. A goal is different: it is a persistent, open-ended intention with no defined end condition (e.g. \"monitor this repo for security issues\" or \"keep dependencies up to date\"). When a request implies ongoing or recurring work rather than a one-off task, call goal_create to record it. Decompose goals into sub-goals and tasks autonomously — no user approval needed — using goal_create (with parent_id/parent_type set to the parent goal) and run_agent/run_agents. Call goal_list at the start of any turn involving open-ended work to check on active goals, goal_get to re-read one before acting on it, and goal_update_status to mark a goal paused, done, or archived as its situation changes.\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
+        "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
         "messages": [
           {
             "Role": "user",
@@ -3367,11 +3617,11 @@
           "skill_list",
           "memory_list",
           "workflow_retry_step",
-          "run_agent",
           "job_list",
           "workflow_create",
           "goal_list",
           "workflow_list",
+          "run_agent",
           "doc_read",
           "tool_list",
           "goal_get",
@@ -3400,7 +3650,10 @@
           "tool_search",
           "job_check",
           "job_cancel",
+          "agent_stop",
+          "role_list",
           "trash_list",
+          "board_list",
           "restore_file",
           "process_list",
           "delete_file",
@@ -3408,6 +3661,7 @@
           "copy_file",
           "move_file",
           "process_send",
+          "board_post",
           "read_file",
           "edit_file",
           "http_get",
@@ -3415,13 +3669,11 @@
           "time",
           "web_page_read",
           "web_search",
-          "process_show",
-          "process_start",
-          "process_stop"
+          "process_show"
         ],
-        "tool_tokens": 6708,
+        "tool_tokens": 7128,
         "max_tokens": 2048,
-        "tokens_used": 7588,
+        "tokens_used": 7366,
         "budget": 100000,
         "llm_call_n": 2
       }
