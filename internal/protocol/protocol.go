@@ -126,6 +126,11 @@ const (
 	// index_turn hands one completed turn to the daemon's related-session
 	// indexer (adr/agent-processes.md P4): agent_id + text = JSON {seq, result}.
 	TypeIndexTurn MsgType = "index_turn"
+	// supervisor_event forwards one journaled supervisor event from the P4
+	// `nine supervisor-worker` child to the daemon, so the reaction runs
+	// daemon-side with the store single-owner: agent_id + after = journal seq,
+	// text = JSON {kind, payload}.
+	TypeSupervisorEvent MsgType = "supervisor_event"
 )
 
 // Daemon → client.
@@ -298,6 +303,7 @@ var ClientMsgTypes = []MsgType{
 	TypeWorkerTokenValidate,
 	TypeWorkerAsk,
 	TypeIndexTurn,
+	TypeSupervisorEvent,
 	TypeHumanInputAnswer,
 }
 
@@ -1288,6 +1294,14 @@ func NewWorkerAnswerMsg(requestID, answer string) Msg {
 // JSON {seq, result}.
 func NewIndexTurnMsg(agentID string, payload json.RawMessage) Msg {
 	return Msg{Type: TypeIndexTurn, AgentID: agentID, Text: string(payload)}
+}
+
+// NewSupervisorEventMsg forwards one journaled supervisor event (kind +
+// payload) from a `nine supervisor-worker` child; after carries the journal
+// seq so the daemon-side reaction can dedup at-least-once redelivery.
+func NewSupervisorEventMsg(seq int64, agentID, kind, payload string) Msg {
+	body, _ := json.Marshal(map[string]string{"kind": kind, "payload": payload})
+	return Msg{Type: TypeSupervisorEvent, AgentID: agentID, After: seq, Text: string(body)}
 }
 
 // NewAgentImportMsg builds an agent_import from a bundle's raw tar bytes.

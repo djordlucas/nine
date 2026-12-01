@@ -60,6 +60,18 @@ idempotent (pausing an already-paused goal is a no-op).
 
 ---
 
+## R-SUP.7 — P4 process mode
+
+With `[daemon].supervisor_process` the consumer runs as a `nine supervisor-worker` child
+(adr/agent-processes.md P4), started through the assembly seam
+(`Assembly.StartSupervisor`, shared with the eval harness). The child follows the journal
+from seq 0 and forwards each `supervisor` event over the `supervisor_event` wire verb;
+the daemon's `handleSupervisorEvent` runs `Handle` — reactions included — so reaction
+code and store writes stay single-owner in the daemon. Redelivery across child restarts
+dedups on the journal seq (R-SUP.6).
+
+---
+
 ## R-SUP.4 — priority
 
 The supervisor submits any LLM calls at `PrioritySupervisor` (value 1) — above active

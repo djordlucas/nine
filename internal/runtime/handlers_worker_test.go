@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net"
+	"strings"
 	"testing"
 
 	"nine/internal/memory"
@@ -97,4 +98,32 @@ func mustJSON(t *testing.T, m json.RawMessage) json.RawMessage {
 		t.Fatalf("bad json: %v", err)
 	}
 	return m
+}
+
+// TestSupervisorEventVerbRunsReaction: a supervisor_event forwarded by a P4
+// supervisor-worker child runs the daemon-side reaction, with the journal seq
+// carried as the dedup key (R-SUP.6).
+func TestSupervisorEventVerbRunsReaction(t *testing.T) {
+	d, _, _, enc := workerTestDaemon(t)
+
+	var notes []string
+	sup := NewSupervisor(0)
+	sup.SetReactions(Reactions{
+		Notify: func(dedupKey, agentID, text string) { notes = append(notes, dedupKey+"|"+agentID+"|"+text) },
+	})
+	d.ConfigureSupervisor(sup)
+
+	d.handleSupervisorEvent(enc, protocol.SupervisorEventReq{
+		Seq: 42, AgentID: "conv-1", Kind: string(EventGapReported), Payload: "no http fetch tool",
+	})
+	if len(notes) != 1 {
+		t.Fatalf("reactions fired %d times, want 1: %v", len(notes), notes)
+	}
+	if !strings.Contains(notes[0], "supervisor-42") || !strings.Contains(notes[0], "no http fetch tool") {
+		t.Errorf("note = %q, want dedup key supervisor-42 and the gap payload", notes[0])
+	}
+
+	// No supervisor wired: the verb errors instead of panicking.
+	d2, _, _, enc2 := workerTestDaemon(t)
+	d2.handleSupervisorEvent(enc2, protocol.SupervisorEventReq{Seq: 1, AgentID: "a", Kind: string(EventAgentCompletes)})
 }

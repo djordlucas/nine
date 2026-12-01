@@ -4,17 +4,12 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"os"
-	"os/exec"
-	"path/filepath"
 
 	"nine/internal/config"
 	"nine/internal/embed"
 	"nine/internal/memory"
 	"nine/internal/plugin"
-	"nine/internal/proc"
 	"nine/internal/runtime"
-	"nine/internal/subscribers"
 )
 
 // Nine's own agent around the runtime (adr/agent-boundary.md): what it puts in
@@ -64,24 +59,17 @@ func bootInternalAgent(cfg *config.Config, store *memory.Store, embedder embed.E
 // startInternalAgent starts the internal agent's background work on a wired
 // daemon: the related-session indexer, the instance name, the supervisor, and
 // the standing agents declared in config. It runs before the daemon starts.
+// The indexer/supervisor in-process-vs-child choice lives in the assembly seam
+// (runtime.Assembly.StartIndexer/StartSupervisor, adr/agent-processes.md P4),
+// shared with the eval harness.
 func startInternalAgent(ctx context.Context, cfg *config.Config, store *memory.Store, embedder embed.Embedder,
-	daemon *runtime.Daemon, supervisor *runtime.Supervisor) {
+	asm *runtime.Assembly) {
+	daemon := asm.Daemon
+
 	// Out-of-band subscribers (adr/reactive-events.md): on by default, but a
 	// no-op without an embedder and never on the agent loop. Set
-	// related_sessions_index = false to disable. Intentionally omitted from the
-	// shared assembly and the eval harness — it needs an embedder to be useful.
-	if cfg.Daemon.RelatedSessionsIndexEnabled() {
-		if embedder == nil {
-			slog.Warn("related_sessions_index enabled but no embedder configured; skipping")
-		} else if cfg.Daemon.RelatedSessionsIndexProcessEnabled() {
-			// P4 (adr/agent-processes.md): the indexer runs as a child process
-			// that only calls the daemon's index_turn verb — the embedder and
-			// the store stay in the daemon. Its pidfile is swept at next boot.
-			startIndexerWorker(cfg)
-		} else {
-			daemon.AddSubscriber(subscribers.NewRelatedIndexer(store, embedder))
-		}
-	}
+	// related_sessions_index = false to disable.
+	asm.StartIndexer(ctx)
 
 	// Resolve this instance's display name (sent to clients as the instance name): the
 	// configured name if set, else a previously generated one from the store,
@@ -89,14 +77,9 @@ func startInternalAgent(ctx context.Context, cfg *config.Config, store *memory.S
 	// and persists (docs/configuration.md). Non-blocking.
 	daemon.ResolveInstanceName(ctx, cfg.Daemon.InstanceName, store, cfg.BuildProvider())
 
-	// Start the agent builder's main loop in the background, so it can manage agents while the daemon is running.
 	// P4 (adr/agent-processes.md): with supervisor_process the consumer runs as a
 	// child process instead; producers still journal daemon-side.
-	if cfg.Daemon.SupervisorProcessEnabled() {
-		startSupervisorWorker(cfg)
-	} else {
-		go supervisor.Run(ctx)
-	}
+	asm.StartSupervisor(ctx)
 
 	// Reconcile pre-defined agents declared in nine.toml: seed a config-owned
 	// goal + pursue shell for each, and bring existing ones' definitions in line
@@ -104,45 +87,3 @@ func startInternalAgent(ctx context.Context, cfg *config.Config, store *memory.S
 	reconcileStandingAgents(ctx, store, daemon, cfg.Process, cfg.Processes.Authoritative)
 }
 
-// startSupervisorWorker spawns `nine supervisor-worker` as a child of this
-// binary and records its pid for the boot sweep (adr/agent-processes.md P4/§5).
-func startSupervisorWorker(cfg *config.Config) {
-	exe, err := os.Executable()
-	if err != nil {
-		slog.Warn("supervisor-worker: os.Executable", "err", err)
-		return
-	}
-	cmd := exec.Command(exe, "supervisor-worker", "--socket", cfg.SocketPath()) //nolint:gosec // exe is this binary
-	if err := cmd.Start(); err != nil {
-		slog.Warn("supervisor-worker: spawn", "err", err)
-		return
-	}
-	proc.WatchProcess(cmd)
-	dir := filepath.Join(filepath.Dir(cfg.SocketPath()), "workers")
-	if err := os.MkdirAll(dir, 0o700); err == nil {
-		_ = os.WriteFile(filepath.Join(dir, "supervisor.pid"), []byte(fmt.Sprintf("%d", cmd.Process.Pid)), 0o600)
-	}
-	slog.Info("supervisor-worker started", "pid", cmd.Process.Pid)
-}
-
-// startIndexerWorker spawns `nine indexer-worker` as a child of this binary and
-// records its pid next to the daemon socket so the boot sweep reaps it if the
-// daemon crashes (adr/agent-processes.md §5).
-func startIndexerWorker(cfg *config.Config) {
-	exe, err := os.Executable()
-	if err != nil {
-		slog.Warn("indexer-worker: os.Executable", "err", err)
-		return
-	}
-	cmd := exec.Command(exe, "indexer-worker", "--socket", cfg.SocketPath()) //nolint:gosec // exe is this binary
-	if err := cmd.Start(); err != nil {
-		slog.Warn("indexer-worker: spawn", "err", err)
-		return
-	}
-	proc.WatchProcess(cmd)
-	dir := filepath.Join(filepath.Dir(cfg.SocketPath()), "workers")
-	if err := os.MkdirAll(dir, 0o700); err == nil {
-		_ = os.WriteFile(filepath.Join(dir, "indexer.pid"), []byte(fmt.Sprintf("%d", cmd.Process.Pid)), 0o600)
-	}
-	slog.Info("indexer-worker started", "pid", cmd.Process.Pid)
-}

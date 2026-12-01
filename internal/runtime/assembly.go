@@ -38,6 +38,18 @@ type Assembly struct {
 	Core *agent.Dispatcher
 	// Processes runs every process.
 	Processes *StandingRunner
+
+	// P4 worker seam (adr/agent-processes.md P4): how the supervisor consumer
+	// and the related-session indexer run — in-process or as children of
+	// WorkerBin. StartSupervisor/StartIndexer encapsulate the choice so
+	// production and the eval harness share it.
+	store             *memory.Store
+	embedder          embed.Embedder
+	socketPath        string
+	workerBin         string
+	relatedSessions   bool
+	supervisorProcess bool
+	indexerProcess    bool
 }
 
 // AssemblyConfig carries the inputs to Assemble. Values the production daemon and
@@ -104,6 +116,19 @@ type AssemblyConfig struct {
 	SpawnAgentsAsProcess bool
 	// WorkerMaxMemoryMB mirrors [agents].max_memory_mb.
 	WorkerMaxMemoryMB int64
+	// WorkerBin is the nine binary exec'd for P4 worker children
+	// (supervisor-worker, indexer-worker) and agent-worker children when
+	// SpawnAgentsAsProcess is set; empty means os.Executable(). The eval
+	// harness points it at NINE_BINARY (the test binary has no subcommands).
+	WorkerBin string
+	// SupervisorProcess mirrors [daemon].supervisor_process (P4): the
+	// supervisor's consumer runs as a `nine supervisor-worker` child instead
+	// of in-process.
+	SupervisorProcess bool
+	// IndexerProcess mirrors [daemon].related_sessions_index_process (P4): the
+	// related-session indexer runs as a `nine indexer-worker` child instead of
+	// an in-process subscriber.
+	IndexerProcess bool
 	MaxRunning         int // [processes] max_running
 	// ProcessBudget is [processes] budget; zero fields take the defaults.
 	ProcessBudget config.BudgetConfig
@@ -237,6 +262,7 @@ func Assemble(c AssemblyConfig) *Assembly {
 		Supervisor:    supervisor,
 		RoleInfos:      builder.RoleInfos,
 	}, ckpt)
+	daemon.ConfigureSupervisor(supervisor) // supervisor_event verb reacts through this (P4 child)
 	supervisor.SetOnPost(daemon.JournalWritten) // wake journal followers on supervisor events (P4 child)
 
 	// Supervisor reactions (spec/contracts/supervisor.md R-SUP.3): a stalled
@@ -415,6 +441,14 @@ func Assemble(c AssemblyConfig) *Assembly {
 		EventSink:  sink,
 		Core:       core,
 		Processes:  runner,
+
+		store:             c.Store,
+		embedder:          c.Embedder,
+		socketPath:        c.SocketPath,
+		workerBin:         c.WorkerBin,
+		relatedSessions:   c.RelatedSessions,
+		supervisorProcess: c.SupervisorProcess,
+		indexerProcess:    c.IndexerProcess,
 	}
 }
 

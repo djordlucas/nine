@@ -220,6 +220,9 @@ func runDaemon() {
 		MaxDelegationDepth:     cfg.Roles.MaxDelegationDepth,
 		SpawnAgentsAsProcess:   cfg.Agents.SpawnProcess(),
 		WorkerMaxMemoryMB:      int64(cfg.Agents.MaxMemoryMB),
+		WorkerBin:              exePath(),
+		SupervisorProcess:      cfg.Daemon.SupervisorProcessEnabled(),
+		IndexerProcess:         cfg.Daemon.RelatedSessionsIndexProcessEnabled(),
 		MaxRunning:             cfg.Processes.MaxRunningOrDefault(),
 		ProcessBudget:          cfg.Processes.Budget,
 		MaxDepth:               cfg.Processes.MaxDepthOrDefault(),
@@ -235,7 +238,6 @@ func runDaemon() {
 	} else {
 		daemon.ConfigureConfigView(view)
 	}
-	supervisor := asm.Supervisor
 	defer asm.EventSink.Close() //nolint:errcheck // best-effort drain on shutdown
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -336,7 +338,7 @@ func runDaemon() {
 
 	// Nine's own agent's background work and standing agents
 	// (internal_agent.go). The processes it writes are started by the runner.
-	startInternalAgent(ctx, cfg, store, embedder, daemon, supervisor)
+	startInternalAgent(ctx, cfg, store, embedder, asm)
 
 	// Start the daemon, and log any errors. The daemon will run until the process is killed.
 	slog.Info("starting the nine daemon", "socket", cfg.SocketPath())
@@ -417,4 +419,14 @@ func openProcessDatabase(cfg *config.Config) (*sqldb.DB, error) {
 		return nil, err
 	}
 	return sqldb.Open(path, sqldb.Options{MaxMB: cfg.Processes.DatabaseMaxMB, Timeout: timeout})
+}
+
+// exePath is the binary P4 worker children (supervisor-worker, indexer-worker)
+// and agent-worker children are exec'd from.
+func exePath() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	return exe
 }

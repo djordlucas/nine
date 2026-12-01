@@ -179,7 +179,7 @@ reduction of exposure, not an elimination of file access.
 | P1 | Shared process-supervision package (`internal/proc`); worker wire channel with register binding and forced `agent_id`; scoped-token minting (`worker_token`/`worker_token_validate`, API bearer fallback); per-child role-scoped gated dispatcher; `llm_complete` through the daemon's `llm.Queue` with chunk journaling; `nine agent-worker` child; `[agents] spawn = "goroutine" \| "process"` | `"process"` — flipped after the P1 eval passed Q2 |
 | P2 | Per-child gated dispatch (done in P1's channel); `worker_ask`/`worker_answer` HITL verbs; `POST /api/v1/llm/complete` REST alias for non-MCP external clients | unchanged |
 | P3 | Detached runs as processes (works via the same spawn path); pidfile registry + boot sweep of orphan workers; requeue of board tasks claimed by dead workers | unchanged |
-| P4 | `nine indexer-worker` (`[daemon] related_sessions_index_process`) and `nine supervisor-worker` (`[daemon] supervisor_process`) as API-client children; tool hosts for further side-effecting built-ins remain future work | unchanged |
+| P4 | `nine indexer-worker` (`[daemon] related_sessions_index_process`) and `nine supervisor-worker` (`[daemon] supervisor_process`) as API-client children, started through the shared assembly seam (`Assembly.StartIndexer`/`StartSupervisor`, so the eval harness covers them); the supervisor child forwards journaled events over the `supervisor_event` verb and the daemon runs the reaction (2026-11-30); tool hosts for further side-effecting built-ins remain future work | unchanged |
 
 The `[agents] spawn` default flipped from `"goroutine"` to `"process"` after the P1
 eval passed the Q2 criterion (LLM-call queueing not worsened): the sub-agent cases

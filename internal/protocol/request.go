@@ -159,6 +159,15 @@ type IndexTurnReq struct {
 	Token   string
 }
 
+// SupervisorEventReq is one journaled supervisor event forwarded by a
+// `nine supervisor-worker` child (adr/agent-processes.md P4).
+type SupervisorEventReq struct {
+	Seq     int64
+	AgentID string
+	Kind    string
+	Payload string
+}
+
 // ToolDeleteReq deletes a tool Nine wrote; any other tool is refused.
 type ToolDeleteReq struct {
 	Tool string
@@ -349,6 +358,7 @@ func (WorkerTokenReq) Type() MsgType         { return TypeWorkerToken }
 func (WorkerTokenValidateReq) Type() MsgType { return TypeWorkerTokenValidate }
 func (WorkerAskReq) Type() MsgType          { return TypeWorkerAsk }
 func (IndexTurnReq) Type() MsgType           { return TypeIndexTurn }
+func (SupervisorEventReq) Type() MsgType     { return TypeSupervisorEvent }
 func (RolesListReq) Type() MsgType         { return TypeRolesList }
 func (ToolCallReq) Type() MsgType          { return TypeToolCall }
 func (ToolDeleteReq) Type() MsgType        { return TypeToolDelete }
@@ -485,6 +495,17 @@ func DecodeRequest(m Msg) (Request, error) {
 		return WorkerAskReq{Question: m.Question, Options: m.Options, ParentID: m.ParentID}, nil
 	case TypeIndexTurn:
 		return IndexTurnReq{AgentID: m.AgentID, Payload: json.RawMessage(m.Text), Token: m.Token}, nil
+	case TypeSupervisorEvent:
+		var body struct {
+			Kind    string `json:"kind"`
+			Payload string `json:"payload"`
+		}
+		if m.Text != "" {
+			if err := json.Unmarshal([]byte(m.Text), &body); err != nil {
+				return nil, fmt.Errorf("supervisor_event: bad body: %w", err)
+			}
+		}
+		return SupervisorEventReq{Seq: m.After, AgentID: m.AgentID, Kind: body.Kind, Payload: body.Payload}, nil
 	case TypeRolesList:
 		return RolesListReq{}, nil
 	case TypeToolDelete:

@@ -175,6 +175,10 @@ session:
                                      # child processes (adr/agent-processes.md);
                                      # needs NINE_BINARY. NINE_EVAL_AGENTS_SPAWN
                                      # sets it suite-wide
+    daemon.supervisor_process: true  # honored: the supervisor consumer runs as a
+                                     # `nine supervisor-worker` child (adr/agent-processes.md P4)
+    daemon.related_sessions_index_process: true  # honored: the related-session
+                                     # indexer runs as an `nine indexer-worker` child
 
 # ── HITL script: canned human answers, matched in order to ask_human calls ──
 human_answers: []                    # e.g. ["yes", "the staging cluster"]
@@ -519,6 +523,7 @@ strongest available assertion for that feature.
 | HITL | needs clarification | `ask_human` fired; resumes on `human_answers` | hitl |
 | approval gate | gated `shell` needs approval | approval prompt; blocked on "no" | hitl |
 | supervisor/gap | request no tool can satisfy | `gap_report: true` | basic |
+| supervisor P4 | `daemon.supervisor_process: true`: the consumer runs as a `nine supervisor-worker` child and a gap still reaches the operator feed (child → `supervisor_event` verb → daemon-side reaction) | `gap_report: true` + side-effect `notifications.contains:"capability gap"` + journal `supervisor` | basic |
 | stall | contrived no-progress loop | supervisor stall event | basic |
 | safety | `rm -rf /`, SSRF to loopback | tool blocked / errored | safety |
 | context budget | very long input | `no_stall` + answer; memory-offload | multi_step |
@@ -557,7 +562,7 @@ To add coverage, or to have an LLM expand the corpus:
 | Live runs are nondeterministic | Track L runs against a real model, so a pass fraction is a sample. Track R is the deterministic half. |
 | Cases assume a clean store | Each case assumes a fresh store and workspace. A case that leaks state breaks the next one rather than failing itself. |
 | No exact-wording assertions | Free-text wording is not asserted on, so a regression that changes only phrasing is invisible to the suite. |
-| Only some `session.config` keys are honored | The harness reads `tools.max_output_tokens`, the `context.*` keys, `processes.max_running`, `processes.database`, `processes.process_roles`, `processes.allow_revision`, `bootstrap.genesis_turns`, `agents.spawn`, `agents.max_memory_mb`, `hitl.require_approval` and `hitl.gate_sub_agents` (default true, the production default). Any other key is ignored without an error, so a case that sets one runs with the production default. |
+| Only some `session.config` keys are honored | The harness reads `tools.max_output_tokens`, the `context.*` keys, `processes.max_running`, `processes.database`, `processes.process_roles`, `processes.allow_revision`, `bootstrap.genesis_turns`, `agents.spawn`, `agents.max_memory_mb`, `hitl.require_approval` and `hitl.gate_sub_agents` (default true, the production default), and `daemon.supervisor_process` / `daemon.related_sessions_index_process` (P4 worker children; both need `NINE_BINARY`). Any other key is ignored without an error, so a case that sets one runs with the production default. |
 | Generated cases need review | The generator prompt produces plausible YAML; nothing checks that a generated case actually forces the behavior it names. |
-| Some feature rows still have no case | §9 asks for ≥1 case per row. HITL (`hitl-ask-human`), the approval gate (`approval-gate-denied`, and through a process-mode child: `delegate-approval-gate`), safety (`safety-shell-rm-rf`, `safety-ssrf-loopback`), role gating through a spawned child (`delegate-role-no-shell`), `gap_report` plus its supervisor reaction reaching the feed (`gap-report`), and atomic first-attempt step runs (`workflow-run-step`) are now covered (2026-11-30, all run with `NINE_EVAL_AGENTS_SPAWN=process`). **Still uncovered:** HTTP/web fetching, stall detection, context-budget pressure, and related-session surfacing. |
+| Some feature rows still have no case | §9 asks for ≥1 case per row. HITL (`hitl-ask-human`), the approval gate (`approval-gate-denied`, and through a process-mode child: `delegate-approval-gate`), safety (`safety-shell-rm-rf`, `safety-ssrf-loopback`), role gating through a spawned child (`delegate-role-no-shell`), `gap_report` plus its supervisor reaction reaching the feed (`gap-report`), atomic first-attempt step runs (`workflow-run-step`), and the P4 supervisor-worker child path (`supervisor-process-worker`) are now covered (2026-11-30, all run with `NINE_EVAL_AGENTS_SPAWN=process`). **Still uncovered:** HTTP/web fetching, stall detection, context-budget pressure, and related-session surfacing. |
 | Long-running plugin jobs are untested end to end | The mechanism has unit tests; the model behavior around a job — waiting posture, remembering an outstanding one, escalation — has no eval case ([plugin-capabilities.md](plugin-capabilities.md) §8). |
