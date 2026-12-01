@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 
 	"nine/internal/memory"
@@ -55,6 +56,23 @@ type Supervisor struct {
 	// the daemon's journal bell so journal followers (e.g. a supervisor-worker
 	// child, adr/agent-processes.md P4) wake on supervisor events too.
 	onPost func()
+	// reactions are the supervisor's side effects on consumed events, wired in
+	// Assemble. Zero value leaves every event log-only.
+	reactions Reactions
+}
+
+// Reactions are the supervisor's actions on the events it consumes
+// (spec/contracts/supervisor.md R-SUP.3). Nil fields leave that event
+// log-only. Reactions must be idempotent (R-SUP.1 delivery is at-least-once):
+// Notify's dedupKey is the journal seq of the event, so a redelivered event
+// posts to the feed once.
+type Reactions struct {
+	// Notify posts to the human-facing operator feed, attributed to agentID.
+	Notify func(dedupKey, agentID, text string)
+	// PauseGoal pauses the goal owning agentID (for a goal session the session
+	// ID is the goal ID) and wakes the process runner so the pause applies now.
+	// Returns an error when agentID is not a goal — the event is still logged.
+	PauseGoal func(agentID string) error
 }
 
 // NewSupervisor creates a Supervisor. bufSize is retained for call-site
@@ -74,6 +92,9 @@ func (s *Supervisor) Attach(store SupervisorStore) {
 
 // SetOnPost registers a hook run after each journaled supervisor event.
 func (s *Supervisor) SetOnPost(fn func()) { s.onPost = fn }
+
+// SetReactions wires the supervisor's reactions to consumed events.
+func (s *Supervisor) SetReactions(r Reactions) { s.reactions = r }
 
 // Post durably journals a control-plane event and wakes the consumer. Unlike the
 // former in-memory bus it does not drop under load — a supervisor event is
@@ -130,18 +151,41 @@ func (s *Supervisor) Handle(_ context.Context, ev memory.SessionEvent) error {
 	if err := json.Unmarshal(ev.Payload, &p); err != nil {
 		return err
 	}
-	s.handle(Event(p))
+	s.handle(ev.Seq, Event(p))
 	return nil
 }
 
-func (s *Supervisor) handle(e Event) {
+func (s *Supervisor) handle(seq int64, e Event) {
 	slog.Info("supervisor event", "kind", string(e.Kind), "agent_id", e.AgentID, "payload", e.Payload)
 
+	// The journal seq is the dedup key: at-least-once redelivery of the same
+	// event (R-SUP.1) must not post a second operator notification.
+	dedupKey := fmt.Sprintf("supervisor-%d", seq)
+
 	switch e.Kind {
-	case EventGoalStalls, EventGapReported, EventAgentCompletes:
-		// diagnose gap or surface to user (reactions plug in here)
+	case EventGoalStalls:
+		msg := fmt.Sprintf("goal %s stalled: %d turns without a tool call", e.AgentID, supervisorStallLimit)
+		if s.reactions.PauseGoal != nil {
+			if err := s.reactions.PauseGoal(e.AgentID); err != nil {
+				slog.Info("supervisor: goal not paused", "agent_id", e.AgentID, "err", err)
+			} else {
+				msg += " — paused"
+			}
+		}
+		s.notify(dedupKey, e.AgentID, msg)
+	case EventGapReported:
+		s.notify(dedupKey, e.AgentID, fmt.Sprintf("agent %s reported a capability gap: %s", e.AgentID, e.Payload))
+	case EventAgentCompletes:
+		// Liveness bookkeeping only: posted after every turn, so it stays
+		// log-only and never reaches the operator feed.
 	case EventPluginCrashed:
 		// A plugin subprocess exited unexpectedly. Logged above; recovery
 		// (restart from the existing binary) is left to the plugin manager.
+	}
+}
+
+func (s *Supervisor) notify(dedupKey, agentID, text string) {
+	if s.reactions.Notify != nil {
+		s.reactions.Notify(dedupKey, agentID, text)
 	}
 }

@@ -3,6 +3,7 @@ package runtime_test
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -162,5 +163,94 @@ func TestSupervisorEventsByKind(t *testing.T) {
 	stalls := store.eventsOfKind(runtime.EventGoalStalls)
 	if len(stalls) != 1 || stalls[0].AgentID != "a2" {
 		t.Fatalf("EventGoalStalls = %+v, want one for a2", stalls)
+	}
+}
+
+// TestSupervisorReactions: a stall pauses the owning goal and posts one
+// feed notification per event (dedup key = journal seq); a gap report posts
+// to the feed; agent_completes stays log-only.
+func TestSupervisorReactions(t *testing.T) {
+	store := newFakeEventStore()
+	s := runtime.NewSupervisor(16)
+	s.Attach(store)
+
+	type note struct{ dedup, agent, text string }
+	var mu sync.Mutex
+	var notes []note
+	var paused []string
+	s.SetReactions(runtime.Reactions{
+		Notify: func(dedupKey, agentID, text string) {
+			mu.Lock()
+			defer mu.Unlock()
+			notes = append(notes, note{dedupKey, agentID, text})
+		},
+		PauseGoal: func(agentID string) error {
+			mu.Lock()
+			defer mu.Unlock()
+			paused = append(paused, agentID)
+			return nil
+		},
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go s.Run(ctx)
+
+	s.Post(runtime.Event{Kind: runtime.EventGoalStalls, AgentID: "goal-1"})
+	s.Post(runtime.Event{Kind: runtime.EventGapReported, AgentID: "conv-1", Payload: "no http fetch tool"})
+	s.Post(runtime.Event{Kind: runtime.EventAgentCompletes, AgentID: "goal-1"})
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if c, _ := store.EventCursorGet("supervisor"); c == 3 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if c, _ := store.EventCursorGet("supervisor"); c != 3 {
+		t.Fatalf("supervisor cursor = %d, want 3 (all consumed)", c)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(paused) != 1 || paused[0] != "goal-1" {
+		t.Errorf("paused = %v, want [goal-1]", paused)
+	}
+	if len(notes) != 2 {
+		t.Fatalf("notifications = %+v, want 2 (stall + gap; agent_completes is log-only)", notes)
+	}
+	if notes[0].dedup != "supervisor-1" || notes[0].agent != "goal-1" {
+		t.Errorf("stall note = %+v, want dedup supervisor-1 for goal-1", notes[0])
+	}
+	if !strings.Contains(notes[0].text, "paused") {
+		t.Errorf("stall note text = %q, want it to mention the pause", notes[0].text)
+	}
+	if notes[1].dedup != "supervisor-2" || !strings.Contains(notes[1].text, "no http fetch tool") {
+		t.Errorf("gap note = %+v, want dedup supervisor-2 and the gap payload", notes[1])
+	}
+}
+
+// TestSupervisorReactionsWithoutHooks: no reactions wired — events are still
+// journaled and consumed, nothing panics.
+func TestSupervisorReactionsWithoutHooks(t *testing.T) {
+	store := newFakeEventStore()
+	s := runtime.NewSupervisor(16)
+	s.Attach(store)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go s.Run(ctx)
+
+	s.Post(runtime.Event{Kind: runtime.EventGoalStalls, AgentID: "goal-9"})
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if c, _ := store.EventCursorGet("supervisor"); c == 1 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if c, _ := store.EventCursorGet("supervisor"); c != 1 {
+		t.Errorf("supervisor cursor = %d, want 1", c)
 	}
 }

@@ -151,13 +151,13 @@ The `Dispatcher` is a registry of `handlers` (tool name → function). It routes
 | Skills | `skill_read`, `skill_write`, `skill_modify` |
 | Documentation | `doc_search`, `doc_read` |
 | Sub-agents | `run_agent`, `run_agents` |
-| Workflows | `workflow_create`, `workflow_get`, `workflow_update`, `workflow_list`, `workflow_retry_step` |
+| Workflows | `workflow_create`, `workflow_get`, `workflow_update`, `workflow_list`, `workflow_run_step`, `workflow_retry_step` |
 | Goals | `goal_create`, `goal_get`, `goal_list`, `goal_update_status` |
 | Processes | `process_list`, `process_show`, `process_send`, `process_start`, `process_stop` — a conversation's only, filtered by its role ([processes.md](processes.md)) |
 | Jobs | `job_check`, `job_wait`, `job_list`, `job_cancel` |
 | Queued messages | `queued_messages_get`, `queued_message_mark_consumed`, and the count/mark-all variants |
 | Human output | `notify_user` |
-| Supervision | `gap_report` (registered, not advertised — it reaches the supervisor, and nothing acts on the event yet) |
+| Supervision | `gap_report` (registered, not advertised — it reaches the supervisor, which posts the gap to the operator feed) |
 | Capabilities | `capability_request` — ask an operator to confer a plugin capability ([plugin-capabilities.md](plugin-capabilities.md) §3) |
 | Plugin tools | any tool registered via `RegisterPlugin` |
 

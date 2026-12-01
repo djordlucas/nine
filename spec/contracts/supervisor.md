@@ -39,13 +39,24 @@ Each event carries at least the `AgentID` (or plugin name) it concerns.
 
 | Event | Action |
 |-------|--------|
-| `EventAgentCompletes` | reset the supervisor idle timer (liveness bookkeeping) |
-| `EventGoalStalls` / `EventGapReported` | log/diagnose; surface to the user if unresolved. The supervisor does **not** generate plugins or rewrite config (N1–N3) |
-| `EventPluginCrashed` | call the manager's restart-from-binary (`PluginRebuildFn`) — recompilation is never involved (I9) |
+| `EventAgentCompletes` | liveness bookkeeping only — logged, never posted to the operator feed (it fires after every turn) |
+| `EventGoalStalls` | pause the owning goal (`GoalUpdateStatus(agentID, "paused")` plus a process-runner wake, so the goal's processes stop now) and post one operator-feed notification. The supervisor does **not** generate plugins or rewrite config (N1–N3) |
+| `EventGapReported` | post the gap to the operator feed — surfaced to the user, not self-generated |
+| `EventPluginCrashed` | logged; recovery (restart from the existing binary) stays with the plugin manager — no agent-reachable path rebuilds a plugin (I9) |
 
 Capability gaps that Nine genuinely lacks are **surfaced to the user**, not
 self-generated. This is the boundary that distinguishes the current design from older
 "self-modifying" designs.
+
+---
+
+## R-SUP.6 — reaction wiring and idempotency
+
+Reactions are wired once in `Assemble` via `SetReactions(Reactions{Notify, PauseGoal})`;
+an unwired supervisor (tests) is log-only. Because R-SUP.1 delivery is at-least-once,
+`Notify` receives the event's journal `seq` as a dedup key — the feed insert is
+`ON CONFLICT DO NOTHING`, so a redelivered event notifies once — and `PauseGoal` must be
+idempotent (pausing an already-paused goal is a no-op).
 
 ---
 
@@ -71,7 +82,8 @@ loop.)
 
 ## Reference symbols
 
-`internal/runtime/supervisor.go` (`Supervisor`, `Run`, `Post`, `Attach`, `Handle`/`ID`/
-`Types` as a `subscribe.Handler`, `Event`, the `Event*` kinds, `PluginRebuildFn`),
+`internal/runtime/supervisor.go` (`Supervisor`, `Run`, `Post`, `Attach`, `SetReactions`,
+`Reactions`, `Handle`/`ID`/`Types` as a `subscribe.Handler`, `Event`, the `Event*` kinds,
+`PluginRebuildFn`),
 `internal/subscribe/` (the cursor-backed subscription), `internal/agent/register_*.go`
 (`gap_report` wiring).

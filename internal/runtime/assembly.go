@@ -239,6 +239,39 @@ func Assemble(c AssemblyConfig) *Assembly {
 	}, ckpt)
 	supervisor.SetOnPost(daemon.JournalWritten) // wake journal followers on supervisor events (P4 child)
 
+	// Supervisor reactions (spec/contracts/supervisor.md R-SUP.3): a stalled
+	// goal is paused (its process runner wakes to apply it) and every reaction
+	// reaches the operator feed. The dedup key is the journal seq, so the
+	// at-least-once redelivery R-SUP.1 allows posts to the feed once.
+	supervisor.SetReactions(Reactions{
+		Notify: func(dedupKey, agentID, text string) {
+			id := dedupKey
+			if id == "" {
+				id = memory.NewID()
+			}
+			if err := c.Store.UserNotificationCreate(id, agentID, text); err != nil {
+				slog.Warn("supervisor notification", "agent_id", agentID, "err", err)
+			}
+		},
+		PauseGoal: func(goalID string) error {
+			g, err := c.Store.GoalGet(goalID)
+			if err != nil {
+				return err
+			}
+			if g == nil {
+				return fmt.Errorf("no goal %s", goalID)
+			}
+			if err := c.Store.GoalUpdateStatus(goalID, "paused"); err != nil {
+				return err
+			}
+			if daemon.procWake != nil {
+				daemon.procWake() // apply the pause to the goal's processes now
+			}
+			slog.Info("supervisor paused stalled goal", "goal_id", goalID)
+			return nil
+		},
+	})
+
 	// Durable session-event journal (adr/event-log.md): every new session worker
 	// writes its full execution trajectory through this async batched sink. The
 	// journal stays in the registry db even with the per-agent layout: the wire's

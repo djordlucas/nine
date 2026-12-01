@@ -35,6 +35,12 @@ var workflowToolDefs = []llm.ToolDef{
 		InputSchema: json.RawMessage(`{"type":"object","properties":{}}`),
 	},
 	{
+		Name:        "workflow_run_step",
+		DisplayName: "Run Step",
+		Description: "Run a pending step for the first time: marks it running, spawns a sub-agent for the step, and marks it done or failed — one call instead of run_agent plus two workflow_update calls. For a failed step use workflow_retry_step.",
+		InputSchema: json.RawMessage(`{"type":"object","required":["workflow_id","step_id"],"properties":{"workflow_id":{"type":"string"},"step_id":{"type":"string"}}}`),
+	},
+	{
 		Name:        "workflow_retry_step",
 		DisplayName: "Retry Step",
 		Description: "Reset a failed step to pending and immediately re-run it with a new sub-agent.",
@@ -42,9 +48,10 @@ var workflowToolDefs = []llm.ToolDef{
 	},
 }
 
-// RegisterWorkflowTools registers all five workflow handlers into d. agentID
+// RegisterWorkflowTools registers all six workflow handlers into d. agentID
 // is the conversation that owns the workflows created by this loop. spawnFn
-// is used by workflow_retry_step to re-run a failed step's sub-agent.
+// is used by workflow_run_step/workflow_retry_step to (re-)run a step's
+// sub-agent.
 func RegisterWorkflowTools(d *Dispatcher, agentID string, store *memory.Store, spawnFn SubAgentSpawnFn) {
 	d.handlers["workflow_create"] = func(_ context.Context, args json.RawMessage) (string, error) {
 		var req struct {
@@ -117,6 +124,26 @@ func RegisterWorkflowTools(d *Dispatcher, agentID string, store *memory.Store, s
 		return string(data), nil
 	}
 
+	d.handlers["workflow_run_step"] = func(ctx context.Context, args json.RawMessage) (string, error) {
+		var req struct {
+			WorkflowID string `json:"workflow_id"`
+			StepID     string `json:"step_id"`
+		}
+		if err := json.Unmarshal(args, &req); err != nil {
+			return "", fmt.Errorf("workflow_run_step: %w", err)
+		}
+		wf, err := store.WorkflowGet(req.WorkflowID)
+		if err != nil {
+			return "", fmt.Errorf("get workflow: %w", err)
+		}
+		for _, s := range wf.Steps {
+			if s.ID == req.StepID && s.Status != "pending" {
+				return "", fmt.Errorf("step %s is %s, not pending — update it with workflow_update, or workflow_retry_step if it failed", req.StepID, s.Status)
+			}
+		}
+		return runWorkflowStep(ctx, store, spawnFn, req.WorkflowID, req.StepID)
+	}
+
 	d.handlers["workflow_retry_step"] = func(ctx context.Context, args json.RawMessage) (string, error) {
 		var req struct {
 			WorkflowID string `json:"workflow_id"`
@@ -128,24 +155,36 @@ func RegisterWorkflowTools(d *Dispatcher, agentID string, store *memory.Store, s
 		if err := store.WorkflowResetStep(req.WorkflowID, req.StepID); err != nil {
 			return "", fmt.Errorf("reset step: %w", err)
 		}
-		wf, err := store.WorkflowGet(req.WorkflowID)
-		if err != nil {
-			return "", fmt.Errorf("get workflow: %w", err)
-		}
-		label := req.StepID
-		for _, s := range wf.Steps {
-			if s.ID == req.StepID {
-				label = s.Label
-				break
-			}
-		}
-		store.WorkflowUpdate(req.WorkflowID, req.StepID, "running", "", "") //nolint:errcheck
-		result, err := spawnFn(ctx, label, "")
-		if err != nil {
-			store.WorkflowUpdate(req.WorkflowID, req.StepID, "failed", "", err.Error()) //nolint:errcheck
-			return "", err
-		}
-		store.WorkflowUpdate(req.WorkflowID, req.StepID, "done", result, "") //nolint:errcheck
-		return result, nil
+		return runWorkflowStep(ctx, store, spawnFn, req.WorkflowID, req.StepID)
 	}
+}
+
+// runWorkflowStep marks a step running, spawns a sub-agent for its label, and
+// marks the step done/failed — the atomic run path shared by
+// workflow_run_step (first attempt, from pending) and workflow_retry_step
+// (after a reset to pending). Marking running is checked, not ignored: a
+// dependency gate refusal must not spawn a sub-agent whose result nothing
+// can record.
+func runWorkflowStep(ctx context.Context, store *memory.Store, spawnFn SubAgentSpawnFn, workflowID, stepID string) (string, error) {
+	wf, err := store.WorkflowGet(workflowID)
+	if err != nil {
+		return "", fmt.Errorf("get workflow: %w", err)
+	}
+	label := stepID
+	for _, s := range wf.Steps {
+		if s.ID == stepID {
+			label = s.Label
+			break
+		}
+	}
+	if _, err := store.WorkflowUpdate(workflowID, stepID, "running", "", ""); err != nil {
+		return "", fmt.Errorf("mark step running: %w", err)
+	}
+	result, err := spawnFn(ctx, label, "")
+	if err != nil {
+		store.WorkflowUpdate(workflowID, stepID, "failed", "", err.Error()) //nolint:errcheck
+		return "", err
+	}
+	store.WorkflowUpdate(workflowID, stepID, "done", result, "") //nolint:errcheck
+	return result, nil
 }

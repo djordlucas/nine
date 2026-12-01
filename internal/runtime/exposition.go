@@ -27,7 +27,7 @@ var toolkits = map[string][]string{
 		"diff_file", "move_file", "copy_file", "delete_file", "trash_list", "restore_file"},
 	"memory":     {"memory_get", "memory_set", "memory_list", "memory_delete"},
 	"skills":     {"skill_list", "skill_read", "skill_search", "skill_write", "skill_modify"},
-	"delegation": {"run_agent", "run_agents", "workflow_create", "workflow_get", "workflow_update", "workflow_list", "workflow_retry_step"},
+	"delegation": {"run_agent", "run_agents", "workflow_create", "workflow_get", "workflow_update", "workflow_list", "workflow_run_step", "workflow_retry_step"},
 	"goals":      {"goal_create", "goal_get", "goal_list", "goal_update_status"},
 	"processes":  {"process_list", "process_show", "process_start", "process_stop", "process_send"},
 	"jobs":       {"job_check", "job_wait", "job_cancel", "job_list"},

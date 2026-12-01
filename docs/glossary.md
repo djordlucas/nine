@@ -124,7 +124,7 @@ ordering (`spec/overview.md` §3.1). Has a `name`, ordered `steps`
 (`pending`/`running`/`done`/`failed`/`skipped`), and an overall `status`
 (`active`/`done`/`failed`/`cancelled`). Auto-closes when all steps reach a
 terminal state. LLM tools: `workflow_create`, `workflow_update`,
-`workflow_get`, `workflow_list`, `workflow_retry_step` (depth-capped like
+`workflow_get`, `workflow_list`, `workflow_run_step`, `workflow_retry_step` (depth-capped like
 `run_agent`). Operator commands: `nine workflow stop|fail`. See
 [Workflows](workflows.md).
 
@@ -431,8 +431,8 @@ It does not generate plugins, change `nine.toml`, or rebuild its own source at
 runtime. See [Self-Improvement & Boundaries](self-modification.md).
 
 **`gap_report`** — Core-intercepted tool an agent calls when no available
-tool fits its task. Posts a gap event to the supervisor's internal event
-queue (distinct from the user-facing notification queue).
+tool fits its task. Posts a gap event to the supervisor's journaled event bus;
+the supervisor's reaction surfaces it on the operator notification feed.
 
 **Capability Gap Detection** — When no tool fits, the agent first tries
 `skill_search` to recall a documented approach. An unresolved gap is reported

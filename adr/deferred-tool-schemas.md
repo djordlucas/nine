@@ -176,7 +176,7 @@ workspace: copy_file, move_file, delete_file (to trash), trash_list,
 memory: memory_list, memory_delete
 skills: skill_list, skill_search, skill_write, skill_modify
 delegation: run_agents, workflow_create, workflow_get,
-  workflow_update, workflow_list, workflow_retry_step, goal_create
+  workflow_update, workflow_list, workflow_run_step, workflow_retry_step, goal_create
 jobs: job_check, job_wait, job_cancel, job_list
 ...
 mcp/fixture: fixture__mcp_echo — echo text back
