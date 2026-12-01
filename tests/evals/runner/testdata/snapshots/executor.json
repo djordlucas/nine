@@ -445,7 +445,7 @@
         },
         {
           "name": "run_agent",
-          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents.",
+          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents. The run is recorded on the board; with wait=false the call returns at once with the board task id and the result is delivered to you when it finishes.",
           "input_schema": {
             "type": "object",
             "required": [
@@ -459,6 +459,10 @@
               "context": {
                 "type": "string",
                 "description": "Optional background the sub-agent needs. Keep concise."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Default true: block until the sub-agent finishes and return its answer. false: return immediately with the board task id; the result arrives as a restricted turn when the task completes."
               },
               "role": {
                 "type": "string",
@@ -712,6 +716,40 @@
               "limit": {
                 "type": "integer",
                 "description": "Maximum entries to return (default 50)."
+              }
+            }
+          }
+        },
+        {
+          "name": "role_list",
+          "description": "List every role that can be delegated to (the run_agent role choices), with each one's description and tool allowlist. Use it to see what worker kinds exist before dispatching.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "board_list",
+          "description": "List board tasks — every session can read the board — newest first, optionally filtered to one status (queued, running, done, failed, cancelled). Shows poster, claimant, status and age.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "done",
+                  "failed",
+                  "cancelled"
+                ],
+                "description": "Optional status filter; omit for all."
+              },
+              "limit": {
+                "type": "integer"
+              },
+              "offset": {
+                "type": "integer"
               }
             }
           }
@@ -1530,7 +1568,7 @@
         },
         {
           "name": "run_agent",
-          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents.",
+          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents. The run is recorded on the board; with wait=false the call returns at once with the board task id and the result is delivered to you when it finishes.",
           "input_schema": {
             "type": "object",
             "required": [
@@ -1544,6 +1582,10 @@
               "context": {
                 "type": "string",
                 "description": "Optional background the sub-agent needs. Keep concise."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Default true: block until the sub-agent finishes and return its answer. false: return immediately with the board task id; the result arrives as a restricted turn when the task completes."
               },
               "role": {
                 "type": "string",
@@ -1797,6 +1839,40 @@
               "limit": {
                 "type": "integer",
                 "description": "Maximum entries to return (default 50)."
+              }
+            }
+          }
+        },
+        {
+          "name": "role_list",
+          "description": "List every role that can be delegated to (the run_agent role choices), with each one's description and tool allowlist. Use it to see what worker kinds exist before dispatching.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "board_list",
+          "description": "List board tasks — every session can read the board — newest first, optionally filtered to one status (queued, running, done, failed, cancelled). Shows poster, claimant, status and age.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "done",
+                  "failed",
+                  "cancelled"
+                ],
+                "description": "Optional status filter; omit for all."
+              },
+              "limit": {
+                "type": "integer"
+              },
+              "offset": {
+                "type": "integer"
               }
             }
           }
@@ -2157,6 +2233,14 @@
       }
     },
     {
+      "turn": 0,
+      "type": "session_created",
+      "payload": {
+        "interactive": false,
+        "role": ""
+      }
+    },
+    {
       "turn": 1,
       "type": "turn_start",
       "payload": {
@@ -2175,7 +2259,7 @@
       "turn": 1,
       "type": "context_update",
       "payload": {
-        "used": 6920,
+        "used": 7218,
         "budget": 100000
       }
     },
@@ -2231,6 +2315,8 @@
           "job_check",
           "job_cancel",
           "trash_list",
+          "role_list",
+          "board_list",
           "restore_file",
           "process_list",
           "delete_file",
@@ -2249,9 +2335,9 @@
           "process_start",
           "process_stop"
         ],
-        "tool_tokens": 6708,
+        "tool_tokens": 7006,
         "max_tokens": 2048,
-        "tokens_used": 6920,
+        "tokens_used": 7218,
         "budget": 100000,
         "llm_call_n": 1
       }
@@ -2302,7 +2388,7 @@
       "turn": 1,
       "type": "context_update",
       "payload": {
-        "used": 7014,
+        "used": 7312,
         "budget": 100000
       }
     },
@@ -2382,6 +2468,8 @@
           "job_check",
           "job_cancel",
           "trash_list",
+          "role_list",
+          "board_list",
           "restore_file",
           "process_list",
           "delete_file",
@@ -2400,9 +2488,9 @@
           "process_start",
           "process_stop"
         ],
-        "tool_tokens": 6708,
+        "tool_tokens": 7006,
         "max_tokens": 2048,
-        "tokens_used": 7014,
+        "tokens_used": 7312,
         "budget": 100000,
         "llm_call_n": 2
       }

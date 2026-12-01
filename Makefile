@@ -281,9 +281,11 @@ image-scan: image
 # Run `make ci` before merging. It needs a Docker daemon (image-test) and
 # golangci-lint on PATH.
 
-# ci-test mirrors the CI test step rather than calling `test`: tests/evals/
-# runner spins up a real in-process daemon per test and deadlocks
-# intermittently, so the workflow excluded it and so does this. `make test`
+# ci-test mirrors the CI test step rather than calling `test`: the live suites
+# in tests/evals/runner spin up a real in-process daemon per test and deadlock
+# intermittently, so the workflow excludes that package from this bulk run and so
+# does this. The runner's snapshot tests run separately (eval-snapshots);
+# tests/sync guards harness↔production AssemblyConfig parity. `make test`
 # still runs everything when you want it.
 ci-test:
 	$(GO) list $(GOFLAGS) ./... | grep -v '/tests/evals/runner' \
@@ -300,6 +302,7 @@ ci:
 	@$(MAKE) webui-test
 	@$(MAKE) ci-test
 	@$(MAKE) eval-replay
+	@$(MAKE) eval-snapshots
 	@$(MAKE) lint
 	@$(MAKE) image-test
 	@$(MAKE) webui-e2e NINE_E2E_IMAGE=$(IMAGE_REF)
@@ -353,6 +356,13 @@ integration-test-short:
 # Track R + schema validation: no live model, no database. Fast, deterministic.
 eval-replay:
 	$(GO) test $(GOFLAGS) -count=1 -run 'TestCasesValidate|TestReplayFixtures' ./tests/evals/
+
+# The runner package's snapshot tests: scripted provider, no live model, but
+# still an in-process daemon per case, so they get their own step with a tight
+# timeout rather than joining ci-test. The rest of tests/evals/runner (live
+# suites) stays excluded — see ci-test.
+eval-snapshots:
+	$(GO) test $(GOFLAGS) -count=1 -timeout 5m -run 'TestTurnSnapshots|TestBackgroundSnapshots' ./tests/evals/runner/
 
 # Track L: the live model matrix. Needs a built nine binary, which is also where
 # the shell/files/http/time plugins now live. Override the models with

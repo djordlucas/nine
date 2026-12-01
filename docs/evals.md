@@ -553,7 +553,7 @@ To add coverage, or to have an LLM expand the corpus:
 
 | Limit | Detail |
 |-------|--------|
-| `tests/evals/runner` is excluded from CI | The package spins up a real in-process daemon per test and intermittently deadlocks under CI load on a turn whose reply never arrives. The infra-free gate (`make eval-replay`) still runs. |
+| `tests/evals/runner` live suites are excluded from the CI bulk test run | The package spins up a real in-process daemon per test and its live suites intermittently deadlock under CI load on a turn whose reply never arrives. Its non-live tests still gate in CI: snapshot tests (`make eval-snapshots`), case validation + replay (`make eval-replay`), and the harness↔production `AssemblyConfig` parity check in `tests/sync`. |
 | Live runs are nondeterministic | Track L runs against a real model, so a pass fraction is a sample. Track R is the deterministic half. |
 | Cases assume a clean store | Each case assumes a fresh store and workspace. A case that leaks state breaks the next one rather than failing itself. |
 | No exact-wording assertions | Free-text wording is not asserted on, so a regression that changes only phrasing is invisible to the suite. |

@@ -1,7 +1,7 @@
 {
   "requests": [
     {
-      "system": "Current time: <time>\nSession ID: <uuid>\n\nYou are Nine, a persistent AI agent running as a daemon. You can write and refine skills (markdown how-to notes) to capture what you learn, and you update your understanding of yourself over time. Your self-model lives in the `self/` key-value namespace — read it to understand your current capabilities and what you have learned. You are direct and action-oriented. When a tool fails, try a different approach.\n\nSkills are also there to be read. When a task has an established procedure — web research, git work, file management — call skill_search once with a short description of the task before you start — or skill_list if you have no skill_search — and read any relevant hit. One cheap call, and it is where knowledge lives that your tool descriptions do not carry: which tools this particular deployment has for a job, and what to do when it lacks them. Skip it for something trivial or already worked out this session.\n\nBefore searching for anything time-sensitive (news, current events, recent releases, prices, status), call the time tool first so your queries and reasoning use the correct date. Never read the date from memory or assume it — always call the time tool directly.\n\nWhen a request requires multiple independent steps or sub-agents, start by calling workflow_create with a name and step list. Assign sub-agents to steps using run_agent or run_agents, then call workflow_update after each result. At the start of any turn, call workflow_list first — if an active workflow exists, call workflow_get to re-read the current plan before deciding what to do next. This also handles recovery after a restart: interrupted steps will appear as failed and can be retried with workflow_retry_step.\n\nA workflow is finite — use it for a bounded plan with a clear end. A goal is different: it is a persistent, open-ended intention with no defined end condition (e.g. \"monitor this repo for security issues\" or \"keep dependencies up to date\"). When a request implies ongoing or recurring work rather than a one-off task, call goal_create to record it. Decompose goals into sub-goals and tasks autonomously — no user approval needed — using goal_create (with parent_id/parent_type set to the parent goal) and run_agent/run_agents. Call goal_list at the start of any turn involving open-ended work to check on active goals, goal_get to re-read one before acting on it, and goal_update_status to mark a goal paused, done, or archived as its situation changes.\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## Environment\n\n## Relevant skills\n- delegation\n- software-dev\n- file-management\n",
+      "system": "Current time: <time>\nSession ID: <uuid>\n\nYou are Nine, a persistent AI agent running as a daemon. You can write and refine skills (markdown how-to notes) to capture what you learn, and you update your understanding of yourself over time. Your self-model lives in the `self/` key-value namespace — read it to understand your current capabilities and what you have learned. You are direct and action-oriented. When a tool fails, try a different approach.\n\nSkills are also there to be read. When a task has an established procedure — web research, git work, file management — call skill_search once with a short description of the task before you start — or skill_list if you have no skill_search — and read any relevant hit. One cheap call, and it is where knowledge lives that your tool descriptions do not carry: which tools this particular deployment has for a job, and what to do when it lacks them. Skip it for something trivial or already worked out this session.\n\nBefore searching for anything time-sensitive (news, current events, recent releases, prices, status), call the time tool first so your queries and reasoning use the correct date. Never read the date from memory or assume it — always call the time tool directly.\n\nWhen a request requires multiple independent steps or sub-agents, start by calling workflow_create with a name and step list. Start each pending step with workflow_run_step — it spawns the sub-agent and records the result in one call; for manual control use run_agent or run_agents, then workflow_update after each result. At the start of any turn, call workflow_list first — if an active workflow exists, call workflow_get to re-read the current plan before deciding what to do next. This also handles recovery after a restart: interrupted steps will appear as failed and can be retried with workflow_retry_step.\n\nA workflow is finite — use it for a bounded plan with a clear end. A goal is different: it is a persistent, open-ended intention with no defined end condition (e.g. \"monitor this repo for security issues\" or \"keep dependencies up to date\"). When a request implies ongoing or recurring work rather than a one-off task, call goal_create to record it. Decompose goals into sub-goals and tasks autonomously — no user approval needed — using goal_create (with parent_id/parent_type set to the parent goal) and run_agent/run_agents. Call goal_list at the start of any turn involving open-ended work to check on active goals, goal_get to re-read one before acting on it, and goal_update_status to mark a goal paused, done, or archived as its situation changes.\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## Environment\n\n## Relevant skills\n- delegation\n- software-dev\n- file-management\n",
       "max_tokens": 2048,
       "think": true,
       "messages": [
@@ -53,7 +53,7 @@
         },
         {
           "name": "run_agent",
-          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents.",
+          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents. The run is recorded on the board; with wait=false the call returns at once with the board task id and the result is delivered to you when it finishes.",
           "input_schema": {
             "type": "object",
             "required": [
@@ -67,6 +67,10 @@
               "context": {
                 "type": "string",
                 "description": "Optional background the sub-agent needs. Keep concise."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Default true: block until the sub-agent finishes and return its answer. false: return immediately with the board task id; the result arrives as a restricted turn when the task completes."
               },
               "role": {
                 "type": "string",
@@ -716,6 +720,14 @@
           }
         },
         {
+          "name": "role_list",
+          "description": "List every role that can be delegated to (the run_agent role choices), with each one's description and tool allowlist. Use it to see what worker kinds exist before dispatching.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
           "name": "copy_file",
           "description": "Copy a file inside the WORKSPACE FILESYSTEM. The contents stream from one path to the other without passing through your context, so a large file costs nothing to duplicate. Refuses an existing destination unless overwrite is true.",
           "input_schema": {
@@ -734,6 +746,22 @@
               "overwrite": {
                 "type": "boolean",
                 "description": "Replace the destination if it exists (default false)."
+              }
+            }
+          }
+        },
+        {
+          "name": "role_search",
+          "description": "Search roles by name, description or tool — e.g. \"shell\" finds the roles that can run shell commands. Returns matching roles with their allowlists, so you can pick the narrowest role that fits a task.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "query"
+            ],
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "What the role must be able to do, in a few words."
               }
             }
           }
@@ -1072,6 +1100,14 @@
       }
     },
     {
+      "turn": 0,
+      "type": "session_created",
+      "payload": {
+        "interactive": false,
+        "role": ""
+      }
+    },
+    {
       "turn": 1,
       "type": "turn_start",
       "payload": {
@@ -1090,7 +1126,7 @@
       "turn": 1,
       "type": "context_update",
       "payload": {
-        "used": 7560,
+        "used": 7867,
         "budget": 100000
       }
     },
@@ -1098,7 +1134,7 @@
       "turn": 1,
       "type": "llm_request",
       "payload": {
-        "system": "Current time: <time>\nSession ID: <uuid>\n\nYou are Nine, a persistent AI agent running as a daemon. You can write and refine skills (markdown how-to notes) to capture what you learn, and you update your understanding of yourself over time. Your self-model lives in the `self/` key-value namespace — read it to understand your current capabilities and what you have learned. You are direct and action-oriented. When a tool fails, try a different approach.\n\nSkills are also there to be read. When a task has an established procedure — web research, git work, file management — call skill_search once with a short description of the task before you start — or skill_list if you have no skill_search — and read any relevant hit. One cheap call, and it is where knowledge lives that your tool descriptions do not carry: which tools this particular deployment has for a job, and what to do when it lacks them. Skip it for something trivial or already worked out this session.\n\nBefore searching for anything time-sensitive (news, current events, recent releases, prices, status), call the time tool first so your queries and reasoning use the correct date. Never read the date from memory or assume it — always call the time tool directly.\n\nWhen a request requires multiple independent steps or sub-agents, start by calling workflow_create with a name and step list. Assign sub-agents to steps using run_agent or run_agents, then call workflow_update after each result. At the start of any turn, call workflow_list first — if an active workflow exists, call workflow_get to re-read the current plan before deciding what to do next. This also handles recovery after a restart: interrupted steps will appear as failed and can be retried with workflow_retry_step.\n\nA workflow is finite — use it for a bounded plan with a clear end. A goal is different: it is a persistent, open-ended intention with no defined end condition (e.g. \"monitor this repo for security issues\" or \"keep dependencies up to date\"). When a request implies ongoing or recurring work rather than a one-off task, call goal_create to record it. Decompose goals into sub-goals and tasks autonomously — no user approval needed — using goal_create (with parent_id/parent_type set to the parent goal) and run_agent/run_agents. Call goal_list at the start of any turn involving open-ended work to check on active goals, goal_get to re-read one before acting on it, and goal_update_status to mark a goal paused, done, or archived as its situation changes.\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## Environment\n\n## Relevant skills\n- delegation\n- software-dev\n- file-management\n",
+        "system": "Current time: <time>\nSession ID: <uuid>\n\nYou are Nine, a persistent AI agent running as a daemon. You can write and refine skills (markdown how-to notes) to capture what you learn, and you update your understanding of yourself over time. Your self-model lives in the `self/` key-value namespace — read it to understand your current capabilities and what you have learned. You are direct and action-oriented. When a tool fails, try a different approach.\n\nSkills are also there to be read. When a task has an established procedure — web research, git work, file management — call skill_search once with a short description of the task before you start — or skill_list if you have no skill_search — and read any relevant hit. One cheap call, and it is where knowledge lives that your tool descriptions do not carry: which tools this particular deployment has for a job, and what to do when it lacks them. Skip it for something trivial or already worked out this session.\n\nBefore searching for anything time-sensitive (news, current events, recent releases, prices, status), call the time tool first so your queries and reasoning use the correct date. Never read the date from memory or assume it — always call the time tool directly.\n\nWhen a request requires multiple independent steps or sub-agents, start by calling workflow_create with a name and step list. Start each pending step with workflow_run_step — it spawns the sub-agent and records the result in one call; for manual control use run_agent or run_agents, then workflow_update after each result. At the start of any turn, call workflow_list first — if an active workflow exists, call workflow_get to re-read the current plan before deciding what to do next. This also handles recovery after a restart: interrupted steps will appear as failed and can be retried with workflow_retry_step.\n\nA workflow is finite — use it for a bounded plan with a clear end. A goal is different: it is a persistent, open-ended intention with no defined end condition (e.g. \"monitor this repo for security issues\" or \"keep dependencies up to date\"). When a request implies ongoing or recurring work rather than a one-off task, call goal_create to record it. Decompose goals into sub-goals and tasks autonomously — no user approval needed — using goal_create (with parent_id/parent_type set to the parent goal) and run_agent/run_agents. Call goal_list at the start of any turn involving open-ended work to check on active goals, goal_get to re-read one before acting on it, and goal_update_status to mark a goal paused, done, or archived as its situation changes.\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## Environment\n\n## Relevant skills\n- delegation\n- software-dev\n- file-management\n",
         "messages": [
           {
             "Role": "user",
@@ -1146,7 +1182,9 @@
           "job_list",
           "job_cancel",
           "process_show",
+          "role_list",
           "copy_file",
+          "role_search",
           "move_file",
           "delete_file",
           "read_file",
@@ -1164,9 +1202,9 @@
           "process_start",
           "process_stop"
         ],
-        "tool_tokens": 6708,
+        "tool_tokens": 6987,
         "max_tokens": 2048,
-        "tokens_used": 7560,
+        "tokens_used": 7867,
         "budget": 100000,
         "llm_call_n": 1
       }

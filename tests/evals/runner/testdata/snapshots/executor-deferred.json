@@ -1,7 +1,7 @@
 {
   "requests": [
     {
-      "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## More tools\nCall any of these by name. Load the full schema first with\ntool_search(names=[...]) if you are unsure of the arguments.\n\nworkspace: copy_file, diff_file, edit_file, move_file, restore_file, trash_list\nweb: http_get, http_post, web_page_read, web_search\ntime: time\nmemory: memory_delete, memory_list\nskills: skill_list, skill_write, skill_modify, skill_search\ncatalog: capability_request, doc_search, doc_read, tool_list\nmessages: queued_messages_get, queued_message_mark_consumed, queued_messages_mark_all_consumed, queued_messages_count, queued_messages_unconsumed_count\ndelegation: run_agents, workflow_create, workflow_get, workflow_update, workflow_list, workflow_retry_step\ngoals: goal_create, goal_get, goal_update_status\njobs: job_wait, job_check, job_list, job_cancel\nprocesses: process_show, process_send, process_stop\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
+      "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## More tools\nCall any of these by name. Load the full schema first with\ntool_search(names=[...]) if you are unsure of the arguments.\n\nworkspace: copy_file, diff_file, edit_file, move_file, restore_file, trash_list\nweb: http_get, http_post, web_page_read, web_search\ntime: time\nmemory: memory_delete, memory_list\nskills: skill_list, skill_write, skill_modify, skill_search\ncatalog: capability_request, doc_search, doc_read, tool_list\nmessages: queued_messages_get, queued_message_mark_consumed, queued_messages_mark_all_consumed, queued_messages_count, queued_messages_unconsumed_count\ndelegation: run_agents, workflow_create, workflow_get, workflow_update, workflow_list, workflow_retry_step\ngoals: goal_create, goal_get, goal_update_status\njobs: job_wait, job_check, job_list, job_cancel\nprocesses: process_show, process_send, process_stop\nother: board_post, board_list, board_get, board_claim, board_complete, board_fail, board_cancel, role_list, role_search, agent_stop\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
       "max_tokens": 2048,
       "think": true,
       "messages": [
@@ -198,7 +198,7 @@
         },
         {
           "name": "run_agent",
-          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents.",
+          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents. The run is recorded on the board; with wait=false the call returns at once with the board task id and the result is delivered to you when it finishes.",
           "input_schema": {
             "type": "object",
             "required": [
@@ -212,6 +212,10 @@
               "context": {
                 "type": "string",
                 "description": "Optional background the sub-agent needs. Keep concise."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Default true: block until the sub-agent finishes and return its answer. false: return immediately with the board task id; the result arrives as a restricted turn when the task completes."
               },
               "role": {
                 "type": "string",
@@ -279,7 +283,7 @@
       ]
     },
     {
-      "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## More tools\nCall any of these by name. Load the full schema first with\ntool_search(names=[...]) if you are unsure of the arguments.\n\nworkspace: copy_file, diff_file, edit_file, move_file, restore_file, trash_list\nweb: http_get, http_post, web_page_read, web_search\ntime: time\nmemory: memory_delete, memory_list\nskills: skill_list, skill_write, skill_modify, skill_search\ncatalog: capability_request, doc_search, doc_read, tool_list\nmessages: queued_messages_get, queued_message_mark_consumed, queued_messages_mark_all_consumed, queued_messages_count, queued_messages_unconsumed_count\ndelegation: run_agents, workflow_create, workflow_get, workflow_update, workflow_list, workflow_retry_step\ngoals: goal_create, goal_get, goal_update_status\njobs: job_wait, job_check, job_list, job_cancel\nprocesses: process_show, process_send, process_stop\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
+      "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## More tools\nCall any of these by name. Load the full schema first with\ntool_search(names=[...]) if you are unsure of the arguments.\n\nworkspace: copy_file, diff_file, edit_file, move_file, restore_file, trash_list\nweb: http_get, http_post, web_page_read, web_search\ntime: time\nmemory: memory_delete, memory_list\nskills: skill_list, skill_write, skill_modify, skill_search\ncatalog: capability_request, doc_search, doc_read, tool_list\nmessages: queued_messages_get, queued_message_mark_consumed, queued_messages_mark_all_consumed, queued_messages_count, queued_messages_unconsumed_count\ndelegation: run_agents, workflow_create, workflow_get, workflow_update, workflow_list, workflow_retry_step\ngoals: goal_create, goal_get, goal_update_status\njobs: job_wait, job_check, job_list, job_cancel\nprocesses: process_show, process_send, process_stop\nother: board_post, board_list, board_get, board_claim, board_complete, board_fail, board_cancel, role_list, role_search, agent_stop\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
       "max_tokens": 2048,
       "think": false,
       "messages": [
@@ -500,7 +504,7 @@
         },
         {
           "name": "run_agent",
-          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents.",
+          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents. The run is recorded on the board; with wait=false the call returns at once with the board task id and the result is delivered to you when it finishes.",
           "input_schema": {
             "type": "object",
             "required": [
@@ -514,6 +518,10 @@
               "context": {
                 "type": "string",
                 "description": "Optional background the sub-agent needs. Keep concise."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Default true: block until the sub-agent finishes and return its answer. false: return immediately with the board task id; the result arrives as a restricted turn when the task completes."
               },
               "role": {
                 "type": "string",
@@ -591,6 +599,14 @@
       }
     },
     {
+      "turn": 0,
+      "type": "session_created",
+      "payload": {
+        "interactive": false,
+        "role": ""
+      }
+    },
+    {
       "turn": 1,
       "type": "turn_start",
       "payload": {
@@ -609,7 +625,7 @@
       "turn": 1,
       "type": "context_update",
       "payload": {
-        "used": 2521,
+        "used": 2670,
         "budget": 100000
       }
     },
@@ -617,7 +633,7 @@
       "turn": 1,
       "type": "llm_request",
       "payload": {
-        "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## More tools\nCall any of these by name. Load the full schema first with\ntool_search(names=[...]) if you are unsure of the arguments.\n\nworkspace: copy_file, diff_file, edit_file, move_file, restore_file, trash_list\nweb: http_get, http_post, web_page_read, web_search\ntime: time\nmemory: memory_delete, memory_list\nskills: skill_list, skill_write, skill_modify, skill_search\ncatalog: capability_request, doc_search, doc_read, tool_list\nmessages: queued_messages_get, queued_message_mark_consumed, queued_messages_mark_all_consumed, queued_messages_count, queued_messages_unconsumed_count\ndelegation: run_agents, workflow_create, workflow_get, workflow_update, workflow_list, workflow_retry_step\ngoals: goal_create, goal_get, goal_update_status\njobs: job_wait, job_check, job_list, job_cancel\nprocesses: process_show, process_send, process_stop\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
+        "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## More tools\nCall any of these by name. Load the full schema first with\ntool_search(names=[...]) if you are unsure of the arguments.\n\nworkspace: copy_file, diff_file, edit_file, move_file, restore_file, trash_list\nweb: http_get, http_post, web_page_read, web_search\ntime: time\nmemory: memory_delete, memory_list\nskills: skill_list, skill_write, skill_modify, skill_search\ncatalog: capability_request, doc_search, doc_read, tool_list\nmessages: queued_messages_get, queued_message_mark_consumed, queued_messages_mark_all_consumed, queued_messages_count, queued_messages_unconsumed_count\ndelegation: run_agents, workflow_create, workflow_get, workflow_update, workflow_list, workflow_retry_step\ngoals: goal_create, goal_get, goal_update_status\njobs: job_wait, job_check, job_list, job_cancel\nprocesses: process_show, process_send, process_stop\nother: board_post, board_list, board_get, board_claim, board_complete, board_fail, board_cancel, role_list, role_search, agent_stop\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
         "messages": [
           {
             "Role": "user",
@@ -683,11 +699,21 @@
           "job_cancel",
           "process_show",
           "process_send",
-          "process_stop"
+          "process_stop",
+          "board_post",
+          "board_list",
+          "board_get",
+          "board_claim",
+          "board_complete",
+          "board_fail",
+          "board_cancel",
+          "role_list",
+          "role_search",
+          "agent_stop"
         ],
-        "tool_tokens": 2309,
+        "tool_tokens": 2458,
         "max_tokens": 2048,
-        "tokens_used": 2521,
+        "tokens_used": 2670,
         "budget": 100000,
         "llm_call_n": 1
       }
@@ -738,7 +764,7 @@
       "turn": 1,
       "type": "context_update",
       "payload": {
-        "used": 2615,
+        "used": 2764,
         "budget": 100000
       }
     },
@@ -746,7 +772,7 @@
       "turn": 1,
       "type": "llm_request",
       "payload": {
-        "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## More tools\nCall any of these by name. Load the full schema first with\ntool_search(names=[...]) if you are unsure of the arguments.\n\nworkspace: copy_file, diff_file, edit_file, move_file, restore_file, trash_list\nweb: http_get, http_post, web_page_read, web_search\ntime: time\nmemory: memory_delete, memory_list\nskills: skill_list, skill_write, skill_modify, skill_search\ncatalog: capability_request, doc_search, doc_read, tool_list\nmessages: queued_messages_get, queued_message_mark_consumed, queued_messages_mark_all_consumed, queued_messages_count, queued_messages_unconsumed_count\ndelegation: run_agents, workflow_create, workflow_get, workflow_update, workflow_list, workflow_retry_step\ngoals: goal_create, goal_get, goal_update_status\njobs: job_wait, job_check, job_list, job_cancel\nprocesses: process_show, process_send, process_stop\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
+        "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## More tools\nCall any of these by name. Load the full schema first with\ntool_search(names=[...]) if you are unsure of the arguments.\n\nworkspace: copy_file, diff_file, edit_file, move_file, restore_file, trash_list\nweb: http_get, http_post, web_page_read, web_search\ntime: time\nmemory: memory_delete, memory_list\nskills: skill_list, skill_write, skill_modify, skill_search\ncatalog: capability_request, doc_search, doc_read, tool_list\nmessages: queued_messages_get, queued_message_mark_consumed, queued_messages_mark_all_consumed, queued_messages_count, queued_messages_unconsumed_count\ndelegation: run_agents, workflow_create, workflow_get, workflow_update, workflow_list, workflow_retry_step\ngoals: goal_create, goal_get, goal_update_status\njobs: job_wait, job_check, job_list, job_cancel\nprocesses: process_show, process_send, process_stop\nother: board_post, board_list, board_get, board_claim, board_complete, board_fail, board_cancel, role_list, role_search, agent_stop\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
         "messages": [
           {
             "Role": "user",
@@ -836,11 +862,21 @@
           "job_cancel",
           "process_show",
           "process_send",
-          "process_stop"
+          "process_stop",
+          "board_post",
+          "board_list",
+          "board_get",
+          "board_claim",
+          "board_complete",
+          "board_fail",
+          "board_cancel",
+          "role_list",
+          "role_search",
+          "agent_stop"
         ],
-        "tool_tokens": 2309,
+        "tool_tokens": 2458,
         "max_tokens": 2048,
-        "tokens_used": 2615,
+        "tokens_used": 2764,
         "budget": 100000,
         "llm_call_n": 2
       }
