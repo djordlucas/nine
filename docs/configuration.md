@@ -467,6 +467,34 @@ require_approval = []
 # session's sub-agents are never gated — no human is attached to ask.
 gate_sub_agents = true
 
+[notifications]
+# Outbound sinks for the human-facing feed (`nine notifications`) — "watch
+# this and tell me" beyond the CLI. Empty (the default) means feed-only.
+# Every sink gets every feed entry as it is posted; delivery is at-least-once
+# (a daemon crash between send and cursor advance can duplicate one).
+#
+# Webhook: the entry is POSTed as JSON {"id", "agent_id", "message"}.
+#   [[notifications.sink]]
+#   type = "webhook"
+#   url  = "https://hooks.example.com/nine"
+#
+# ntfy: the message is POSTed to <url>/<topic> (ntfy.sh or self-hosted).
+#   [[notifications.sink]]
+#   type  = "ntfy"
+#   url   = "https://ntfy.sh"
+#   topic = "nine-alerts"
+#   title = "Nine"            # optional; default "nine"
+#
+# Email over SMTP (port 465 = implicit TLS, otherwise plain + STARTTLS;
+# username/password are optional AUTH):
+#   [[notifications.sink]]
+#   type       = "email"
+#   smtp_host  = "smtp.example.com"
+#   smtp_port  = 587
+#   from       = "nine@localhost"
+#   to         = ["ops@example.com"]
+#   title      = "Nine"       # optional subject prefix
+
 [api]
 # HTTP API over the daemon's Unix socket (docs/api.md has the endpoint surface).
 # Off by default; when off, `nine api serve` still works but the daemon does not

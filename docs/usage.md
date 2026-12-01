@@ -180,6 +180,8 @@ includes ones already seen:
 
 ```bash
 ./nine notifications          # unseen entries (marks them seen)
+# Push the feed to a webhook / ntfy / email instead: configure
+# [[notifications.sink]] blocks in nine.toml (docs/configuration.md).
 ./nine notifications --all     # full history
 ```
 
