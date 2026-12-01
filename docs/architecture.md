@@ -848,10 +848,12 @@ reading the whole plan. Each step records the sub-agent that executed it in its
 Two write paths reach it, and only one of them is agent-reachable:
 
 1. **LLM tools** — `workflow_create`, `workflow_update`, `workflow_get`,
-   `workflow_list`, `workflow_retry_step`, core-intercepted and registered through
-   `RegisterWorkflowTools` on the dispatcher. Delegating roles only, with the
-   delegation depth guard as the backstop — gated exactly as `run_agent` is
-   ([roles](roles.md)).
+   `workflow_list`, `workflow_run_step`, `workflow_retry_step`, core-intercepted and
+   registered through `RegisterWorkflowTools` on the dispatcher. `workflow_run_step`
+   runs a `pending` step atomically (mark `running` → spawn the sub-agent → mark
+   `done`/`failed`); `workflow_retry_step` resets a `failed` step and takes the same
+   path. Delegating roles only, with the delegation depth guard as the backstop —
+   gated exactly as `run_agent` is ([roles](roles.md)).
 2. **Operator commands** — `WorkflowCancel` (stop) and `WorkflowFail` (post-mortem),
    daemon-private methods on the store. They are invoked in response to the
    `workflow_stop` / `workflow_fail` protocol messages, or directly by the CLI, which
@@ -956,4 +958,4 @@ container carries no Go toolchain, no git, and no source tree.
 | Token budgeting is estimated | Context accounting uses a 4-characters-per-token approximation calibrated against one tokenizer. |
 | Trimming, not compaction | Over-budget history is dropped from the front rather than summarized. |
 | One LLM provider at a time | No routing across models within a deployment. |
-| Three supervisor events unhandled | `EventGoalStalls`, `EventGapReported` and `EventAgentCompletes` are delivered and logged, and nothing acts on them. The switch arm is where a reaction would plug in. |
+| Supervisor reactions are minimal | `EventGoalStalls` pauses the owning goal and posts to the operator feed; `EventGapReported` posts to the feed; `EventAgentCompletes` is liveness-only; `EventPluginCrashed` stays with the plugin manager. Nothing self-modifies. |

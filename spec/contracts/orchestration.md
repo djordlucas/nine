@@ -78,9 +78,13 @@ rules out of persistence.
 ### R-ORCH.6 — tools (delegating roles)
 
 `workflow_create`, `workflow_update`, `workflow_get`, `workflow_list`,
-`workflow_retry_step`. When a workflow is active, the system prompt **SHOULD** steer the
-agent to `workflow_list` at the start of a turn and `workflow_get` before deciding what
-to do next.
+`workflow_run_step`, `workflow_retry_step`. `workflow_run_step` runs a **pending** step
+atomically — mark `running` → spawn a sub-agent for the step label → mark `done`/`failed`
+— and refuses any other step status; `workflow_retry_step` resets a `failed` step to
+`pending` and takes the same path. A dependency-gate refusal at the `running` transition
+aborts before any sub-agent spawns. When a workflow is active, the system prompt
+**SHOULD** steer the agent to `workflow_list` at the start of a turn and `workflow_get`
+before deciding what to do next.
 
 ### R-ORCH.7 — auto-close
 

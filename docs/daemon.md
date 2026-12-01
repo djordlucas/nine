@@ -39,10 +39,10 @@ flowchart TD
     subgraph Supervisor["Supervisor"]
         SUP[Supervisor\ndurable cursor over the journal]
         EVENTS["EventAgentCompletes\nEventGoalStalls\nEventGapReported\nEventPluginCrashed"]
-        LOG[logged; nothing acts on them yet]
+        REACT[logged; stalls pause the goal,\ngaps reach the operator feed]
 
         SUP --> EVENTS
-        EVENTS --> LOG
+        EVENTS --> REACT
     end
 
     C -->|"newline-delimited JSON\nnew_conversation / attach\nuser_turn / status\nlist_* / workflow_*\nplugin_call"| SOCK
@@ -97,10 +97,13 @@ The final `response` + `done` messages are sent once the turn completes.
 
 ### 5. Supervisor
 Receives events asynchronously, through a durable cursor over the journal so a
-posted event survives a restart. **Every event is logged and nothing acts on any
-of them yet** — the handler's switch is where a reaction would plug in:
+posted event survives a restart. Every event is logged, and three of the four
+act (R-SUP.3):
 
-- `EventAgentCompletes`, `EventGoalStalls`, `EventGapReported` — logged
+- `EventGoalStalls` — the owning goal is paused (its processes stop via the
+  process runner) and the stall is posted to the operator notification feed
+- `EventGapReported` — the reported gap is posted to the operator feed
+- `EventAgentCompletes` — logged only (liveness; it fires after every turn)
 - `EventPluginCrashed` — logged; restarting the subprocess is the plugin
   manager's responsibility, and no agent-reachable path rebuilds a plugin
   (R-PLUG.7)
@@ -141,5 +144,5 @@ The wire protocol and client live in `protocol`:
 |-------|--------|
 | Local clients only | The daemon listens on a Unix socket, so every client runs on the same host, with no authentication and no transport security on that socket. Reaching it over the network means running `nine api`, which has its own auth ([api.md](api.md)) and translates to this same socket. |
 | One turn at a time per conversation | Each worker's inbox has capacity 1, so turns are strictly sequential within a conversation. Concurrency is across conversations, not within one. |
-| No supervisor reactions | All four events are delivered and logged; nothing acts on them. A crashed plugin is the manager's to restart. |
+| Supervisor reactions are minimal | `EventGoalStalls` pauses the owning goal and `EventGapReported` reaches the operator feed; `EventAgentCompletes` is liveness-only and a crashed plugin is the manager's to restart. Nothing self-modifies (no plugin generation, no config rewrite). |
 | Reattach replays a bounded window | A client that disconnects mid-turn does not lose the turn: it completes, and `attach` returns up to 50 buffered tool and sub-agent events plus the last completed response, falling back to a journal-derived replay when the in-memory ring is empty. What is *not* replayed is the text stream — `response_chunk` events are not buffered, so a reattaching client sees the finished response rather than watching it arrive. |

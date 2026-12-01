@@ -348,3 +348,115 @@ func TestWireWorkflowContextPropagated(t *testing.T) {
 		t.Error("context not propagated to spawnFn in workflow_retry_step")
 	}
 }
+
+func TestWireWorkflowRunStep(t *testing.T) {
+	store := newWorkflowStore(t)
+	result, err := store.WorkflowCreate("agent-1", "run test", []string{"write the report"})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	wfID := result.ID
+	stepID := result.Steps[0].ID
+
+	var spawnedTask string
+	spawnFn := func(_ context.Context, task, _ string) (string, error) {
+		spawnedTask = task
+		return "report written", nil
+	}
+
+	d := agent.New()
+	agent.RegisterWorkflowTools(d, "agent-1", store, spawnFn)
+
+	res, err := d.Dispatch(context.Background(), "workflow_run_step",
+		json.RawMessage(fmt.Sprintf(`{"workflow_id":%q,"step_id":%q}`, wfID, stepID)))
+	if err != nil {
+		t.Fatalf("workflow_run_step: %v", err)
+	}
+	if spawnedTask != "write the report" {
+		t.Errorf("spawnedTask = %q, want the step label 'write the report'", spawnedTask)
+	}
+	if !strings.Contains(res.Output, "report written") {
+		t.Errorf("output = %q, want to contain 'report written'", res.Output)
+	}
+	wf, err := store.WorkflowGet(wfID)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if wf.Steps[0].Status != "done" {
+		t.Errorf("step status = %q, want done after run", wf.Steps[0].Status)
+	}
+	if wf.Status != "done" {
+		t.Errorf("workflow status = %q, want done (single step, auto-closed)", wf.Status)
+	}
+}
+
+func TestWireWorkflowRunStepNotPending(t *testing.T) {
+	store := newWorkflowStore(t)
+	result, err := store.WorkflowCreate("agent-1", "not pending", []string{"already running"})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	wfID := result.ID
+	stepID := result.Steps[0].ID
+	store.WorkflowUpdate(wfID, stepID, "running", "", "") //nolint:errcheck
+
+	spawned := false
+	d := agent.New()
+	agent.RegisterWorkflowTools(d, "agent-1", store, func(_ context.Context, _, _ string) (string, error) {
+		spawned = true
+		return "ok", nil
+	})
+
+	_, err = d.Dispatch(context.Background(), "workflow_run_step",
+		json.RawMessage(fmt.Sprintf(`{"workflow_id":%q,"step_id":%q}`, wfID, stepID)))
+	if err == nil {
+		t.Fatal("expected error for a non-pending step, got nil")
+	}
+	if !strings.Contains(err.Error(), "running") {
+		t.Errorf("error = %v, want to name the current status", err)
+	}
+	if spawned {
+		t.Error("spawnFn must not be called for a non-pending step")
+	}
+}
+
+func TestWireWorkflowRunStepSpawnError(t *testing.T) {
+	store := newWorkflowStore(t)
+	result, err := store.WorkflowCreate("agent-1", "error run", []string{"failing step"})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	wfID := result.ID
+	stepID := result.Steps[0].ID
+
+	d := agent.New()
+	agent.RegisterWorkflowTools(d, "agent-1", store, func(_ context.Context, _, _ string) (string, error) {
+		return "", fmt.Errorf("spawn failed")
+	})
+
+	_, err = d.Dispatch(context.Background(), "workflow_run_step",
+		json.RawMessage(fmt.Sprintf(`{"workflow_id":%q,"step_id":%q}`, wfID, stepID)))
+	if err == nil {
+		t.Fatal("expected error when spawn fails, got nil")
+	}
+	wf, err := store.WorkflowGet(wfID)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if wf.Steps[0].Status != "failed" || wf.Steps[0].FailureReason != "spawn failed" {
+		t.Errorf("step = %+v, want failed with the spawn error as reason", wf.Steps[0])
+	}
+}
+
+func TestWireWorkflowRunStepInvalidJSON(t *testing.T) {
+	store := newWorkflowStore(t)
+	d := agent.New()
+	agent.RegisterWorkflowTools(d, "a", store, func(_ context.Context, _, _ string) (string, error) {
+		return "ok", nil
+	})
+
+	_, err := d.Dispatch(context.Background(), "workflow_run_step", json.RawMessage(`{bad}`))
+	if err == nil {
+		t.Error("expected error for invalid JSON, got nil")
+	}
+}

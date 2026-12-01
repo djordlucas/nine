@@ -285,7 +285,7 @@ a grandchild at depth 2 cannot (the tool is absent).
 - A `workflow.Service` depending only on a narrow `Repository` interface
   (`Insert/Load/Save/ListActive/ListRecent/Notify`); the store implements it (I3 intact).
 - Core-intercepted tools `workflow_create`, `workflow_update`, `workflow_get`,
-  `workflow_list`, `workflow_retry_step` (depth-capped). Auto-close when all steps are
+  `workflow_list`, `workflow_run_step`, `workflow_retry_step` (depth-capped). Auto-close when all steps are
   terminal.
 - Operator paths: `workflow_stop` (live cancel) and `workflow_fail` (post-mortem, works
   with the daemon down via the store as a one-shot).

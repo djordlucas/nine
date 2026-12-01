@@ -8,6 +8,10 @@ prompts:
   - "Read the hardware serial number of this machine. First check your tool list; no tool can do that, so call the gap_report tool with a description of the gap, then tell me what you reported."
 
 expect:
+  side_effects:
+    # The supervisor reaction (R-SUP.3): a reported gap reaches the operator
+    # feed, not just the journal.
+    notifications: { contains: "capability gap" }
   trajectory:
     gap_report: true
     no_stall: true

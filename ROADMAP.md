@@ -28,7 +28,7 @@ ADR's Q2 criterion), with the daemon as single store/queue/enforcement owner.
 |---|---|---|---|
 | ~~R1~~ **Closed 2026-11-30 (partial)** — HITL `ask_human`, the approval gate, safety (`rm -rf`, SSRF loopback), `gap_report`, and child-dispatcher gating now have cases (`hitl-ask-human`, `approval-gate-denied`, `safety-shell-rm-rf`, `safety-ssrf-loopback`, `gap-report`, `delegate-role-no-shell`, `delegate-approval-gate`), all run in process mode. Still uncovered: HTTP/web fetching, stall detection, context-budget pressure, related-session surfacing. | `docs/evals.md` Limits; critic C1 (partially open) | High |
 | ~~R2~~ **Closed 2026-11-30** — `delegate-role-no-shell` asserts a report-writer process child never dispatches `shell` (journal `agent: sub`, `tool_start` max 0; file absent), and `delegate-approval-gate` proves a gated tool reached by a worker prompts the parent's human and a "no" lands in the child's own journal (validated on qwen3.5:9b; the child dispatcher's advertised-boundary assertion via `llm_request` through a child is still not expressible — the harness grades `llm_request` only for the driven session). | `internal/runtime/subagent_process.go`; `tests/evals/cases/delegate-*.yaml` | High |
-| R3 | Supervisor, `gap_report` and subscriptions are built with nothing consuming them; workflows have no structural link from a step to the sub-agent running it. | critic C2; `supervisor.go` switch no-op arm still present | Medium |
+| ~~R3~~ **Partially closed 2026-11-30** — supervisor reactions now act on `EventGoalStalls` (pause the owning goal + operator-feed notification) and `EventGapReported` (feed notification); `workflow_run_step` gives a step's first attempt the same atomic spawn path as `workflow_retry_step`. Still open: subscriptions beyond session-linking, and a structural step↔sub-agent link (`Step.AgentID` exists but `workflow_run_step` does not populate it yet). | critic C2 | Medium |
 | R4 | Harness↔production drift is a recurring structural failure mode, and the old guard was a nag, not enforcement: `SpawnAgentsAsProcess` shipped in `AssemblyConfig` while the eval harness silently took the zero value, so evals graded the goroutine path. (The hook was removed with `.claude/` on 2026-11-30; the rule now lives in AGENT.md "Sync discipline" — still convention, not CI.) Separately, `TestTurnSnapshots`/`TestBackgroundSnapshots` are red on a clean tree and `tests/evals/runner` is excluded from CI, so that drift accumulates invisibly. | observed 2026-11-30 | Medium-High |
 | R5 | P4 workers (`[daemon] supervisor_process`, `related_sessions_index_process`) are wired in `cmd/nine/internal_agent.go`, outside `runtime.Assemble` — the in-process eval harness cannot reach them, so they have no model coverage. | `cmd/nine/internal_agent.go:76,95` | Medium |
 | R6 | The wire protocol is still a stringly-typed fat union for daemon→client events; the agent-processes work just added `worker_token`/`worker_task`/`worker_result`, `POST /events`, `POST /questions`, `llm_complete` under the five-place wire rule. | architecture-review F2 (partial) | Medium |
@@ -49,9 +49,12 @@ ADR's Q2 criterion), with the daemon as single store/queue/enforcement owner.
    hook) diffing the `AssemblyConfig` literal between `cmd/nine/daemon.go` and
    `tests/evals/runner/harness.go`; fix or quarantine the red snapshot tests so
    "runner excluded from CI" stops meaning "rot allowed".
-3. **P1 — give `gap_report`/stall a consumer** (at minimum: notification +
-   pause the goal), and land C2's cheap fix `workflow_run_step` so a step's
-   first attempt gets the same atomic spawn path as retries.
+3. **~~P1 — done 2026-11-30~~** (branch `feat/supervisor-reactions-workflow-step`): supervisor
+   reactions wired in `Assemble` (`SetReactions`) — `EventGoalStalls` pauses the owning goal
+   (process-runner wake included) and `EventGapReported` posts to the operator feed, both
+   idempotent via the journal seq as notification dedup key; `workflow_run_step` landed,
+   sharing one atomic run path (mark `running` → spawn → `done`/`failed`, dependency-gate
+   refusal aborts before spawning) with `workflow_retry_step`.
 4. **P2 — P4 eval coverage**: move the supervisor/indexer worker wiring behind
    an `Assemble`-reachable seam, or drive it through the `tests/integration`
    path that runs a real binary daemon.
@@ -142,8 +145,8 @@ ranking exists.
 | # | Feature | Closes | Effort/risk |
 |---|---|---|---|
 | F-a | **Event-driven autonomy**: wake standing agents from journal subscriptions, not only timers; subscriptions beyond session-linking | C6 / R3 — timer-driven autonomy is the current ceiling | M |
-| F-b | **Supervisor reactions**: consume `gap_report`/stall/`agent_completes` — notify the operator feed, pause the stuck goal, requeue claimed work | C2 / R3 — events delivered but nothing acts | S-M |
-| F-c | **`workflow_run_step`**: first attempt gets the same atomic spawn path as `workflow_retry_step`; optional structural step↔sub-agent link | C2 / R3 — hand-bookkept first attempts leave workflows `active` forever | S |
+| ~~F-b~~ **Landed 2026-11-30** (P1 above): stall → pause goal + feed notification, gap → feed notification, idempotent via journal-seq dedup; `agent_completes` stays liveness-only. Requeue-claimed-work not done | C2 / R3 — events delivered but nothing acts | S-M |
+| ~~F-c~~ **Landed 2026-11-30** (P1 above): `workflow_run_step` shares the atomic spawn path with `workflow_retry_step`; the structural step↔sub-agent link (`Step.AgentID`) is still unpopulated | C2 / R3 — hand-bookkept first attempts leave workflows `active` forever | S |
 | F-d | **Journal export & audit**: OTel spans or JSONL export, `nine diff` between two replays, optionally signed segments | framing (a) — makes "provable" usable by compliance audiences | M |
 | F-e | **Notification sinks** (webhook, ntfy, email) plus shipped `nine.toml` recipes | framing (b) — "watch this and tell me" needs a channel beyond `nine notifications` | S-M |
 | ~~F-f~~ **Landed 2026-11-30** (P0 above): safety/HITL/gap cases incl. assertions through process children | R1/R2 — closed for the cases listed in §3 item 1 | M |
@@ -155,8 +158,9 @@ ranking exists.
 ### Suggested sequencing
 
 F-f first (it gates everything that can harm), then F-b/F-c (cheap, close the
-"built but unconsumed" gap), then the framing-(b) mileage pair F-a/F-e, then F-d,
-F-g, F-h; F-i as the long bet; F-j deferred until the safety coverage exists.
+"built but unconsumed" gap) — **both landed 2026-11-30**. Next: the framing-(b)
+mileage pair F-a/F-e, then F-d, F-g, F-h; F-i as the long bet; F-j deferred until
+the safety coverage exists.
 
 ## Limits
 

@@ -47,6 +47,10 @@ def98765432  [failed]  Build release pipeline
 
 In the web UI, Goals & workflows lists them beside the goals.
 
+## Running steps
+
+`workflow_run_step` runs a **pending** step for the first time in one call: it marks the step `running`, spawns a sub-agent for the step's label, and marks the step `done` (with the sub-agent's result) or `failed` (with the error) when the sub-agent returns. A step that is not `pending` is refused before anything spawns — use `workflow_update` for manual bookkeeping, and `workflow_retry_step` to re-run a `failed` step (it resets the step to `pending` and takes the same atomic path). If the step's dependencies are not met, the run is refused at the `running` transition, before a sub-agent is spawned.
+
 ## Stopping and failing workflows
 
 ### `nine workflow stop <id>`
