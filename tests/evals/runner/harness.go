@@ -501,6 +501,10 @@ func (h *Harness) start(ctx context.Context, c *Case, provider llm.Provider) (lv
 		WorkerBin:         h.NineBin,
 		SupervisorProcess: caseBool(c, "daemon.supervisor_process"),
 		IndexerProcess:    caseBool(c, "daemon.related_sessions_index_process"),
+		// Outbound sinks are infra, not model behavior: eval cases assert the
+		// feed itself via the `notifications:` side-effect, and the sinks are
+		// unit-tested in internal/notify against a local HTTP server.
+		NotificationSinks: nil,
 	})
 	// The agent-worker child is exec'd from the nine binary under test:
 	// os.Executable() here is the test binary, which has no `agent-worker`

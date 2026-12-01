@@ -235,7 +235,8 @@ sub-agent. **Pull**: `nine goals`/`/goals` (and `nine workflows`) show live stat
 **Push**: pending rows in the `notifications` table are prepended to the next
 active-conversation turn (`prependNotifications`). Separately, the
 `user_notifications` table is a human-facing feed background agents post to
-(`notify_user`), read via `nine notifications`.
+(`notify_user`), read via `nine notifications` and optionally pushed to
+webhook/ntfy/email sinks — see [Notifications](notifications.md).
 
 ---
 

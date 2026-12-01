@@ -223,6 +223,7 @@ func runDaemon() {
 		WorkerBin:              exePath(),
 		SupervisorProcess:      cfg.Daemon.SupervisorProcessEnabled(),
 		IndexerProcess:         cfg.Daemon.RelatedSessionsIndexProcessEnabled(),
+		NotificationSinks:      cfg.Notifications.Sinks,
 		MaxRunning:             cfg.Processes.MaxRunningOrDefault(),
 		ProcessBudget:          cfg.Processes.Budget,
 		MaxDepth:               cfg.Processes.MaxDepthOrDefault(),

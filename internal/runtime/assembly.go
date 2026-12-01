@@ -11,6 +11,7 @@ import (
 	"nine/internal/embed"
 	"nine/internal/llm"
 	"nine/internal/memory"
+	notifypkg "nine/internal/notify"
 	"nine/internal/plugin"
 	"nine/internal/selfmodel"
 	"nine/internal/sqldb"
@@ -129,6 +130,9 @@ type AssemblyConfig struct {
 	// related-session indexer runs as a `nine indexer-worker` child instead of
 	// an in-process subscriber.
 	IndexerProcess bool
+	// NotificationSinks mirrors [notifications] sink blocks (F-e): the
+	// human-facing feed is also pushed to these outbound sinks.
+	NotificationSinks []config.NotificationSinkConfig
 	MaxRunning         int // [processes] max_running
 	// ProcessBudget is [processes] budget; zero fields take the defaults.
 	ProcessBudget config.BudgetConfig
@@ -263,6 +267,18 @@ func Assemble(c AssemblyConfig) *Assembly {
 		RoleInfos:      builder.RoleInfos,
 	}, ckpt)
 	daemon.ConfigureSupervisor(supervisor) // supervisor_event verb reacts through this (P4 child)
+
+	// Outbound notification sinks (F-e): a journal subscriber over
+	// `notification` events, so every feed producer fans out without each
+	// caller knowing the sinks.
+	if len(c.NotificationSinks) > 0 {
+		sinks, err := notifypkg.SinksFromConfig(c.NotificationSinks)
+		if err != nil {
+			slog.Warn("notification sinks disabled", "err", err)
+		} else {
+			daemon.AddSubscriber(notifypkg.NewDispatcher(sinks))
+		}
+	}
 	supervisor.SetOnPost(daemon.JournalWritten) // wake journal followers on supervisor events (P4 child)
 
 	// Supervisor reactions (spec/contracts/supervisor.md R-SUP.3): a stalled

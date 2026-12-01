@@ -76,6 +76,7 @@ Ordered outside in.
 | [Self-improvement and boundaries](self-modification.md) | Skill writing, and what Nine will not change |
 | [Personalities](personalities.md) | Packaging a configured Nine as a specialized agent |
 | [Queued messages](queued-messages.md) | Sending input while a session is busy |
+| [Notifications](notifications.md) | The human-facing feed and pushing it to webhook / ntfy / email sinks |
 
 ## Reference
 

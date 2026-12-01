@@ -46,6 +46,9 @@ type Config struct {
 	Board BoardConfig  `toml:"board"`
 	Tools ToolsConfig `toml:"tools"`
 	MCP       MCPConfig       `toml:"mcp"`
+	// Notifications is the `[notifications]` table: outbound sinks for the
+	// human-facing feed (F-e, ROADMAP §5).
+	Notifications NotificationsConfig `toml:"notifications"`
 	// Context is the `[context]` table: how tools reach the model's context
 	// (adr/deferred-tool-schemas.md).
 	Context ContextConfig `toml:"context"`
@@ -749,6 +752,55 @@ type AgentsConfig struct {
 // default when unset; only an explicit "goroutine" opts back into in-process.
 func (a AgentsConfig) SpawnProcess() bool { return a.Spawn != "goroutine" }
 
+// NotificationsConfig is the `[notifications]` table: where the human-facing
+// feed (`nine notifications`, user_notifications) is also pushed. Empty (the
+// default) means feed-only.
+type NotificationsConfig struct {
+	// Sinks are the `[[notifications.sink]]` blocks, fanned out in order.
+	Sinks []NotificationSinkConfig `toml:"sink"`
+}
+
+// NotificationSinkConfig is one `[[notifications.sink]]` block. Type picks the
+// transport; the remaining fields are per-type (webhook/ntfy use URL, email
+// uses the smtp_* fields). URLs may carry credentials (ntfy access tokens) —
+// they are redacted in logs via logsafe.
+type NotificationSinkConfig struct {
+	Type  string `toml:"type"`            // webhook | ntfy | email
+	URL   string `toml:"url"`             // webhook: POSTed JSON; ntfy: server base URL
+	Topic string `toml:"topic"`           // ntfy topic
+	Title string `toml:"title"`           // ntfy title / email subject prefix
+	// email (net/smtp):
+	SMTPHost string   `toml:"smtp_host"`
+	SMTPPort int      `toml:"smtp_port"` // default 587 (STARTTLS) or 465 (implicit TLS)
+	From     string   `toml:"from"`
+	To       []string `toml:"to"`
+	Username string   `toml:"username"` // optional SMTP AUTH
+	Password string   `toml:"password"`
+}
+
+// Validate checks the [notifications] table.
+func (n NotificationsConfig) Validate() error {
+	for i, sk := range n.Sinks {
+		switch sk.Type {
+		case "webhook":
+			if sk.URL == "" {
+				return fmt.Errorf("[[notifications.sink]] #%d: webhook needs url", i+1)
+			}
+		case "ntfy":
+			if sk.URL == "" || sk.Topic == "" {
+				return fmt.Errorf("[[notifications.sink]] #%d: ntfy needs url and topic", i+1)
+			}
+		case "email":
+			if sk.SMTPHost == "" || sk.From == "" || len(sk.To) == 0 {
+				return fmt.Errorf("[[notifications.sink]] #%d: email needs smtp_host, from and to", i+1)
+			}
+		default:
+			return fmt.Errorf("[[notifications.sink]] #%d: type must be webhook, ntfy or email, got %q", i+1, sk.Type)
+		}
+	}
+	return nil
+}
+
 // APIConfig holds the HTTP API server configuration for remote access to
 // Nine's functionality (spec/contracts/api.md). The API runs as a separate
 // process that communicates with the daemon via Unix socket, providing feature
@@ -1148,6 +1200,9 @@ func (cfg *Config) Validate() error {
 		return err
 	}
 	if err := cfg.GenesisReady(); err != nil {
+		return err
+	}
+	if err := cfg.Notifications.Validate(); err != nil {
 		return err
 	}
 	switch cfg.Context.ToolExposition {

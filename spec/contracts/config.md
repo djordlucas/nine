@@ -40,6 +40,12 @@ related_sessions_index  = true  # out-of-band related-session indexing + surfaci
 related_sessions_index_process = false  # run the related-session indexer as an `nine indexer-worker` child (adr/agent-processes.md P4)
 supervisor_process      = false # run the supervisor consumer as a `nine supervisor-worker` child (adr/agent-processes.md P4)
 
+# [notifications] — outbound sinks for the human-facing feed (`nine notifications`).
+# [[notifications.sink]] blocks fan every feed entry out at-least-once:
+#   type = "webhook"  url = "https://hooks.example.com/nine"            # POST JSON {id, agent_id, message}
+#   type = "ntfy"     url = "https://ntfy.sh"  topic = "nine-alerts" [title = "Nine"]
+#   type = "email"    smtp_host = "..." [smtp_port = 587] from = "..." to = ["..."] [username/password] [title = "subject prefix"]
+
 [agents]
 spawn = "process"          # how a sub-agent loop is spawned: "process" (default; one supervised
                            # `nine agent-worker` OS child per run) or "goroutine" (in-process loop)
