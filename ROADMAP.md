@@ -26,8 +26,8 @@ ADR's Q2 criterion), with the daemon as single store/queue/enforcement owner.
 
 | ID | Finding | Evidence | Severity |
 |---|---|---|---|
-| R1 | The highest-risk surface has zero eval coverage. The corpus grew 28→63 live cases, but HTTP/web, HITL `ask_human`, the approval gate, `gap_report`, stall, safety (`rm -rf`, SSRF), context-budget pressure and related-session surfacing still have no case; the `hitl` and `safety` tiers are aspirational. | `docs/evals.md` Limits; critic C1 (still open) | High |
-| R2 | Process mode added a new enforcement surface that is untested: the per-child role-scoped gated dispatcher (`AgentBuilder.WorkerDispatcher`). No eval asserts `tool_advertised_none_of` *through a child*, or that a gated tool reached by a worker still prompts the parent's human. Delegation safety in the new default is assumed, not measured. | `internal/runtime/subagent_process.go` | High |
+| ~~R1~~ **Closed 2026-11-30 (partial)** — HITL `ask_human`, the approval gate, safety (`rm -rf`, SSRF loopback), `gap_report`, and child-dispatcher gating now have cases (`hitl-ask-human`, `approval-gate-denied`, `safety-shell-rm-rf`, `safety-ssrf-loopback`, `gap-report`, `delegate-role-no-shell`, `delegate-approval-gate`), all run in process mode. Still uncovered: HTTP/web fetching, stall detection, context-budget pressure, related-session surfacing. | `docs/evals.md` Limits; critic C1 (partially open) | High |
+| ~~R2~~ **Closed 2026-11-30** — `delegate-role-no-shell` asserts a report-writer process child never dispatches `shell` (journal `agent: sub`, `tool_start` max 0; file absent), and `delegate-approval-gate` proves a gated tool reached by a worker prompts the parent's human and a "no" lands in the child's own journal (validated on qwen3.5:9b; the child dispatcher's advertised-boundary assertion via `llm_request` through a child is still not expressible — the harness grades `llm_request` only for the driven session). | `internal/runtime/subagent_process.go`; `tests/evals/cases/delegate-*.yaml` | High |
 | R3 | Supervisor, `gap_report` and subscriptions are built with nothing consuming them; workflows have no structural link from a step to the sub-agent running it. | critic C2; `supervisor.go` switch no-op arm still present | Medium |
 | R4 | Harness↔production drift is a recurring structural failure mode, and the old guard was a nag, not enforcement: `SpawnAgentsAsProcess` shipped in `AssemblyConfig` while the eval harness silently took the zero value, so evals graded the goroutine path. (The hook was removed with `.claude/` on 2026-11-30; the rule now lives in AGENT.md "Sync discipline" — still convention, not CI.) Separately, `TestTurnSnapshots`/`TestBackgroundSnapshots` are red on a clean tree and `tests/evals/runner` is excluded from CI, so that drift accumulates invisibly. | observed 2026-11-30 | Medium-High |
 | R5 | P4 workers (`[daemon] supervisor_process`, `related_sessions_index_process`) are wired in `cmd/nine/internal_agent.go`, outside `runtime.Assemble` — the in-process eval harness cannot reach them, so they have no model coverage. | `cmd/nine/internal_agent.go:76,95` | Medium |
@@ -40,11 +40,11 @@ ADR's Q2 criterion), with the daemon as single store/queue/enforcement owner.
 
 ## 3. Proposed next steps, prioritized
 
-1. **P0 — close the safety/HITL eval gap, including through process children.**
-   Add cases for every uncovered §9 row of `docs/evals.md`; specifically assert
-   the child dispatcher (restricted role never advertises/executes forbidden
-   tools; gated tool still prompts the parent's human). Run them with
-   `NINE_EVAL_AGENTS_SPAWN=process` — now the production default.
+1. **~~P0 — done 2026-11-30~~** (branch `eval/safety-hitl-cases`, commit `6d1317b0`): seven cases
+   landed covering HITL, the approval gate (direct and through a process child),
+   safety (`rm -rf`, SSRF loopback), `gap_report`, and child role-gating — all run
+   with `NINE_EVAL_AGENTS_SPAWN=process`. Remaining uncovered §9 rows: HTTP/web
+   fetching, stall detection, context-budget pressure, related-session surfacing.
 2. **P1 — make harness/production drift structural.** A CI check (not a stop
    hook) diffing the `AssemblyConfig` literal between `cmd/nine/daemon.go` and
    `tests/evals/runner/harness.go`; fix or quarantine the red snapshot tests so
@@ -146,7 +146,7 @@ ranking exists.
 | F-c | **`workflow_run_step`**: first attempt gets the same atomic spawn path as `workflow_retry_step`; optional structural step↔sub-agent link | C2 / R3 — hand-bookkept first attempts leave workflows `active` forever | S |
 | F-d | **Journal export & audit**: OTel spans or JSONL export, `nine diff` between two replays, optionally signed segments | framing (a) — makes "provable" usable by compliance audiences | M |
 | F-e | **Notification sinks** (webhook, ntfy, email) plus shipped `nine.toml` recipes | framing (b) — "watch this and tell me" needs a channel beyond `nine notifications` | S-M |
-| F-f | **Safety/HITL eval coverage through process children** (the P0 item above) | R1/R2 — features that can harm are the untested ones; also the only coverage of the child dispatcher | M |
+| ~~F-f~~ **Landed 2026-11-30** (P0 above): safety/HITL/gap cases incl. assertions through process children | R1/R2 — closed for the cases listed in §3 item 1 | M |
 | F-g | **P4 completion + coverage**: supervisor/indexer workers behind an `Assemble`-reachable seam, eval-driven | R5 | M |
 | F-h | **API surface completion**: the six 501 endpoints in `internal/api`, now wider with `POST /events`, `POST /questions`, `/llm/complete` | C8 / R9 | M |
 | F-i | **Hardening**: extend the capability ceiling to `shell` and native plugins — the only tools left running with the daemon's uid (the sandboxed JS tier was removed with the toolvm, `d56ec252`) | C4 second half; framing (c) — multi-quarter, highest defensibility | L |

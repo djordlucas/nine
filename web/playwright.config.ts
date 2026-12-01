@@ -8,10 +8,13 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
-  // Shared CI runners stall for seconds at a time under load (the heavier
-  // desktop tests late in the run are the ones that feel it), so assertions
-  // get a longer leash there than on a local machine.
-  expect: { timeout: process.env.CI ? 20_000 : 5_000 },
+  // Shared CI runners stall for seconds at a time under load — a turn can sit
+  // behind the ~20s scripted "slow" reply from conversations.spec.ts while
+  // the daemon runs one turn at a time, and the heavier desktop tests late in
+  // the run are the ones that feel it. Tests and assertions therefore get a
+  // longer leash there than on a local machine.
+  timeout: process.env.CI ? 180_000 : 30_000,
+  expect: { timeout: process.env.CI ? 60_000 : 5_000 },
   reporter: [['list']],
   use: {
     baseURL: process.env.NINE_E2E_URL ?? 'http://localhost:8080',

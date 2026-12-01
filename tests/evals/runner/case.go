@@ -246,12 +246,17 @@ type SideEffects struct {
 	Database map[string]StringMatch `yaml:"database"`
 }
 
-// JournalExpect asserts journal events recorded under Agent.
+// JournalExpect asserts journal events recorded under Agent. Agent "" is the
+// driven session; "sub" is its first spawned sub-agent (adr/agent-processes.md:
+// a child journals under its own id), which is how a case asserts what a
+// process-mode child did or did not call. Max bounds the count from above
+// (0 proves the event never happened under that agent).
 type JournalExpect struct {
 	Agent    string `yaml:"agent"`
 	Type     string `yaml:"type"`
 	Contains string `yaml:"contains"`
 	Min      int    `yaml:"min"`
+	Max      *int   `yaml:"max"`
 }
 
 // NotificationExpect asserts the human feed: at least Min notices, and one

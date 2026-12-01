@@ -479,6 +479,12 @@ func (h *Harness) start(ctx context.Context, c *Case, provider llm.Provider) (lv
 		Queue:               llm.NewQueue(provider, 4),
 		TaskTimeoutSeconds:  c.TimeoutSecs,
 		HITL:                hitl,
+		// [hitl].require_approval / [hitl].gate_sub_agents, mirrored from
+		// nine.toml: require_approval arms the approval gates on an
+		// interactive session's tools; gate_sub_agents defaults to true (the
+		// production default), extending those gates to sub-agent children.
+		ApprovalTools: caseStrings(c, "hitl.require_approval"),
+		GateSubAgents: gateSubAgents(c),
 		DefaultLeafRole:     "executor",
 		MaxRunning:          caseInt(c, "processes.max_running", runtime.DefaultMaxRunning),
 		Board:               config.BoardConfig{MaxQueued: caseInt(c, "board.max_queued", 0)},
@@ -574,9 +580,14 @@ func driveTurns(ctx context.Context, sock string, client *protocol.Client, agent
 				return
 			}
 			mu.Lock()
+			// Answers are consumed in order; once the script is exhausted the
+			// last answer sticks — a denial case must not flip to "yes" on a
+			// retried question, and an empty script keeps the old "yes".
 			ans := "yes"
 			if answerIdx < len(c.HumanAnswers) {
 				ans = c.HumanAnswers[answerIdx]
+			} else if len(c.HumanAnswers) > 0 {
+				ans = c.HumanAnswers[len(c.HumanAnswers)-1]
 			}
 			answerIdx++
 			mu.Unlock()
@@ -738,6 +749,17 @@ func caseStrings(c *Case, key string) []string {
 		}
 	}
 	return out
+}
+
+// gateSubAgents reads session.config "hitl.gate_sub_agents", defaulting to
+// true — the production default ([hitl].gate_sub_agents via
+// cfg.HITL.GateSubAgentsEnabled in cmd/nine/daemon.go) — so an interactive
+// case's sub-agents are gated unless the case explicitly opts out.
+func gateSubAgents(c *Case) bool {
+	if v, ok := c.Session.Config["hitl.gate_sub_agents"].(bool); ok {
+		return v
+	}
+	return true
 }
 
 // spawnAgentsAsProcess reads session.config "agents.spawn" — the harness's
