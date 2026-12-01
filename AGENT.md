@@ -11,6 +11,11 @@ directly to `main`.**
 2. **Commit on the branch**, not on `main`.
 3. **Push and open a PR:** `git push -u origin HEAD && gh pr create --fill`.
    Work reaches `main` by merging the PR, never by a local commit to `main`.
+4. **PR description format:** one sentence summarizing the change, then a
+   concise bullet list of what changed and why.
+5. **Follow CI until green:** for any PR you publish, watch its checks and fix
+   failures (yours or flakes) by pushing to the same branch until every check
+   passes — do not report the PR as done while CI is red.
 
 This rule is enforced by convention, not tooling: **never `git commit` while
 HEAD is on `main`** — if you are about to, you are on `main`; branch first and
