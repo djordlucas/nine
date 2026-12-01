@@ -194,6 +194,10 @@ type Daemon struct {
 	roles *RoleRegistry
 	hitl     *HITL
 	sink     EventSink // durable session-event journal for new workers (nil = disabled)
+	// supervisor runs the daemon-side reaction when a P4 supervisor-worker
+	// child forwards a journaled event via the supervisor_event verb
+	// (adr/agent-processes.md P4); wired by ConfigureSupervisor.
+	supervisor *Supervisor
 	// embedder backs the daemon-side index_turn verb (adr/agent-processes.md P4);
 	// nil disables it.
 	embedder embed.Embedder
@@ -734,6 +738,8 @@ func (d *Daemon) dispatch(ctx context.Context, conn net.Conn, enc *json.Encoder,
 		d.handleWorkerAsk(conn, enc, r)
 	case protocol.IndexTurnReq:
 		d.handleIndexTurn(conn, enc, r)
+	case protocol.SupervisorEventReq:
+		d.handleSupervisorEvent(enc, r)
 
 	case protocol.RolesListReq:
 		d.handleRolesList(enc)

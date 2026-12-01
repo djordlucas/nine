@@ -42,6 +42,10 @@ type ProcessBackend interface {
 
 // ConfigureProcesses gives the daemon its process store, and wake, which asks
 // the process runner for a pass now rather than at its next tick.
+// ConfigureSupervisor wires the supervisor the supervisor_event verb reacts
+// through (Assemble does this).
+func (d *Daemon) ConfigureSupervisor(s *Supervisor) { d.supervisor = s }
+
 func (d *Daemon) ConfigureProcesses(store ProcessBackend, wake func()) {
 	d.procs = store
 	d.procWake = wake

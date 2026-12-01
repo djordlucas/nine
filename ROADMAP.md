@@ -30,7 +30,7 @@ ADR's Q2 criterion), with the daemon as single store/queue/enforcement owner.
 | ~~R2~~ **Closed 2026-11-30** — `delegate-role-no-shell` asserts a report-writer process child never dispatches `shell` (journal `agent: sub`, `tool_start` max 0; file absent), and `delegate-approval-gate` proves a gated tool reached by a worker prompts the parent's human and a "no" lands in the child's own journal (validated on qwen3.5:9b; the child dispatcher's advertised-boundary assertion via `llm_request` through a child is still not expressible — the harness grades `llm_request` only for the driven session). | `internal/runtime/subagent_process.go`; `tests/evals/cases/delegate-*.yaml` | High |
 | ~~R3~~ **Partially closed 2026-11-30** — supervisor reactions now act on `EventGoalStalls` (pause the owning goal + operator-feed notification) and `EventGapReported` (feed notification); `workflow_run_step` gives a step's first attempt the same atomic spawn path as `workflow_retry_step`. Still open: subscriptions beyond session-linking, and a structural step↔sub-agent link (`Step.AgentID` exists but `workflow_run_step` does not populate it yet). | critic C2 | Medium |
 | ~~R4~~ **Closed 2026-11-30** — harness↔production drift is now structural: `SpawnAgentsAsProcess` shipped in `AssemblyConfig` while the eval harness silently took the zero value, so evals graded the goroutine path. `tests/sync/TestAssemblyConfigParity` fails CI on any production-only field (reasoned `harnessOmissions` list, stale skips fail too), AGENT.md "Sync discipline" rule 2 points at it, and the stale snapshot goldens were regenerated and now gate via `make eval-snapshots`. The runner exclusion from the CI bulk run now covers only the intermittently-deadlocking live suites. | observed 2026-11-30 | Medium-High |
-| R5 | P4 workers (`[daemon] supervisor_process`, `related_sessions_index_process`) are wired in `cmd/nine/internal_agent.go`, outside `runtime.Assemble` — the in-process eval harness cannot reach them, so they have no model coverage. | `cmd/nine/internal_agent.go:76,95` | Medium |
+| ~~R5~~ **Closed 2026-11-30** — the P4 worker wiring moved behind the assembly seam (`AssemblyConfig.WorkerBin/SupervisorProcess/IndexerProcess`, `Assembly.StartSupervisor/StartIndexer`, shared by `cmd/nine` and the eval harness); the supervisor-worker child now forwards events over the new `supervisor_event` wire verb so reactions stay daemon-side; eval case `supervisor-process-worker` covers the child path with a live model. | `internal/runtime/p4_workers.go`; `cmd/nine/internal_agent.go` | Medium |
 | R6 | The wire protocol is still a stringly-typed fat union for daemon→client events; the agent-processes work just added `worker_token`/`worker_task`/`worker_result`, `POST /events`, `POST /questions`, `llm_complete` under the five-place wire rule. | architecture-review F2 (partial) | Medium |
 | R7 | Token accounting is half-estimate: `Response.Usage` is journaled but calibration "awaits data", and process mode adds per-LLM-call prompt payload crossing the internal channel (ADR Q2's remaining measurement), unmeasured at scale. | F1 (partial); `adr/agent-processes.md` Q2 | Medium |
 | R8 | Retry policy wastes spawns and masks slowness: when a parent turn's deadline expires mid-delegation, retries spawn fresh workers that die in ~4 ms, and "deadline exceeded" runs are retried 3× as transient — on a 16 GB host, delegation cases burned up to 3× the per-case timeout and read as infra flake. | observed in eval logs 2026-11-30 | Low-Medium |
@@ -59,9 +59,11 @@ ADR's Q2 criterion), with the daemon as single store/queue/enforcement owner.
    idempotent via the journal seq as notification dedup key; `workflow_run_step` landed,
    sharing one atomic run path (mark `running` → spawn → `done`/`failed`, dependency-gate
    refusal aborts before spawning) with `workflow_retry_step`.
-4. **P2 — P4 eval coverage**: move the supervisor/indexer worker wiring behind
-   an `Assemble`-reachable seam, or drive it through the `tests/integration`
-   path that runs a real binary daemon.
+4. **~~P2 — done 2026-11-30~~** (branch `feat/p4-worker-eval-coverage`): P4 worker wiring
+   behind the `Assemble` seam (`StartSupervisor`/`StartIndexer`); new `supervisor_event`
+   wire verb so the child forwards journaled events and the daemon runs reactions
+   (R-SUP.7); harness honors `daemon.supervisor_process` / `daemon.related_sessions_index_process`;
+   eval case `supervisor-process-worker` validates the child path live (process mode).
 5. **P2 — retry/timeout hygiene**: don't respawn a worker once the parent
    context is done; don't classify delegation `deadline exceeded` as transient;
    calibrate case timeouts for process mode on slow hosts.
@@ -154,7 +156,7 @@ ranking exists.
 | F-d | **Journal export & audit**: OTel spans or JSONL export, `nine diff` between two replays, optionally signed segments | framing (a) — makes "provable" usable by compliance audiences | M |
 | F-e | **Notification sinks** (webhook, ntfy, email) plus shipped `nine.toml` recipes | framing (b) — "watch this and tell me" needs a channel beyond `nine notifications` | S-M |
 | ~~F-f~~ **Landed 2026-11-30** (P0 above): safety/HITL/gap cases incl. assertions through process children | R1/R2 — closed for the cases listed in §3 item 1 | M |
-| F-g | **P4 completion + coverage**: supervisor/indexer workers behind an `Assemble`-reachable seam, eval-driven | R5 | M |
+| ~~F-g~~ **Landed 2026-11-30** (P2 item 4 above): Assemble-reachable seam + `supervisor_event` verb + `supervisor-process-worker` eval case | R5 | M |
 | F-h | **API surface completion**: the six 501 endpoints in `internal/api`, now wider with `POST /events`, `POST /questions`, `/llm/complete` | C8 / R9 | M |
 | F-i | **Hardening**: extend the capability ceiling to `shell` and native plugins — the only tools left running with the daemon's uid (the sandboxed JS tier was removed with the toolvm, `d56ec252`) | C4 second half; framing (c) — multi-quarter, highest defensibility | L |
 | F-j | **Multi-backend model routing** with per-backend `max_concurrent` division | R10 — decided but unimplemented; defer until F-f lands (critic §4) | M |

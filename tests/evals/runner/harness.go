@@ -495,6 +495,12 @@ func (h *Harness) start(ctx context.Context, c *Case, provider llm.Provider) (lv
 		// process instead of an in-process goroutine.
 		SpawnAgentsAsProcess: spawnAgentsAsProcess(c),
 		WorkerMaxMemoryMB:    int64(caseInt(c, "agents.max_memory_mb", 0)),
+		// [daemon].supervisor_process / [daemon].related_sessions_index_process
+		// (adr/agent-processes.md P4): the P4 worker children run through the
+		// same assembly seam production uses, exec'd from NINE_BINARY below.
+		WorkerBin:         h.NineBin,
+		SupervisorProcess: caseBool(c, "daemon.supervisor_process"),
+		IndexerProcess:    caseBool(c, "daemon.related_sessions_index_process"),
 	})
 	// The agent-worker child is exec'd from the nine binary under test:
 	// os.Executable() here is the test binary, which has no `agent-worker`
@@ -507,8 +513,13 @@ func (h *Harness) start(ctx context.Context, c *Case, provider llm.Provider) (lv
 		}
 		asm.Builder.SetWorkerBin(h.NineBin)
 	}
+	// Same refusal for the P4 worker children: a case that asks for
+	// supervisor_process/indexer_process but has no binary would silently fall
+	// back to the in-process path and grade the wrong thing.
+	if (caseBool(c, "daemon.supervisor_process") || caseBool(c, "daemon.related_sessions_index_process")) && h.NineBin == "" {
+		return nil, fmt.Errorf("session.config daemon.supervisor_process / daemon.related_sessions_index_process need NINE_BINARY: the worker child is exec'd from it")
+	}
 	daemon := asm.Daemon
-	supervisor := asm.Supervisor
 
 	// The sink is closed explicitly after the last turn (to drain the journal
 	// before reads); guard against a double close on teardown.
@@ -518,7 +529,10 @@ func (h *Harness) start(ctx context.Context, c *Case, provider llm.Provider) (lv
 
 	// 6. Start the daemon and wait for the socket.
 	dctx, dcancel := context.WithCancel(ctx)
-	go supervisor.Run(dctx)
+	// P4 seam: in-process consumer, or a `nine supervisor-worker` child when the
+	// case sets daemon.supervisor_process (adr/agent-processes.md P4).
+	asm.StartSupervisor(dctx)
+	asm.StartIndexer(dctx)
 	// The process runner, as production starts it: goal sessions, standing
 	// agents and standing tools all run through it (adr/process-sessions.md).
 	// A short poll, since an eval case is over in seconds.

@@ -476,6 +476,31 @@ func (d *Daemon) handleIndexTurn(conn net.Conn, enc *json.Encoder, r protocol.In
 	enc.Encode(protocol.NewOKMsg(r.AgentID, "index_turn")) //nolint:errcheck
 }
 
+// handleSupervisorEvent runs the daemon-side reaction for one supervisor event
+// forwarded by a P4 `nine supervisor-worker` child (adr/agent-processes.md P4).
+// The unix socket is the trust boundary (local, no auth), so no worker binding
+// is required — same as the operator verbs. The journal seq rides along so the
+// reaction dedups at-least-once redelivery (R-SUP.1/R-SUP.6).
+func (d *Daemon) handleSupervisorEvent(enc *json.Encoder, r protocol.SupervisorEventReq) {
+	if d.supervisor == nil {
+		enc.Encode(protocol.NewErrorMsg("no supervisor wired")) //nolint:errcheck
+		return
+	}
+	payload, _ := json.Marshal(map[string]any{
+		"kind":     r.Kind,
+		"agent_id": r.AgentID,
+		"payload":  r.Payload,
+	})
+	err := d.supervisor.Handle(context.Background(), memory.SessionEvent{
+		Seq: r.Seq, AgentID: r.AgentID, Type: "supervisor", Payload: payload,
+	})
+	if err != nil {
+		enc.Encode(protocol.NewErrorMsg("supervisor_event: "+err.Error())) //nolint:errcheck
+		return
+	}
+	enc.Encode(protocol.NewOKMsg(r.AgentID, "supervisor_event")) //nolint:errcheck
+}
+
 // workerVerbAllowed reports whether the connection may use a worker-only verb
 // (llm_complete, index_turn): a registered worker connection, or a live scoped
 // worker token for external callers (P2/P4).

@@ -1133,6 +1133,20 @@ func (c *Client) IndexTurnWithToken(agentID string, payload json.RawMessage, tok
 	return expectReply(reply, TypeOK)
 }
 
+// SupervisorEvent forwards one journaled supervisor event from a
+// `nine supervisor-worker` child; the daemon runs the reaction (P4).
+func (c *Client) SupervisorEvent(seq int64, agentID, kind, payload string) error {
+	m := NewSupervisorEventMsg(seq, agentID, kind, payload)
+	if err := c.send(m); err != nil {
+		return err
+	}
+	reply, err := c.recv()
+	if err != nil {
+		return err
+	}
+	return expectReply(reply, TypeOK)
+}
+
 // AskWorker raises a human question from an agent-worker child and blocks until
 // the daemon delivers the worker_answer (adr/agent-processes.md P2). parentID
 // owns the pending request; empty lets the child's own agent id own it.

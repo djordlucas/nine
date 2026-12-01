@@ -134,6 +134,7 @@ Msg {
 | `worker_token_validate` | `text` = raw token (**required**) | daemon-side check used by the API bearer auth; reply `text` = JSON `{agent_id, role}` when live, else `error` |
 | `worker_ask` | `question` (**required**), (`options`, `parent_id`) | an agent-worker child raises a human question; answered with `ok`, then the resolution arrives as `worker_answer` on the same connection (adr/agent-processes.md P2) |
 | `index_turn` | `agent_id`, `text` = JSON `{seq, result}` (both **required**), (`token`) | hand one completed turn to the daemon-side related-session indexer (adr/agent-processes.md P4); `agent_id` is the SUBJECT session being indexed (the indexer child forwards other agents’ turns), authorized by a registered worker connection or live scoped worker token only |
+| `supervisor_event` | `agent_id`, `after` = journal seq, `text` = JSON `{kind, payload}` (**required**) | a `nine supervisor-worker` child (adr/agent-processes.md P4) forwards one journaled `supervisor` event so the reaction runs daemon-side (store stays single-owner, R-SUP.6); the unix socket is the trust boundary, so no worker binding is required; the daemon replies `ok` after handling, and redelivery dedups on the seq |
 
 `plugin_call` (R-PROTO.5) is the only way to reach a tool without an agent loop; the CLI
 uses it for `nine workflow fail` when the daemon is up and for diagnostics.
