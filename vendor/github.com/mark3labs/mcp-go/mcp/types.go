@@ -172,16 +172,23 @@ type URITemplate struct {
 	*uritemplate.Template
 }
 
-func (t *URITemplate) MarshalJSON() ([]byte, error) {
+func (t URITemplate) MarshalJSON() ([]byte, error) {
+	if t.Template == nil {
+		return []byte("null"), nil
+	}
 	return json.Marshal(t.Raw())
 }
 
 func (t *URITemplate) UnmarshalJSON(data []byte) error {
-	var raw string
+	var raw *string
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
-	template, err := uritemplate.New(raw)
+	if raw == nil {
+		t.Template = nil
+		return nil
+	}
+	template, err := uritemplate.New(*raw)
 	if err != nil {
 		return err
 	}
@@ -305,6 +312,15 @@ func (p *NotificationParams) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}
+	if fields == nil {
+		if p.Meta == nil {
+			p.Meta = make(map[string]any)
+		}
+		if p.AdditionalFields == nil {
+			p.AdditionalFields = make(map[string]any)
+		}
+		return nil
+	}
 	m := make(map[string]any, len(fields))
 	for name, raw := range fields {
 		if name == "requestId" {
@@ -324,26 +340,13 @@ func (p *NotificationParams) UnmarshalJSON(data []byte) error {
 		m[name] = value
 	}
 
-	// Initialize maps if they're nil
-	if p.Meta == nil {
-		p.Meta = make(map[string]any)
+	meta := make(map[string]any)
+	if v, ok := m["_meta"].(map[string]any); ok {
+		meta = v
 	}
-	if p.AdditionalFields == nil {
-		p.AdditionalFields = make(map[string]any)
-	}
-
-	// Process all fields
-	for k, v := range m {
-		if k == "_meta" {
-			// Handle Meta field
-			if meta, ok := v.(map[string]any); ok {
-				p.Meta = meta
-			}
-		} else {
-			// Handle additional fields
-			p.AdditionalFields[k] = v
-		}
-	}
+	delete(m, "_meta")
+	p.Meta = meta
+	p.AdditionalFields = m
 
 	return nil
 }
@@ -1337,9 +1340,9 @@ type ResourceLink struct {
 	// If not provided, clients should fall back to Name.
 	Title string `json:"title,omitempty"`
 	// The description of the resource.
-	Description string `json:"description"`
+	Description string `json:"description,omitempty"`
 	// The MIME type of the resource.
-	MIMEType string `json:"mimeType"`
+	MIMEType string `json:"mimeType,omitempty"`
 	// Size is the size of the raw resource content, in bytes (i.e., before base64
 	// encoding or any tokenization), if known. This can be used by hosts to
 	// display file sizes and estimate context window usage.
@@ -1855,15 +1858,18 @@ type TaskResultParams struct {
 type TaskResultResult struct {
 	Result
 	// Tool call result fields (for task-augmented tool calls)
-	Content           []Content `json:"content,omitempty"`
+	Content           []Content `json:"content"`
 	StructuredContent any       `json:"structuredContent,omitempty"`
 	// RawStructuredContent preserves structured JSON precision when forwarding a parsed result.
 	RawStructuredContent json.RawMessage `json:"-"`
 	IsError              bool            `json:"isError,omitempty"`
 }
 
-// MarshalJSON preserves the original structured content of a parsed task result.
+// MarshalJSON preserves structured content and emits an array for tool result content.
 func (r TaskResultResult) MarshalJSON() ([]byte, error) {
+	if r.Content == nil {
+		r.Content = []Content{}
+	}
 	type alias TaskResultResult
 	out := struct {
 		alias
