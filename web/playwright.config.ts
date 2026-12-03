@@ -13,8 +13,8 @@ export default defineConfig({
   // the daemon runs one turn at a time, and the heavier desktop tests late in
   // the run are the ones that feel it. Tests and assertions therefore get a
   // longer leash there than on a local machine.
-  timeout: process.env.CI ? 180_000 : 30_000,
-  expect: { timeout: process.env.CI ? 60_000 : 5_000 },
+  timeout: process.env.CI ? 300_000 : 30_000,
+  expect: { timeout: process.env.CI ? 120_000 : 5_000 },
   reporter: [['list']],
   use: {
     baseURL: process.env.NINE_E2E_URL ?? 'http://localhost:8080',

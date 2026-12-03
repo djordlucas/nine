@@ -131,7 +131,7 @@ func TestAuthSession_CookieAuthenticatesReads(t *testing.T) {
 	}
 
 	req = httptest.NewRequest("GET", "/api/v1/docs", nil)
-	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "forged"})
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "forged"}) //nolint:gosec // G124: a deliberately forged cookie in a negative test
 	if w, _ := sendAuth(t, h, req); w.Code != http.StatusUnauthorized {
 		t.Errorf("unknown session: status %d, want 401", w.Code)
 	}

@@ -37,7 +37,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.26"
+          go-version: "1.27"
           cache: true
           # Both modules. The tools module builds the code generator and the
           # OpenAPI linter, whose trees are disjoint from nine's own — vacuum
@@ -85,10 +85,13 @@ jobs:
       - name: Eval snapshot tests
         run: make eval-snapshots
 
+      # Lint builds golangci-lint from source with this job's Go: the pinned
+      # docker image (make lint) is compiled with an older Go and refuses to
+      # load a go1.27 module ("language version used to build golangci-lint
+      # is lower than the targeted Go version").
       - name: Lint
         run: |
-          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
-          make lint
+          go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest run ./...
 
   docker:
     name: Docker build and image tests
@@ -105,7 +108,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.26"
+          go-version: "1.27"
           cache: true
           cache-dependency-path: go.sum
 
