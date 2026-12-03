@@ -144,7 +144,7 @@ convention now, so follow them explicitly:
 
 ## Tests & toolchain
 
-- Go **1.26**. Build with `make build` (`make dev` and `make all` are the same
+- Go **1.27**. Build with `make build` (`make dev` and `make all` are the same
   thing — nothing ships as its own artifact any more); `make test`, `make lint`,
   `make integration-test`.
 - Browser automation is an `[[mcp.server]]`, not a plugin (`docs/browser.md`).

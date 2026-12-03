@@ -6,7 +6,7 @@ Three ways to run Nine, in increasing order of effort:
 |------|-------|-----|
 | [Pull the image](docker-image.md) | Docker, an LLM endpoint | Running Nine |
 | Build the image from a clone | Docker, the repo | Changing the image, or auditing the build |
-| Native build | Go 1.26+, the repo | Developing Nine |
+| Native build | Go 1.27+, the repo | Developing Nine |
 
 The published image is the shortest path and needs no clone. The package is public, so the
 pull needs no credentials:
@@ -28,7 +28,7 @@ building it yourself.
 | Requirement | Version | Notes |
 |-------------|---------|-------|
 | Docker | 24+ | Required — runs the whole stack in one container. Only this is needed to run the published image. |
-| Go | 1.26+ | For development (build from source) |
+| Go | 1.27+ | For development (build from source) |
 | Node.js | 18+ | Optional — only to run `npx`-launched MCP servers (e.g. a browser) |
 | golangci-lint | Latest | Optional — only for `make lint-host`; `make lint` runs it pinned, in a container |
 

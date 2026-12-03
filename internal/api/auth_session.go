@@ -213,6 +213,7 @@ func (s *Server) secureRequest(r *http.Request) bool {
 }
 
 func (s *Server) sessionCookie(r *http.Request, value string, maxAge int) string {
+	//nolint:gosec // G124: Secure is set conditionally via secureRequest(r) below
 	c := &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    value,

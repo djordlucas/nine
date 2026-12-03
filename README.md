@@ -8,7 +8,7 @@
  ╚═╝  ╚═══╝╚═╝╚═╝  ╚═══╝╚══════╝
 ```
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Go](https://img.shields.io/badge/Go-1.26-00ADD8.svg)](go.mod)
+[![Go](https://img.shields.io/badge/Go-1.27-00ADD8.svg)](go.mod)
 [![Status: experimental](https://img.shields.io/badge/status-experimental-orange.svg)](#project-status)
 [![GHCR](https://img.shields.io/badge/ghcr.io-djordlucas%2Fnine-blue?logo=github)](https://github.com/djordlucas/nine/pkgs/container/nine)
 
