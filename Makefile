@@ -127,6 +127,10 @@ cover-html: cover
 #
 # The cache volume is what keeps a second run quick — without it every run
 # recompiles the analysis from cold.
+# NOTE: the pinned image is compiled with go1.26 and cannot load a go1.27
+# module — with go.mod at go 1.27, lint through the job's own toolchain instead
+# (CI does: go run .../golangci-lint@latest run ./...), or use lint-host with a
+# golangci-lint built from go >= 1.27, until an official image catches up.
 GOLANGCI_VERSION := v2.11.1
 GOLANGCI_IMAGE   := golangci/golangci-lint:$(GOLANGCI_VERSION)
 
