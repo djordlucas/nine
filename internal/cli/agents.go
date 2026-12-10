@@ -21,7 +21,7 @@ func (c *CLI) agentCommand(cfg *config.Config, args []string) error {
 	if len(args) == 0 || args[0] == "list" {
 		return c.AgentList(cfg)
 	}
-	switch args[0] {
+	switch args[0] { //nolint:gosec // G602: guarded by the len(args) check above
 	case "show":
 		if len(args) < 2 {
 			return fmt.Errorf("%s", agentUsage)

@@ -388,7 +388,7 @@ func (c *CLI) boardCommand(cfg *config.Config, args []string) error {
 	if len(args) == 0 || args[0] == "list" {
 		return c.Board(cfg)
 	}
-	switch args[0] {
+	switch args[0] { //nolint:gosec // G602: guarded by the len(args) check above
 	case "show":
 		if len(args) < 2 {
 			return fmt.Errorf("%s", boardUsage)
@@ -541,7 +541,7 @@ func parseTurnFlag(args []string) (int, error) {
 	if len(args) == 0 {
 		return 0, nil
 	}
-	a := args[0]
+	a := args[0] //nolint:gosec // G602: guarded by the len(args) check above
 	switch {
 	case a == "--turn":
 		if len(args) < 2 {
