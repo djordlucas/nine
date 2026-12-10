@@ -2544,7 +2544,7 @@ export interface components {
             /** @description The model the daemon calls, as [llm] model or NINE_LLM_MODEL names it. */
             model?: string;
             plugins?: components["schemas"]["PluginInfo"][];
-            /** @description The LLM provider the daemon calls, ollama or mistral. */
+            /** @description The LLM provider the daemon calls, mlx (the default), ollama, or mistral. */
             provider?: string;
             /** @description This instance's display name, from [daemon] instance_name or the name it chose for itself. */
             instance_name?: string;

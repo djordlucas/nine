@@ -29,20 +29,21 @@ shipping a second file. The database path needs no override there: it defaults t
 
 ```toml
 [llm]
-# Chat LLM backend to use: "ollama" (the default) or "mistral". Leave it unset
-# for the default; any other value is refused at startup rather than quietly
-# served by a different backend.
-provider = "ollama"
+# Chat LLM backend to use: "mlx" (the default), "ollama", or "mistral". Leave it
+# unset for the default; any other value is refused at startup rather than
+# quietly served by a different backend.
+provider = "mlx"
 
-# Model name. Examples: qwen3.5:4b, qwen3.5:9b, gemma4:e2b, llama3.2
-model = "qwen3.5:4b"
+# Model name. Examples: mlx-community/Qwen3.5-4B-4bit (mlx), qwen3.5:4b, gemma4:e2b (ollama)
+model = "mlx-community/Qwen3.5-4B-4bit"
 
-# Base URL for the Ollama API. Empty uses http://localhost:11434.
+# Base URL for the provider's API. Empty uses the provider's local default:
+# http://localhost:8000/v1 for mlx_lm.server, http://localhost:11434 for Ollama.
 endpoint = ""
 
-# Context window size. Passed to Ollama as num_ctx, and it also sets the context
-# budget (how many tokens the context builder may use per turn) unless
-# context_budget overrides it.
+# Context window size. Passed to Ollama as num_ctx (mlx and mistral ignore it at
+# the request), and it also sets the context budget (how many tokens the context
+# builder may use per turn) unless context_budget overrides it.
 num_ctx = 32768
 
 # Maximum concurrent LLM requests. Keep it at 1 for a single local model, which
@@ -62,13 +63,14 @@ timeout_seconds = 0
 max_tokens = 2048
 
 # API key for a remote provider (Mistral), sent as a bearer token. Ignored by
-# Ollama. NINE_LLM_API_KEY overrides it, which is how it stays out of the file.
+# MLX and Ollama. NINE_LLM_API_KEY overrides it, which is how it stays out of
+# the file.
 api_key = ""
 
 # Stream the model's extended-thinking reasoning to clients as it is produced
-# (sends think:true and drops the /no_think suppression; the model must
-# advertise the "thinking" capability). Defaults to true; set to false to
-# suppress thinking for lower latency.
+# (Ollama only: sends think:true and drops the /no_think suppression, and the
+# model must advertise the "thinking" capability; mlx and mistral ignore this).
+# Defaults to true; set to false to suppress thinking for lower latency.
 thinking = true
 
 
@@ -625,11 +627,34 @@ max_output_tokens = 2048
 
 ## LLM providers
 
-**`ollama` (the default) and `mistral` are the chat providers.** Any other
-`provider` value is refused at startup, after environment overrides are applied:
-naming a backend wrong is a mistake rather than a preference, and serving a
-different model than the one asked for is the worst available outcome, since the
-daemon boots and the answers simply come from somewhere else.
+**`mlx` (the default), `ollama`, and `mistral` are the chat providers.** Any
+other `provider` value is refused at startup, after environment overrides are
+applied: naming a backend wrong is a mistake rather than a preference, and
+serving a different model than the one asked for is the worst available
+outcome, since the daemon boots and the answers simply come from somewhere
+else.
+
+### MLX (default)
+
+```toml
+[llm]
+provider       = "mlx"
+model          = "mlx-community/Qwen3.5-4B-4bit"  # an mlx-community HF repo, or a local path
+endpoint       = ""              # empty uses mlx_lm.server's http://localhost:8000/v1
+max_concurrent = 1
+```
+
+MLX runs models on Apple silicon through
+[`mlx_lm.server`](https://github.com/ml-explore/mlx-lm), which serves an
+OpenAI-compatible API. Start the server with the model before starting Nine:
+
+```bash
+python -m mlx_lm.server --model mlx-community/Qwen3.5-4B-4bit
+```
+
+`num_ctx`, `thinking`, and `api_key` are Ollama's/Mistral's and are ignored
+here; `timeout_seconds` applies. `mlx` does not stream extended-thinking
+traces, so `[llm].thinking` has no effect with it.
 
 ### Ollama
 
@@ -642,7 +667,8 @@ num_ctx        = 32768
 max_concurrent = 1
 ```
 
-Ollama must be running before starting Nine. Pull the model first:
+Ollama must be running before starting Nine. Pull the model first, and set
+`provider = "ollama"` (the container's `up` target does this for you):
 
 ```bash
 ollama pull qwen3.5:4b
@@ -665,7 +691,7 @@ max_tokens = 8192                  # hosted models write long replies; the defau
 ```
 
 `api_key` is sent as a bearer token. `num_ctx` and `thinking` are Ollama's and
-are ignored here; `timeout_seconds` applies to both. The endpoint is
+are ignored here; `timeout_seconds` applies to all providers. The endpoint is
 OpenAI-compatible, so an internal gateway speaking that API can be named here
 instead.
 
@@ -817,5 +843,5 @@ says so instead of leaving you to wonder why a value did not apply.
 |-------|--------|
 | No runtime reload | Nine cannot modify `nine.toml`, and nothing re-reads it while the daemon runs. Every change needs a restart — including a capability grant, since `nine tools reload` and `nine plugins reload` re-scan their directories against the config read at boot. |
 | Environment overrides are a fixed set | Only the documented `NINE_*` variables override the file. |
-| Ollama and Mistral only | An unrecognized `[llm].provider` is refused at startup rather than falling back. |
+| MLX, Ollama and Mistral only | An unrecognized `[llm].provider` is refused at startup rather than falling back. |
 | Unknown keys warn rather than fail | A key nothing reads is logged at load, naming the key. It does not stop the boot: a key from a newer Nine is worth reporting, not worth refusing an otherwise usable file over. |

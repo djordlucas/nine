@@ -41,7 +41,7 @@ How to use this file:
 | N2 | No runtime config rewrite | R-CFG.3; R-SKILL.5 |
 | N3 | No self-rebuild from source | R-SKILL.5 |
 | N4 | No tool access to daemon-private state | R-MEM.4 |
-| N5 | No hosted LLM API required to function | R-LLM.1; R-LLM.7 |
+| N5 | No hosted LLM API required to function | R-LLM.1; R-LLM.7; R-LLM.9 |
 
 ---
 
@@ -107,7 +107,7 @@ dormant, and the wire verbs that read them answer with the removal.
 
 | ID | Property | Observable check |
 |----|----------|------------------|
-| R-LLM.1 | Provider interface | A single `Complete(ctx, Request) (Response, error)` implemented by the real adapter (Ollama); streaming via `Request.OnChunk`. |
+| R-LLM.1 | Provider interface | A single `Complete(ctx, Request) (Response, error)` implemented by the real adapters (MLX, Ollama, Mistral); streaming via `Request.OnChunk`. |
 | R-LLM.2 | Tool calls and final answers | A completion yields either tool calls or a final answer, parsed to the common shape. |
 | R-LLM.3 | The priority queue (I2) | All provider calls go through the queue; `max_concurrent` bounds in-flight calls. |
 | R-LLM.4 | Priorities | With `max_concurrent=1` and one in flight, queued requests at priority 3/2/1 are served 1→2→3. |
@@ -115,6 +115,7 @@ dormant, and the wire verbs that read them answer with the removal.
 | R-LLM.6 | Token counting | Budgeting uses the builder's 4-chars≈1-token estimate; the provider interface carries no token-counting method. |
 | R-LLM.7 | Ollama adapter (required) | `/api/chat` streaming accumulates to `Text` + `OnChunk`; tool calls surface; `done_reason`→`StopReason` mapped; `num_ctx` applied; `prompt_eval_count`/`eval_count` from the final chunk surface as `Usage`; HTTP/in-stream errors surfaced — covered by a hermetic `httptest` unit test. |
 | R-LLM.8 | Reported usage | `Response.Usage` carries provider-reported input/output token counts; zero means *not reported* and is never synthesized; usage is reported, never enforced. |
+| R-LLM.9 | MLX adapter (default) | `/v1/chat/completions` SSE streaming accumulates to `Text` + `OnChunk` with `stream_options.include_usage`; tool-call deltas reassembled by index; finish reasons mapped to `StopReason`; `usage` surfaced; HTTP errors and 429s surfaced — covered by a hermetic `httptest` unit test. |
 
 ### Embedder — [`embedder.md`](contracts/embedder.md)
 
