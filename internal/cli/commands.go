@@ -385,7 +385,7 @@ const boardUsage = "usage: nine board [list | show <id> | create <title> [spec] 
 // boardCommand runs `nine board …`; with no subcommand it lists
 // (adr/orchestrator-board.md §2.6).
 func (c *CLI) boardCommand(cfg *config.Config, args []string) error {
-	if len(args) == 0 || args[0] == "list" {
+	if len(args) == 0 || args[0] == "list" { //nolint:gosec // G602: guarded by the len(args) check
 		return c.Board(cfg)
 	}
 	switch args[0] { //nolint:gosec // G602: guarded by the len(args) check above
@@ -467,7 +467,7 @@ func boardEditFlags(rest []string) (map[string]string, bool, error) {
 
 // processCommand runs `nine process …`; with no subcommand it lists.
 func (c *CLI) processCommand(cfg *config.Config, args []string) error {
-	if len(args) == 0 || args[0] == "list" {
+	if len(args) == 0 || args[0] == "list" { //nolint:gosec // G602: guarded by the len(args) check
 		return c.Processes(cfg)
 	}
 	if len(args) < 2 {

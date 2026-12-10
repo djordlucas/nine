@@ -18,7 +18,7 @@ const agentUsage = "usage: nine agent [list | show <id> | create <name> [--role 
 
 // agentCommand runs `nine agent …`; with no subcommand it lists.
 func (c *CLI) agentCommand(cfg *config.Config, args []string) error {
-	if len(args) == 0 || args[0] == "list" {
+	if len(args) == 0 || args[0] == "list" { //nolint:gosec // G602: guarded by the len(args) check
 		return c.AgentList(cfg)
 	}
 	switch args[0] { //nolint:gosec // G602: guarded by the len(args) check above
