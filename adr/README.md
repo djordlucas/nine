@@ -74,6 +74,7 @@ changed; the document stays as the record and is not rewritten.
 | `reactive-events.md` | Event subscriptions: reacting to the journal |
 | `tool-facilities.md` | Host-injected credentials, a wider HTTP method allowlist, streaming progress, and reactions as a third run mode delivered by `reactions_get`. Rejects tool→tool dispatch and MCP reach. |
 | `web-ui.md` | A web UI embedded in the binary: Preact, served at `/`, cookie sessions, a daemon-wide event stream, endpoints for the CLI-only features; all six phases built (2026-10-15) |
+| `wasm-agents.md` | Agent loops and tool code as Wasm modules (regular Go compiler → wasip1, executed by wazero only in a shim child or a standalone wasm-runner service — the daemon never embeds wazero): a third `[agents] spawn = "wasm"` mode, a Wasm plugin tier, and a gated model-written-Go tool compiled by an optional Go-toolset MCP plugin so the toolchain stays out of the Nine image |
 
 ### Superseded
 
