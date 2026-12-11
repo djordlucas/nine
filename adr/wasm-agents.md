@@ -119,6 +119,7 @@ returned handle. Pick one when P4 is specced; inline keeps the plugin stateless.
 | Status quo (`spawn = "process"`) | Stays the default until the wasm mode passes the same eval gate the process mode passed (adr/agent-processes.md P1/Q2); not replaced by this note |
 | `spawn = "goroutine"` | Weakest isolation; remains for in-process debugging |
 | Full-runtime Wasm (daemon in Wasm too) | Rejected: wasip1 has no Unix sockets, modernc SQLite is impractical in Wasm, and subprocess supervision disappears — the daemon stays native |
+| Store as a separate process, shared by daemon and runners | Rejected: breaks the single-writer/single-owner invariant (`adr/agent-processes.md` chose "call the daemon that owns the store" deliberately). `modernc.org/sqlite` has no server mode, so a store process means writing a networked DB — the architecture Nine migrated away from (PostgreSQL → single-file SQLite) — and puts a storage RPC on every turn's journal/context path. Sharing stays routed through the daemon's wire protocol: the daemon remains the single store owner and, for remote runners, the store gateway |
 
 ## 6. Phasing
 
