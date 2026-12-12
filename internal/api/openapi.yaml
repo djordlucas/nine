@@ -6003,7 +6003,7 @@ components:
             $ref: '#/components/schemas/PluginInfo'
         provider:
           type: string
-          description: The LLM provider the daemon calls, ollama or mistral.
+          description: The LLM provider the daemon calls, mlx (the default), ollama, or mistral.
         instance_name:
           type: string
           description: This instance's display name, from [daemon] instance_name or the name it chose for itself.

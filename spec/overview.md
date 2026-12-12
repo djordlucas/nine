@@ -69,7 +69,7 @@ becomes hard to trust.)
    │        │     │          ├─ agent.Loop   │                          │
    │        │     │          └─ its process  │                          │
    │        │  LLM Queue ── Provider ────────┼──► LLM endpoint          │
-   │        │  Supervisor                    │   (ollama)               │
+   │        │  Supervisor                    │   (mlx, default)         │
    │        │  Plugin Manager   EventSink    │                          │
    │        └──────┬──────────────────┬──────┘                          │
    │               │ HTTP/unix socket │ database/sql (modernc sqlite)   │

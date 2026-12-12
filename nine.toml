@@ -6,13 +6,14 @@ schema_version = 3
 ## Nine configuration.
 ##
 ## This is the only config file: the same nine.toml serves the native and the
-## container layouts. It is written for a native run against a local Ollama and
-## works as-is after `make all` — there is no database to provision.
+## container layouts. It is written for a native run against a local
+## mlx_lm.server and works as-is after `make all` — there is no database to
+## provision.
 ##
 ## The container (adr/single-container.md) overrides what differs via
 ## environment variables (see the Makefile's `up`/`up-hot` targets) rather than
 ## a second config file:
-##   NINE_LLM_ENDPOINT     http://host.docker.internal:11434
+##   NINE_LLM_ENDPOINT     http://host.docker.internal:8000/v1
 ##   NINE_PLUGINS_BIN      /opt/nine/bin
 ##   NINE_WORKSPACE_ROOT   /data/workspace
 ## The database needs no override there: it defaults to /data/nine.db whenever
@@ -22,17 +23,17 @@ schema_version = 3
 ## Full reference: docs/configuration.md
 
 [llm]
-# Chat provider: "ollama" (the default) or "mistral". Ollama is what Nine is
-# developed against and is what keeps a deployment local; mistral is a hosted
-# API. Any other value is refused at startup rather than quietly served by a
+# Chat provider: "mlx" (the default), "ollama", or "mistral". MLX (via
+# mlx_lm.server) and Ollama keep a deployment local; mistral is a hosted API.
+# Any other value is refused at startup rather than quietly served by a
 # different backend.
-provider       = "ollama"
-model          = "qwen3.5:4b"
-# Empty uses Ollama's local default (http://localhost:11434), or Mistral's
-# (https://api.mistral.ai/v1). Overridden in the container with
-# NINE_LLM_ENDPOINT.
+provider       = "mlx"
+model          = "mlx-community/Qwen3.5-4B-4bit"
+# Empty uses the provider's local default: mlx_lm.server's
+# http://localhost:8000/v1, Ollama's http://localhost:11434, or Mistral's
+# https://api.mistral.ai/v1. Overridden in the container with NINE_LLM_ENDPOINT.
 endpoint       = ""
-# Bearer token for a hosted provider. Ollama ignores it; mistral needs it.
+# Bearer token for a hosted provider. MLX and Ollama ignore it; mistral needs it.
 # Prefer NINE_LLM_API_KEY over writing a secret into this file.
 # api_key      = ""
 # HTTP timeout for a single model call. 0 uses the adapter default (300s);
@@ -47,8 +48,9 @@ max_concurrent = 1
 num_ctx        = 32768
 # context_budget defaults to num_ctx (32768) when not set
 # thinking: stream the model's reasoning to clients as it is produced (Ollama only;
-# the model must advertise the "thinking" capability). Defaults to true; set to
-# false to suppress thinking (restores /no_think) for lower latency.
+# the model must advertise the "thinking" capability; mlx and mistral ignore it).
+# Defaults to true; set to false to suppress thinking (restores /no_think) for
+# lower latency.
 # thinking = true
 
 [daemon]

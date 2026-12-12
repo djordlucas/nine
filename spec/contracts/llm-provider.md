@@ -25,21 +25,22 @@ ToolCall { ID string; Name string; Input json }
 ```
 
 Adding a backend is therefore a **one-method** job. Streaming is delivered through the
-request's optional `OnChunk` callback — there is no separate streaming method. The only
-adapter shipped today is **Ollama** (R-LLM.7), and it is required.
+request's optional `OnChunk` callback — there is no separate streaming method. The
+shipped adapters are **MLX** (the default, R-LLM.9), **Ollama** (R-LLM.7), and
+**Mistral** (hosted, OpenAI-compatible).
 
-The single implementation is **not** a reason to collapse the interface. Nine is
+The multiple implementations are **not** a reason to collapse the interface. Nine is
 local-first as a commitment (**G8**) and expects to be **multi-backend within that
 commitment** — llama.cpp and vLLM are planned, with model routing across them a stated
 direction. Note that a self-hosted server speaking a hosted provider's wire format is
-still local-first (N5): vLLM serves the OpenAI chat API, so the currently-empty
-`internal/llm/openai` placeholder is the likely home of that adapter rather than a
-hosted-OpenAI integration. Today OpenAI is available for **embeddings only**.
+still local-first (N5): mlx_lm.server (MLX) and vLLM serve the OpenAI chat API, so the
+currently-empty `internal/llm/openai` placeholder is the likely home of the vLLM
+adapter rather than a hosted-OpenAI integration. Today OpenAI is available for
+**embeddings only**.
 
-A `[llm].provider` value other than `ollama` is reported as unknown and the Ollama
-adapter is built anyway, so a stale config still boots. **This fallback is safe only
-while one adapter exists**; once a second ships, silently serving Ollama to an operator
-who asked for something else is a misconfiguration worth failing on rather than logging.
+A `[llm].provider` value none of the adapters claims is refused at startup
+(`CheckProvider`), so a stale or typo'd config does not boot on a backend the operator
+did not ask for.
 
 A conforming implementation **MUST** keep the provider behind the queue.
 
@@ -144,6 +145,9 @@ context builder; `Usage` exists so that budget can be measured against reality (
 
 Local-model support is a first-class goal (run usefully on small local models), so a
 conforming implementation **MUST** provide the **Ollama** adapter over Ollama's streaming
+
+Local-model support is a first-class goal (run usefully on small local models), so a
+conforming implementation **MUST** provide the **Ollama** adapter over Ollama's streaming
 `/api/chat` endpoint (`[llm].provider = "ollama"`). It **MUST**:
 
 - send `stream: true` and accumulate the newline-delimited JSON chunks into the response
@@ -168,9 +172,39 @@ so it runs in CI without a live model. Tests that need a real model **MUST** be 
 
 ---
 
+## R-LLM.9 — MLX adapter (default)
+
+A conforming implementation **MUST** provide the **MLX** adapter —
+`[llm].provider = "mlx"`, the default when `provider` is unset — over the
+OpenAI-compatible `/v1/chat/completions` endpoint served by
+[`mlx_lm.server`](https://github.com/ml-explore/mlx-lm) (default
+`http://localhost:8000/v1`). It **MUST**:
+
+- send `stream: true` with `stream_options.include_usage: true` and accumulate the SSE
+  `data:` chunks into the response `Text`, mirroring each content delta to
+  `Request.OnChunk`, skipping `[DONE]`;
+- forward tool definitions and reassemble streamed tool-call deltas (accumulated by
+  `index`) into `Response.ToolCalls`;
+- map OpenAI finish reasons to `StopReason` (`stop`→`end_turn`, `length`→`max_tokens`,
+  `tool_calls`→`tool_use`; any tool call forces `tool_use`);
+- report `usage.prompt_tokens` / `usage.completion_tokens` from the chunk that carries
+  `usage` as `Response.Usage`, leaving it zero when the stream omits it (R-LLM.8);
+- surface an HTTP-error body (the OpenAI-style `error.message` envelope) as a Go error,
+  and a 429 as `llm.RateLimitError`.
+
+The adapter does not implement `ThinkingAware`: mlx_lm.server exposes no capability
+probe, so extended thinking is not surfaced for MLX and `Request.Think` is ignored.
+
+The adapter **MUST** be covered by a **hermetic** unit test (a mock
+`/v1/chat/completions` SSE server), so it runs in CI without a live model.
+
+---
+
 ## Reference symbols
 
 `internal/llm/provider.go` (`Provider`, `Request`, `Response`, `Usage`, `Message`,
 `ToolCall`, `ToolResult`, priority constants), `internal/llm/queue.go` (`Queue`, `Submit`),
-`internal/llm/ollama/` (adapter + `ollama_test.go`, a hermetic `httptest` unit test).
+`internal/llm/mlx/` (MLX adapter + `mlx_test.go`, a hermetic `httptest` unit test),
+`internal/llm/ollama/` (adapter + `ollama_test.go`, a hermetic `httptest` unit test),
+`internal/llm/mistral/`.
 (`internal/llm/openai/` is an empty placeholder.)

@@ -15,6 +15,7 @@ import (
 
 	"nine/internal/llm"
 	llmmistral "nine/internal/llm/mistral"
+	llmmlx "nine/internal/llm/mlx"
 	llmollama "nine/internal/llm/ollama"
 )
 
@@ -291,13 +292,14 @@ func (cfg *Config) EventRetention() (keepTurns int, maxAge time.Duration) {
 
 // Provider names for supported LLM backends.
 const (
+	ProviderMLX     = "mlx"
 	ProviderOllama  = "ollama"
 	ProviderMistral = "mistral"
 )
 
 // CheckProvider reports whether [llm].provider names a backend Nine has.
 //
-// Unset is not an error: it means "the default", and the default is Ollama. A
+// Unset is not an error: it means "the default", and the default is MLX. A
 // value Nine does not recognize is a different thing entirely — the operator
 // asked for a specific backend and naming it wrong is a mistake, not a
 // preference. Serving a *different* model than the one requested is the worst
@@ -312,17 +314,17 @@ const (
 // against the effective config, after overrides.
 func (cfg *Config) CheckProvider() error {
 	switch cfg.LLM.Provider {
-	case "", ProviderOllama, ProviderMistral:
+	case "", ProviderMLX, ProviderOllama, ProviderMistral:
 		return nil
 	}
 	return fmt.Errorf("[llm].provider %q is not a backend Nine has (known: %q); "+
 		"leave it unset for the default rather than guessing a name",
-		cfg.LLM.Provider, []string{ProviderOllama, ProviderMistral})
+		cfg.LLM.Provider, []string{ProviderMLX, ProviderOllama, ProviderMistral})
 }
 
 // LLMIdentity is the provider and model the daemon calls, with the
 // environment overrides applied as BuildProvider applies them. The provider
-// is "ollama" when none is set, which is what BuildProvider builds then.
+// is "mlx" when none is set, which is what BuildProvider builds then.
 func (cfg *Config) LLMIdentity() (provider, model string) {
 	provider = cfg.LLM.Provider
 	if e := os.Getenv("NINE_LLM_PROVIDER"); e != "" {
@@ -339,16 +341,18 @@ func (cfg *Config) LLMIdentity() (provider, model string) {
 	return provider, model
 }
 
-// defaultModels is the model each provider runs when none is set.
+// defaultModels is the model each provider runs when none is set. The MLX
+// default is a quantized Hugging Face repo that mlx_lm.server loads directly.
 var defaultModels = map[string]string{
+	ProviderMLX:     "mlx-community/Qwen3.5-4B-4bit",
 	ProviderOllama:  "gemma4:e2b",
 	ProviderMistral: "mistral-small-latest",
 }
 
-// orDefault is a provider name with unset read as the default, Ollama.
+// orDefault is a provider name with unset read as the default, MLX.
 func orDefault(provider string) string {
 	if provider == "" {
-		return ProviderOllama
+		return ProviderMLX
 	}
 	return provider
 }
@@ -356,10 +360,11 @@ func orDefault(provider string) string {
 // BuildProvider constructs an LLM provider from cfg, with environment variable
 // overrides applied on top.
 //
-// Supported providers: ollama (default), mistral. An unrecognized provider is
-// refused at startup by CheckProvider, so reaching here with one means a caller
-// skipped that check; it is logged and Ollama is built anyway, because
-// BuildProvider cannot fail and a running daemon beats a nil provider.
+// Supported providers: mlx (default), ollama, mistral. An unrecognized provider
+// is refused at startup by CheckProvider, so reaching here with one means a
+// caller skipped that check; it is logged and the default (MLX) is built
+// anyway, because BuildProvider cannot fail and a running daemon beats a nil
+// provider.
 func (cfg *Config) BuildProvider() llm.Provider {
 	provider, model := cfg.LLMIdentity()
 
@@ -376,12 +381,14 @@ func (cfg *Config) BuildProvider() llm.Provider {
 	switch provider {
 	case ProviderMistral:
 		return llmmistral.New(model, endpoint, apiKey, cfg.LLM.TimeoutSeconds)
-	case ProviderOllama, "":
+	case ProviderOllama:
 		return llmollama.New(model, endpoint, cfg.LLM.NumCtx, cfg.LLM.ThinkingEnabled(), cfg.LLM.TimeoutSeconds)
+	case ProviderMLX, "":
+		return llmmlx.New(model, endpoint, cfg.LLM.TimeoutSeconds)
 	default:
 		// Unreachable when the daemon ran CheckProvider, but handle gracefully.
-		slog.Warn("unknown [llm].provider; using ollama", "provider", provider) //nolint:gosec // G706: operator-controlled value
-		return llmollama.New(model, endpoint, cfg.LLM.NumCtx, cfg.LLM.ThinkingEnabled(), cfg.LLM.TimeoutSeconds)
+		slog.Warn("unknown [llm].provider; using mlx", "provider", provider) //nolint:gosec // G706: operator-controlled value
+		return llmmlx.New(model, endpoint, cfg.LLM.TimeoutSeconds)
 	}
 }
 

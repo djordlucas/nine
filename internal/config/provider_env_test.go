@@ -19,10 +19,12 @@ func TestProviderOverrideDropsTheOtherProvidersEndpoint(t *testing.T) {
 		wantEndpoint, wantModel   string
 		wantProvider, wantIdModel string
 	}{
+		{"unset reads as the default", map[string]string{}, "http://host.docker.internal:11434", "qwen3.5:4b", "mlx", "qwen3.5:4b"},
 		{"switch", map[string]string{"NINE_LLM_PROVIDER": "mistral"}, "", "", "mistral", "mistral-small-latest"},
 		{"switch with its own", map[string]string{"NINE_LLM_PROVIDER": "mistral", "NINE_LLM_ENDPOINT": "https://gw.example/v1", "NINE_LLM_MODEL": "mistral-medium-latest"},
 			"https://gw.example/v1", "mistral-medium-latest", "mistral", "mistral-medium-latest"},
-		{"same provider", map[string]string{"NINE_LLM_PROVIDER": "ollama"}, "http://host.docker.internal:11434", "qwen3.5:4b", "ollama", "qwen3.5:4b"},
+		{"same provider", map[string]string{"NINE_LLM_PROVIDER": "mlx"}, "http://host.docker.internal:11434", "qwen3.5:4b", "mlx", "qwen3.5:4b"},
+		{"away from the default", map[string]string{"NINE_LLM_PROVIDER": "ollama"}, "", "", "ollama", "gemma4:e2b"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, k := range []string{"NINE_LLM_PROVIDER", "NINE_LLM_ENDPOINT", "NINE_LLM_MODEL"} {

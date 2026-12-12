@@ -15,6 +15,7 @@ func TestCheckProvider(t *testing.T) {
 		wantErr  bool
 	}{
 		{"", false},
+		{"mlx", false},
 		{"ollama", false},
 		{"ollamma", true},
 		{"vllm", true},

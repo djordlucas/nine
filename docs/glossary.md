@@ -455,9 +455,9 @@ than self-generated.
 `[llm]`, `[daemon]`, `[plugins]`, `[skills]`, `[memory]`, `[embeddings]`,
 `[workspace]`, among others. See [Configuration](configuration.md).
 
-**LLM provider** — `[llm].provider`: `ollama`, the only chat backend
-`BuildProvider` wires. Nine runs on local models, so any other value is reported
-as unknown at boot and Ollama is used anyway. (`internal/llm/openai` is an empty
+**LLM provider** — `[llm].provider`: `mlx` (the default), `ollama`, or
+`mistral` — the chat backends `BuildProvider` wires. Nine runs on local models,
+so any other value is refused at boot. (`internal/llm/openai` is an empty
 placeholder — OpenAI is available for *embeddings* only, via
 `[embeddings].provider`.) The `Provider` interface is a single method,
 `Complete(ctx, Request) (Response, error)`, with streaming via the request's

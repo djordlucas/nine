@@ -12,8 +12,8 @@
 [![Status: experimental](https://img.shields.io/badge/status-experimental-orange.svg)](#project-status)
 [![GHCR](https://img.shields.io/badge/ghcr.io-djordlucas%2Fnine-blue?logo=github)](https://github.com/djordlucas/nine/pkgs/container/nine)
 
-Nine is a **self-hosted AI agent runtime in a single Go binary**: local models through Ollama
-or the hosted Mistral API, persistent SQLite state, a web UI and an OpenAPI-specified REST API,
+Nine is a **self-hosted AI agent runtime in a single Go binary**: local models through MLX
+(`mlx_lm.server`) or Ollama, or the hosted Mistral API, persistent SQLite state, a web UI and an OpenAPI-specified REST API,
 and tools from the binary's built-ins, plugins and MCP servers.
 Use Nine to research subjects, work on codebases, automate processes, experiment.
 Nine is developed against small models as a baseline.
@@ -119,8 +119,8 @@ make up        # or: build and run the runtime image; the web UI is at http://lo
 
 Nine reads its config from `$NINE_CONFIG`, `./nine.toml`, `/nine.toml`, then
 `~/.nine/nine.toml`, and creates its database on first run at `~/.nine/nine.db`. The repo's
-`nine.toml` is a development config and works as-is against a local Ollama; the published
-image's baked config is narrower. Configuration belongs to the operator — Nine cannot rewrite
+`nine.toml` is a development config and works as-is against a local `mlx_lm.server`; the
+published image's baked config is narrower. Configuration belongs to the operator — Nine cannot rewrite
 `nine.toml` at runtime.
 
 **`make ci` is the same gate CI runs.** GitHub Actions runs it on every push and pull
@@ -167,8 +167,8 @@ and `nine replay` read it back; `nine context` shows the session's current conte
 more (the wasm tool tier was removed, adr/modular_nine.md §9.10); a missing capability is an
 MCP server or user plugin the operator installs.
 
-**Local.** Built to run against a local model through Ollama, with a SQLite database; `mistral`
-is the hosted alternative when you want one ([configuration](docs/configuration.md#mistral)).
+**Local.** Built to run against a local model through MLX or Ollama, with a SQLite database;
+`mistral` is the hosted alternative when you want one ([configuration](docs/configuration.md#mistral)).
 Tested against `qwen3.5:4b`, `qwen3.5:9b`, `gemma4:e4b` and `gemma4:e2b` on a 16 GB M4
 ([model compatibility](docs/model-compatibility.md)).
 
@@ -310,7 +310,7 @@ What is still missing, and what is partially there: [docs/roadmap.md](docs/roadm
 | API auth is off until configured | The API supports a bearer token (`[api] auth_token`, `--auth-token`, `NINE_API_AUTH_TOKEN`) and TLS. Neither is on by default, and the published image binds `0.0.0.0` — set a token, or publish the port to loopback. Nine warns at startup when it binds a non-loopback address with no token. |
 | Single host | The daemon listens on a Unix socket, so every client runs on the same machine. |
 | One model at a time | No routing across models within a deployment. |
-| Ollama and Mistral only | Other providers are refused at startup rather than falling back. |
+| MLX, Ollama and Mistral only | Other providers are refused at startup rather than falling back. |
 | Small-model baseline | Behavior on large hosted models is unmeasured — [model compatibility](docs/model-compatibility.md). |
 | Interfaces change without notice | No stability guarantee and no support promise while the project is experimental. |
 | Low user mileage | Failure modes that only long runs, unusual hardware or an unfamiliar model turn up have not been hit yet. |

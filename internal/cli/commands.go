@@ -385,10 +385,10 @@ const boardUsage = "usage: nine board [list | show <id> | create <title> [spec] 
 // boardCommand runs `nine board …`; with no subcommand it lists
 // (adr/orchestrator-board.md §2.6).
 func (c *CLI) boardCommand(cfg *config.Config, args []string) error {
-	if len(args) == 0 || args[0] == "list" {
+	if len(args) == 0 || args[0] == "list" { //nolint:gosec // G602: guarded by the len(args) check
 		return c.Board(cfg)
 	}
-	switch args[0] {
+	switch args[0] { //nolint:gosec // G602: guarded by the len(args) check above
 	case "show":
 		if len(args) < 2 {
 			return fmt.Errorf("%s", boardUsage)
@@ -467,7 +467,7 @@ func boardEditFlags(rest []string) (map[string]string, bool, error) {
 
 // processCommand runs `nine process …`; with no subcommand it lists.
 func (c *CLI) processCommand(cfg *config.Config, args []string) error {
-	if len(args) == 0 || args[0] == "list" {
+	if len(args) == 0 || args[0] == "list" { //nolint:gosec // G602: guarded by the len(args) check
 		return c.Processes(cfg)
 	}
 	if len(args) < 2 {
@@ -541,7 +541,7 @@ func parseTurnFlag(args []string) (int, error) {
 	if len(args) == 0 {
 		return 0, nil
 	}
-	a := args[0]
+	a := args[0] //nolint:gosec // G602: guarded by the len(args) check above
 	switch {
 	case a == "--turn":
 		if len(args) < 2 {

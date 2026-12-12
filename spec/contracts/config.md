@@ -22,9 +22,9 @@ implementation **MUST** honor this order.
 
 ```toml
 [llm]
-provider        = "ollama"      # ollama (default) | mistral; anything else is refused at startup
-model           = "qwen3.5:4b"
-endpoint        = ""            # base URL; empty = http://localhost:11434
+provider        = "mlx"         # mlx (default) | ollama | mistral; anything else is refused at startup
+model           = "mlx-community/Qwen3.5-4B-4bit"
+endpoint        = ""            # base URL; empty = the provider's local default (mlx: http://localhost:8000/v1, ollama: http://localhost:11434)
 context_budget  = 4096          # tokens per assembled turn
 max_concurrent  = 1             # in-flight LLM requests (1 for local models)
 num_ctx         = 0             # model context window

@@ -162,8 +162,8 @@ puts a binary there, and a capability Nine does not implement itself arrives as 
 ### 2. Config
 
 The repo's `nine.toml` is the only config file, and it is written for exactly this
-layout — a local Ollama and plugins in `./dist/bin`. Running from the project root
-needs no edits; the database is created on first run at `~/.nine/nine.db`.
+layout — a local `mlx_lm.server` and plugins in `./dist/bin`. Running from the project
+root needs no edits; the database is created on first run at `~/.nine/nine.db`.
 
 To use it from anywhere, copy it to the global location and make the paths absolute:
 
@@ -175,20 +175,21 @@ cp nine.toml ~/.nine/nine.toml
 Nine searches `$NINE_CONFIG`, then `./nine.toml`, then `/nine.toml`, then
 `~/.nine/nine.toml`. See [Configuration](configuration.md) for all options.
 
-### 3. Pull a model and run
+### 3. Serve a model and run
 
 ```bash
-ollama pull qwen3.5:4b
+python -m mlx_lm.server --model mlx-community/Qwen3.5-4B-4bit
 ./dist/nine "Hello"
 ```
 
 The daemon starts automatically and stays running in the background.
 
-Ollama is the default backend and the one Nine is developed against; `mistral`
-is the other, for an OpenAI-compatible endpoint
-([configuration.md](configuration.md#mistral)). On a local model, pick one that
-can actually drive the agent loop: [Model compatibility](model-compatibility.md)
-records which models have been run and how they did.
+MLX (`mlx_lm.server`, Apple silicon) is the default backend and the one Nine is
+developed against; `ollama` is the other local backend and `mistral` a hosted,
+OpenAI-compatible endpoint ([configuration.md](configuration.md#llm-providers)).
+On a local model, pick one that can actually drive the agent loop:
+[Model compatibility](model-compatibility.md) records which models have been run
+and how they did.
 
 ---
 
