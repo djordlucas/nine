@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="720" viewBox="0 0 1000 720" font-family="monospace">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#444"/>
+    </marker>
+    <marker id="arrowBlue" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#1a5fb4"/>
+    </marker>
+  </defs>
+
+  <style>
+    .box { fill:#f8f8f8; stroke:#333; stroke-width:1.5; rx:6; }
+    .boxCgo { fill:#fdf3e3; stroke:#8a5a00; stroke-width:1.5; rx:6; }
+    .boxWasm { fill:#eef4fb; stroke:#1a5fb4; stroke-width:1.5; rx:6; }
+    .boxSide { fill:#f3f0fa; stroke:#5e35b1; stroke-width:1.5; rx:6; }
+    .title { font-size:14px; font-weight:bold; fill:#111; }
+    .label { font-size:11.5px; fill:#222; }
+    .small { font-size:10.5px; fill:#444; }
+    .edge { stroke:#444; stroke-width:1.5; fill:none; marker-end:url(#arrow); }
+    .edgeBlue { stroke:#1a5fb4; stroke-width:1.5; fill:none; marker-end:url(#arrowBlue); }
+  </style>
+
+  <text x="40" y="30" class="title" font-size="16">Nine — proposed Wasm architecture (one deployment mode)</text>
+
+  <!-- daemon -->
+  <rect x="40" y="50" width="580" height="170" class="box"/>
+  <text x="60" y="74" class="title">nine daemon — native pure-Go binary, no Wasm runtime linked in</text>
+  <text x="60" y="94" class="label">sole owner of: SQLite store · LLM queue · socket surface (wire protocol unchanged)</text>
+  <text x="60" y="112" class="label">dispatcher/tools · state &amp; HITL · event journal</text>
+  <text x="60" y="136" class="small">embedded data assets (go:embed):</text>
+  <rect x="60" y="144" width="250" height="30" fill="#fff" stroke="#666" rx="4"/>
+  <text x="70" y="163" class="small">runner binary (cgo/wasmtime) → temp file 0700</text>
+  <rect x="330" y="144" width="270" height="30" fill="#fff" stroke="#666" rx="4"/>
+  <text x="340" y="163" class="small">agent.wasm (dist/agent.wasm build artifact)</text>
+  <text x="60" y="200" class="small">spawn = "process" (default) · "goroutine" · "wasm" (new, gated on eval parity)</text>
+
+  <!-- spawn arrow daemon -> runner -->
+  <line x1="330" y1="220" x2="330" y2="300" class="edge"/>
+  <text x="345" y="245" class="small">spawns the one wasm-runner locally from the embedded binary;</text>
+  <text x="345" y="260" class="small">transport: local Unix socket, internal/protocol NDJSON</text>
+  <text x="345" y="275" class="small">runner supervised; crash ⇒ turns fail like a killed</text>
+  <text x="345" y="290" class="small">process child, daemon restarts + re-instantiates</text>
+
+  <!-- runner -->
+  <rect x="40" y="300" width="580" height="140" class="boxCgo"/>
+  <text x="60" y="324" class="title">wasm-runner — single local child process, the ONLY cgo artifact</text>
+  <text x="60" y="344" class="label">embeds wasmtime → hosts BOTH wasm modes; joins the trusted computing base;</text>
+  <text x="60" y="362" class="label">own RLIMIT_AS-style caps (hosts many instances in one address space);</text>
+  <text x="60" y="380" class="label">instances isolated by wasmtime (separate linear memories), trap kills one instance only</text>
+  <text x="60" y="404" class="small">stdio bridge per instance: protocol message ⇄ one line on module stdin/stdout</text>
+  <text x="60" y="422" class="small">[agents] max_memory_mb → per-instance linear-memory cap (per core module in a wasip2 component)</text>
+
+  <!-- runner -> modules -->
+  <line x1="200" y1="440" x2="200" y2="490" class="edge"/>
+  <line x1="460" y1="440" x2="460" y2="490" class="edge"/>
+
+  <!-- module wasip1 -->
+  <rect x="40" y="490" width="290" height="120" class="boxWasm"/>
+  <text x="55" y="514" class="title" font-size="12.5">agent module — GOOS=wasip1</text>
+  <text x="55" y="532" class="label">core module, one wasmtime instance per agent</text>
+  <text x="55" y="550" class="small">internal/agent loop + context builder,</text>
+  <text x="55" y="566" class="small">a client of the daemon only</text>
+  <text x="55" y="590" class="small">needs no SQLite / FS / network / fork</text>
+
+  <!-- module wasip2 -->
+  <rect x="370" y="490" width="290" height="120" class="boxWasm"/>
+  <text x="385" y="514" class="title" font-size="12.5">agent module — GOOS=wasip2</text>
+  <text x="385" y="532" class="label">component; wasi:cli wraps the SAME</text>
+  <text x="385" y="548" class="label">NDJSON-over-stdio protocol — transport</text>
+  <text x="385" y="564" class="label">does not differ per mode</text>
+  <text x="385" y="590" class="small">Go ≥1.24 toolchain (repo pins 1.27.4)</text>
+
+  <!-- modules -> daemon return path -->
+  <path d="M 620 550 L 660 550 L 660 135 L 620 135" class="edgeBlue"/>
+  <text x="672" y="150" class="small" fill="#1a5fb4">module → daemon (only client):</text>
+  <text x="672" y="166" class="small" fill="#1a5fb4">LLM via daemon-side queue · tools via</text>
+  <text x="672" y="182" class="small" fill="#1a5fb4">dispatcher · state/HITL via wire protocol ·</text>
+  <text x="672" y="198" class="small" fill="#1a5fb4">events to journal — daemon stays sole store owner</text>
+
+  <!-- go_run side panel -->
+  <rect x="700" y="230" width="280" height="200" class="boxSide"/>
+  <text x="715" y="254" class="title" font-size="12.5">go_run — model-written Go (P4, gated)</text>
+  <text x="715" y="274" class="small">1. model writes Go source</text>
+  <text x="715" y="290" class="small">2. compile_go → wasm via Go toolset MCP</text>
+  <text x="715" y="304" class="small">   plugin ([[mcp.server]], own hardened</text>
+  <text x="715" y="318" class="small">   container; toolchain stays out of image)</text>
+  <text x="715" y="334" class="small">3. wasm bytes inline (base64) → daemon →</text>
+  <text x="715" y="348" class="small">   runner: wasmtime, no FS/network (optional</text>
+  <text x="715" y="362" class="small">   preopened workspace dir); ephemeral, never</text>
+  <text x="715" y="376" class="small">   persisted</text>
+  <text x="715" y="392" class="small">4. stdout/exit status → tool result</text>
+  <text x="715" y="416" class="small">off unless granted (capability-grant pattern)</text>
+  <line x1="700" y1="330" x2="620" y2="370" class="edge"/>
+
+  <!-- plugin artifact dir -->
+  <rect x="700" y="460" width="280" height="90" class="boxSide"/>
+  <text x="715" y="484" class="title" font-size="12.5">Wasm plugin tier (P3)</text>
+  <text x="715" y="504" class="small">operator-supplied modules in a configured</text>
+  <text x="715" y="520" class="small">artifact directory (like [plugins].user_dir),</text>
+  <text x="715" y="536" class="small">addressed by content hash, wasip1 or wasip2,</text>
+  <line x1="700" y1="505" x2="620" y2="380" class="edge"/>
+
+  <!-- footer -->
+  <text x="40" y="660" class="small">Hard rule: the daemon never runs a Wasm runtime in its own process — all Wasm execution happens in the one wasm-runner child.</text>
+  <text x="40" y="678" class="small">One deployment mode: local spawn only; no remote/standalone runner. WASI 0.2 stable surface; 0.3 when stable (wasmtime adds host functions to the same runner).</text>
+  <text x="40" y="696" class="small">"process" remains the default until spawn="wasm" passes the eval gate (adr/agent-processes.md P1/Q2).</text>
+</svg>
