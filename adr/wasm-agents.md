@@ -182,6 +182,32 @@ alternative if modules grow large.
 4. **P4 — model-written Go:** the Go toolset MCP plugin (separate hardened container) plus
    the gated `go_run` tool; execution happens in the runner, never in the daemon process.
 
+## 7. Evals and UI coverage
+
+**Evals** (harness: `docs/evals.md`, Track R replay + Track L live). The whole matrix runs in
+wasm mode via `NINE_EVAL_AGENTS_SPAWN=wasm`, and per-case via `session.config` `agents.spawn` —
+both already honored by the harness. Coverage:
+
+- **Parity gate:** the same case set that passed for `spawn = "process"` must pass with
+  `spawn = "wasm"` (the P1/Q2 gate); the wasm arm runs as a matrix arm beside it.
+- **Wasm-specific cases:** instantiation latency and per-RPC overhead measured per case against
+  the process arm; `agents.max_memory_mb` kills the module instance, never the daemon or
+  runner (journal records the failed turn, runner restarts); a trapped module fails its turn
+  and the runner survives; wasip1 and wasip2 artifacts pass the same cases.
+- **Tool-surface parity:** `tools_all_of`/`tools_none_of` plus `side_effects.journal` over the
+  module's own agent id (the harness resolves `"sub"` to the spawned child) prove the full
+  dispatcher surface — built-ins, `shell`, `mcp:<name>` tools — is reachable from a module.
+- **`go_run` gating:** absent unless granted (`tools_none_of` by default), compile→run happy
+  path, and sandbox assertions that the module gets no FS/network beyond the optional preopened
+  workspace directory.
+- **Wasm plugin tier:** a manifest `wasm` artifact dispatches through the same plugin protocol.
+
+**UI** (`docs/web-ui.md`): a wasm-mode agent is covered by the existing Processes/goals views —
+state controls and the live read-only Watch view of the module's turns and tool calls, same as
+a process child. The wasm-runner itself appears as a supervised daemon child with
+running/failing state (Retry/Stop) and a restart count. The Tools/Plugins roster lists the Wasm
+plugin tier beside process plugins, and the read-only config view shows `agents.spawn` as today.
+
 ## Limits
 
 - WASI has no Unix sockets, so every cross-boundary call pays a daemon↔runner plus
