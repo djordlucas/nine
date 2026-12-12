@@ -386,7 +386,7 @@ pass fraction ≥ `pass_threshold`. Everything in §1–§3 applies. Requirement
   run is **lost**, not truncated — see below.
 - **Context window**: live runs give Ollama a 16384-token window
   (`NINE_EVAL_NUM_CTX` overrides it), and nine assembles each turn within that window
-  less the 2048-token reply cap. A turn's first prompt is ~7,000–8,000 tokens, almost
+  less the 8192-token reply cap. A turn's first prompt is ~7,000–8,000 tokens, almost
   all of it the ~50 tool schemas, so a smaller window leaves the model no room to
   reply and Ollama drops the start of longer prompts.
 - **Progress is reported per case**, as each verdict lands:
