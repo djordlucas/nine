@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	charm.land/glamour/v2 v2.1.0
 	github.com/BurntSushi/toml v1.6.0
-	github.com/coder/websocket v1.8.15
+	github.com/coder/websocket v1.8.16
 	github.com/getkin/kin-openapi v0.153.0
 	github.com/mark3labs/mcp-go v1.7.0
 	github.com/oapi-codegen/nethttp-middleware v1.3.1
