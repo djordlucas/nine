@@ -81,6 +81,8 @@ agent module (GOOS=wasip1 core module or GOOS=wasip2 component; one wasmtime ins
   └─ per agent) — internal/agent loop + context builder, a client of the daemon only
 ```
 
+![Proposed Wasm architecture — daemon, wasm-runner and module instances](img/wasm-agents-arch.svg)
+
 Because a module is a pure client of the daemon, the runner moves no authority: tools,
 state, HITL and the LLM queue still go through the daemon. The costs are the
 daemon↔runner Unix-socket transport and the runner's lifecycle, plus one trust note:
