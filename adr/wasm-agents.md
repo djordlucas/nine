@@ -98,6 +98,10 @@ it can drive the daemon as an agent, so it is protected like the daemon itself.
   artifact, built separately and embedded into `nine` as a data asset. The daemon and
   the Nine image stay pure Go (`modernc.org/sqlite` for exactly the same reason: nothing
   native in the binary).
+- **WASI 0.3 is not a target yet**: async I/O and threads are still unstable, so the runner
+  pins to the stable 0.2 surface. When 0.3 stabilizes, wasmtime adds its host functions to
+  the same runner — the single-runner design needs no change, and the per-instance
+  single-threaded limit can then be revisited.
 - **wazero is not used**: it implements wasip1 only and upstream defers the component model,
   so it cannot host wasip2 artifacts — and one runner, not a shim plus a service, is the
   shape (see §5).
@@ -168,8 +172,8 @@ alternative if modules grow large.
 - WASI has no Unix sockets, so every cross-boundary call pays a daemon↔runner plus
   stdio/serialization hop; the wire format is unchanged but the transports at the edges
   are new.
-- One module instance is single-threaded; a loop that needs internal parallelism must fan
-  out through the daemon instead.
+- One module instance is single-threaded (until WASI 0.3 async/threads land); a loop that
+  needs internal parallelism must fan out through the daemon instead.
 - A trapped module leaves no stack trace in the host log — the journal carries the turn,
   not the panic.
 - The runner adds a daemon↔runner transport (shared Unix socket or authenticated HTTP),
