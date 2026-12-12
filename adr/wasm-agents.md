@@ -6,23 +6,28 @@
 · **Amends:** nothing yet — `[agents] spawn` gains a third value when this ships
 
 **Proposal.** Run agent loops and tool/plugin code as **Wasm modules** — compiled with the
-**regular Go compiler** (`GOOS=wasip1 GOARCH=wasm go build`), executed by **wazero** in a
-native host that is **never the daemon process**. The daemon stays native and remains the
+**regular Go compiler** (`GOOS=wasip1 GOARCH=wasm go build` for core modules,
+`GOOS=wasip2` for components), executed by **one standalone wasm-runner** that supports
+**both modes** and is **never the daemon process**. The daemon stays native and remains the
 single owner of the SQLite store, the LLM queue and the socket surface. Concretely, four
 additions:
 
 1. a third `[agents] spawn = "wasm"` mode beside `"process"` and `"goroutine"`;
 2. a Wasm artifact tier for plugins, behind the existing dispatcher protocol;
-3. a standalone **wasm-runner** service the daemon dials, hosting many module instances
-   (optional topology; may live in its own container or on another host — the default is a
-   per-agent shim the daemon spawns);
+3. the **wasm-runner**: a single service the daemon spawns and dials, hosting all module
+   instances — wasip1 core modules and wasip2 components alike (it may live in its own
+   container or on another host);
 4. a gated `go_run` tool so a model can **write Go code, compile it to Wasm, and run it
    sandboxed** — compilation delegated to an optional **Go toolset MCP plugin**, so the
    toolchain never enters the Nine image.
 
-**Hard rule: the daemon never embeds wazero.** Wasm execution happens only in a shim child
-or the runner service. A wazero trap is contained, but the memory and CPU burn of a
-hosted module must not land in the daemon process — interactive turns share it.
+**Hard rule: the daemon never runs a Wasm runtime in its own process.** All Wasm execution
+happens in the one wasm-runner child. The runner embeds wasmtime (via cgo), so the native
+runtime is confined to that single artifact: its built binary is **embedded in the `nine`
+binary as a data asset (`go:embed`)** and materialized to a temp file when spawned — the
+daemon links no Wasm runtime and stays a pure-Go binary. A trap is contained in the runner,
+but the memory and CPU burn of a hosted module must not land in the daemon process —
+interactive turns share it.
 
 ---
 
@@ -33,8 +38,8 @@ child is **only a client of the daemon's surface**. LLM calls go through the dae
 queue, tool calls through the dispatcher, state and HITL through the wire protocol, events
 to the journal. Even today's in-process mode runs "a pure loop with all state through the
 daemon socket." An agent therefore needs no SQLite, no filesystem, no network and no
-process spawning of its own — exactly the surface wasip1 offers (stdio, linear memory, no
-sockets, no FS without preopened dirs).
+process spawning of its own — exactly the surface WASI offers (stdio, linear memory, no
+sockets, no FS without preopened dirs; the same capabilities as typed imports on wasip2).
 
 Tools fit the same shape: plugins already run as isolated child processes speaking
 newline-delimited JSON over a socket (`NINE_PLUGIN_SOCKET`), so a Wasm module can replace
@@ -44,52 +49,58 @@ the child process behind the same protocol.
 
 The agent module is Nine's own code — `internal/agent` + context builder — compiled to
 Wasm as a build artifact (`dist/agent.wasm`, produced by `GOOS=wasip1 GOARCH=wasm go
-build` in `make build`), loaded by the host. `[agents] max_memory_mb` maps from
-`RLIMIT_AS` on the process to the wazero instance's linear-memory cap; the limit semantics
-are unchanged.
+build` — or `GOOS=wasip2` for a component — in `make build`). Storage: the module is
+**embedded in the `nine` binary via `go:embed`** (the same mechanism as the runner
+binary), so agent-loop Wasm ships with the release and needs no store, registry or
+filesystem lookup; the daemon materializes it for the runner at spawn. Model-written
+`go_run` artifacts are ephemeral — passed inline over the daemon↔runner transport and
+never persisted — and operator-supplied Wasm plugins live in a configured artifact
+directory (like `[plugins].user_dir`), addressed by content hash. `[agents] max_memory_mb`
+maps from `RLIMIT_AS` on the process to the instance's linear-memory cap; the limit
+semantics are unchanged.
 
-Default topology — a shim per agent, spawned and supervised by the daemon:
-
-```text
-daemon (native Go binary — no wazero inside)
-  │  Unix socket, internal/protocol NDJSON          — unchanged wire format
-  ▼
-agent shim (thin native host, one per agent, daemon-spawned)
-  │  bridges the daemon's NDJSON socket to the module's stdio:
-  │  each protocol message becomes one line on the module's stdin,
-  │  each module stdout line becomes one protocol message
-  ▼
-agent module (GOOS=wasip1 wasm, wazero instance)
-  └── internal/agent loop + context builder, talking to the daemon as its only client
-```
-
-Optional topology — a standalone runner service the daemon dials, hosting many instances:
+Single topology — one wasm-runner, spawned and supervised by the daemon, hosting every
+module instance:
 
 ```text
-daemon ──dial──▶ wasm-runner (own process/container, possibly another host)
-                    │  wazero pool: one module instance per agent
-                    └─ each module is still only a client of the daemon's surface
+daemon (native pure-Go binary — no Wasm runtime linked in)
+  │  spawns the runner from the embedded built binary; transport: shared Unix socket
+  │  (via volume) or authenticated HTTP; wire format unchanged
+  ▼
+wasm-runner (standalone service, own process/container/host — the only cgo artifact:
+             embeds wasmtime, hosts both wasip1 core modules and wasip2 components)
+  │  stdio bridge per instance: each protocol message becomes one line on the module's
+  │  stdin, each module stdout line becomes one protocol message
+  ▼
+agent module (GOOS=wasip1 core module or GOOS=wasip2 component; one wasmtime instance
+  └─ per agent) — internal/agent loop + context builder, a client of the daemon only
 ```
 
-Because a module is a pure client of the daemon, moving execution to the runner moves no
-authority: tools, state, HITL and the LLM queue still go through the daemon. The costs are
-a new daemon↔runner transport (shared Unix socket via volume, or authenticated HTTP), the
-runner's lifecycle, and one trust note: **the runner joins the trusted computing base** —
+Because a module is a pure client of the daemon, the runner moves no authority: tools,
+state, HITL and the LLM queue still go through the daemon. The costs are the
+daemon↔runner transport (shared Unix socket via volume, or authenticated HTTP) and the
+runner's lifecycle, plus one trust note: **the runner joins the trusted computing base** —
 it can drive the daemon as an agent, so it is protected like the daemon itself.
 
 | Concern | OS process (today) | Wasm module (this proposal) |
 |---------|--------------------|------------------------------|
-| Isolation | kernel: process, `RLIMIT_AS` (`[agents] max_memory_mb`) | wazero instance: capped linear memory, trap kills the instance only |
-| Transport | Unix socket | socket ↔ stdio bridge in the host shim |
+| Isolation | kernel: process, `RLIMIT_AS` (`[agents] max_memory_mb`) | wasmtime instance: capped memory / component sandbox, a trap kills the instance only |
+| Transport | Unix socket | daemon↔runner socket/HTTP, then runner↔module stdio |
 | Spawn cost | `exec` + full binary | instantiate a module (cheaper; still one instance per agent) |
 | Concurrency | OS threads | single-threaded per instance — fine: one loop per instance, sub-agents spawn via the daemon |
 | Observability | stack traces, `ps` | journal over the socket survives; panics become traps |
 
-## 3. wazero and the regular Go compiler
+## 3. wasmtime in the one runner, regular Go compiler
 
-- **wazero** is pure Go with no cgo, matching the project's existing stance
-  (`modernc.org/sqlite` for exactly the same reason: nothing native in the binary). It
-  embeds into the host shim with no external runtime dependency and supports wasip1.
+- **wasmtime** is the runtime because it executes **both wasm modes** — wasip1 core modules
+  and wasip2 components (`GOOS=wasip2`, available since Go 1.24; the repo pins 1.27.4).
+  Its Go bindings are cgo, so it is linked into the **runner binary only** — the one cgo
+  artifact, built separately and embedded into `nine` as a data asset. The daemon and
+  the Nine image stay pure Go (`modernc.org/sqlite` for exactly the same reason: nothing
+  native in the binary).
+- **wazero is not used**: it implements wasip1 only and upstream defers the component model,
+  so it cannot host wasip2 artifacts — and one runner, not a shim plus a service, is the
+  shape (see §5).
 - **Regular `go` compiler over TinyGo**: the agent package tree (`internal/agent`, the
   context builder, the protocol types) is large and reflect/`encoding/json`-heavy;
   TinyGo compatibility there is a risk to verify, not assume. Module size matters less
@@ -103,17 +114,17 @@ A new sandboxed tool (name TBD, e.g. `go_run`) lets the agent run code it wrote.
 1. the agent writes a Go program;
 2. a narrow `compile_go(source) → wasm` tool — served by an optional **Go toolset MCP
    plugin** (`[[mcp.server]]`, the same mechanism as browser automation in
-   `docs/browser.md`) — compiles it to wasip1 Wasm in the plugin's own process/container,
+   `docs/browser.md`) — compiles it to Wasm (a wasip1 core module or a wasip2 component) in the plugin's own process/container,
    so the toolchain never enters the Nine image and a bursty `go build` cannot starve or
    reach the daemon (plugin container: own memory cap, no network);
-3. the daemon hands the Wasm bytes to the **wasm-runner (or a shim) — never the daemon
-   process** — which executes them under wazero with **no filesystem or network
+3. the daemon hands the Wasm bytes to the **wasm-runner — never the daemon
+   process** — which executes them under wasmtime with **no filesystem or network
    capabilities** (optionally a preopened, workspace-scoped directory);
 4. stdout/exit status come back as the tool result.
 
 Compilation and execution are deliberately split across two processes: the plugin holds
 the toolchain, the runner holds the sandbox. The trust boundary is model → MCP tool →
-Wasm bytes → wazero sandbox. This is the sanctioned way for a model to run code it wrote —
+Wasm bytes → wasmtime sandbox. This is the sanctioned way for a model to run code it wrote —
 today a delegation that needs real computation has no safe path (`adr/coded-sub-agents.md`
 runs written programs as child processes, which requires the program to be native or a
 script with an interpreter present). Gating follows the existing capability-grant pattern
@@ -128,41 +139,46 @@ alternative if modules grow large.
 | Alternative | Verdict |
 |-------------|---------|
 | TinyGo-compiled modules | Deferred: compatibility risk on the agent tree; revisit for size-sensitive plugin modules |
+| Per-agent shim child (wazero) plus a separate runner service | Rejected: one runner hosting both wasm modes is simpler to secure, evaluate and deploy, and confines the cgo runtime to a single embedded artifact |
+| wazero everywhere (wasip1 only) | Rejected: wazero has no component-model support, so wasip2 artifacts cannot run |
 | Status quo (`spawn = "process"`) | Stays the default until the wasm mode passes the same eval gate the process mode passed (adr/agent-processes.md P1/Q2); not replaced by this note |
 | `spawn = "goroutine"` | Weakest isolation; remains for in-process debugging |
-| Full-runtime Wasm (daemon in Wasm too) | Rejected: wasip1 has no Unix sockets, modernc SQLite is impractical in Wasm, and subprocess supervision disappears — the daemon stays native |
+| Full-runtime Wasm (daemon in Wasm too) | Rejected: WASI has no Unix sockets, modernc SQLite is impractical in Wasm, and subprocess supervision disappears — the daemon stays native |
 | Store as a separate process, shared by daemon and runners | Rejected: breaks the single-writer/single-owner invariant (`adr/agent-processes.md` chose "call the daemon that owns the store" deliberately). `modernc.org/sqlite` has no server mode, so a store process means writing a networked DB — the architecture Nine migrated away from (PostgreSQL → single-file SQLite) — and puts a storage RPC on every turn's journal/context path. Sharing stays routed through the daemon's wire protocol: the daemon remains the single store owner and, for remote runners, the store gateway |
 
 ## 6. Phasing
 
-1. **P1 — spike:** prove `internal/agent` + context builder compile under
-   `GOOS=wasip1 GOARCH=wasm go build` and run under wazero (known risk: reflect-heavy
-   deps in the tree); measure module size and the per-RPC overhead of the
-   socket↔stdio bridge against `"process"` on the same turns.
-2. **P2 — `spawn = "wasm"`:** host shim, the config value and its env override, parity
+1. **P1 — spike:** prove `internal/agent` + context builder compile under both
+   `GOOS=wasip1 GOARCH=wasm go build` and `GOOS=wasip2` (known risk: reflect-heavy
+   deps in the tree) and run under wasmtime in the runner; measure module size and the
+   per-RPC overhead of the daemon↔runner↔stdio path against `"process"` on the same turns.
+2. **P2 — `spawn = "wasm"`:** the wasm-runner (spawned from the embedded built binary;
+   dialable when deployed standalone), the config value and its env override, parity
    with `"process"` in the eval harness (the P1/Q2 gate from `adr/agent-processes.md`);
    `docs/` + `spec/contracts/config.md` updated when it ships (spawn mode is a config
    contract).
-3. **P3 — Wasm plugin tier + standalone runner:** plugin manifest gains a `wasm` artifact
-   type, and the shim generalizes into a dialable `nine wasm-runner` service for operators
-   who want agents off the daemon host (own container/host, own limits).
+3. **P3 — Wasm plugin tier:** the plugin manifest gains a `wasm` artifact type (wasip1 or
+   wasip2), executed by the same single runner for operators who want agents off the
+   daemon host (own container/host, own limits).
 4. **P4 — model-written Go:** the Go toolset MCP plugin (separate hardened container) plus
-   the gated `go_run` tool; execution happens in the runner or a shim, never in the
-   daemon process.
+   the gated `go_run` tool; execution happens in the runner, never in the daemon process.
 
 ## Limits
 
-- wasip1 has no Unix sockets, so every cross-boundary call pays a stdio/serialization hop;
-  the wire format is unchanged but the transport at the edge is new.
+- WASI has no Unix sockets, so every cross-boundary call pays a daemon↔runner plus
+  stdio/serialization hop; the wire format is unchanged but the transports at the edges
+  are new.
 - One module instance is single-threaded; a loop that needs internal parallelism must fan
   out through the daemon instead.
 - A trapped module leaves no stack trace in the host log — the journal carries the turn,
   not the panic.
-- The standalone runner adds a daemon↔runner transport (shared Unix socket or
-  authenticated HTTP), lifecycle management, and joins the trusted computing base — it can
-  drive the daemon as an agent and is protected like the daemon.
+- The runner adds a daemon↔runner transport (shared Unix socket or authenticated HTTP),
+  lifecycle management, and joins the trusted computing base — it can drive the daemon as an
+  agent and is protected like the daemon. It is also the **only cgo artifact** (wasmtime):
+  its built binary is embedded in `nine` as a data asset and spawned as a child, so the
+  daemon links no Wasm runtime and the Nine image stays pure Go.
 - The Go toolset plugin container still needs hardening (no network, read-only filesystem,
-  memory cap); the sandbox guarantee comes from wazero in the runner, not from the plugin.
+  memory cap); the sandbox guarantee comes from wasmtime in the runner, not from the plugin.
   Compile latency (seconds) is inherent to the gated tool.
 - Nothing here changes the default: `"process"` remains what ships until P2 passes the
   eval gate.
