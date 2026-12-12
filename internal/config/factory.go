@@ -448,7 +448,7 @@ func (cfg *Config) HITLTimeout() time.Duration {
 }
 
 // DefaultMaxReplyTokens is the reply cap when [llm] max_tokens is unset.
-const DefaultMaxReplyTokens = 2048
+const DefaultMaxReplyTokens = 8192
 
 // MaxReplyTokens returns the effective cap on the tokens one reply may
 // generate: [llm] max_tokens, or DefaultMaxReplyTokens when unset.

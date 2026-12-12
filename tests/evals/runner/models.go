@@ -138,7 +138,7 @@ func EvalNumCtx() int {
 // EvalContextBudget is the context budget nine assembles a live turn within:
 // the window, less the default reply cap, so nine trims history itself instead
 // of Ollama silently truncating the prompt.
-func EvalContextBudget() int { return EvalNumCtx() - 2048 }
+func EvalContextBudget() int { return EvalNumCtx() - 8192 }
 
 // EvalEmbedder builds the embedder the live harness uses so semantic-memory and
 // related-session/tool-ranking features are exercised as in production (else those

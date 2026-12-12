@@ -1291,7 +1291,7 @@ func (f *AgentBuilder) trackSubAgent(id, description, role string) (remove func(
 
 // defaultMaxReplyTokens is the reply cap when LoopConfig.MaxTokens is unset;
 // it matches config.DefaultMaxReplyTokens.
-const defaultMaxReplyTokens = 2048
+const defaultMaxReplyTokens = 8192
 
 func (lc LoopConfig) maxReplyTokens() int {
 	if lc.MaxTokens > 0 {
