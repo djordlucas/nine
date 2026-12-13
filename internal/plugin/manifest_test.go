@@ -93,3 +93,42 @@ func TestDiscoverPluginsAbsentDir(t *testing.T) {
 		t.Errorf("absent dir should yield nil, got %v", got)
 	}
 }
+
+func TestLoadManifestWasm(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	wasmFile := write("plug.wasm", "wasm-bytes")
+	_ = wasmFile
+
+	// wasm artifact instead of entrypoint
+	m, err := LoadManifest(write("a.toml", "name=\"a\"\nwasm=\"./plug.wasm\"\n"))
+	if err != nil {
+		t.Fatalf("wasm manifest rejected: %v", err)
+	}
+	if m.Wasm != "./plug.wasm" || m.Format != "wasip1" {
+		t.Fatalf("wasm manifest: %+v", m)
+	}
+	// explicit wasip2
+	m, err = LoadManifest(write("b.toml", "name=\"b\"\nwasm=\"./plug.wasm\"\nformat=\"wasip2\"\n"))
+	if err != nil || m.Format != "wasip2" {
+		t.Fatalf("wasip2 manifest: %+v err=%v", m, err)
+	}
+	// both entrypoint and wasm is an error
+	if _, err := LoadManifest(write("c.toml", "name=\"c\"\nentrypoint=\"./a\"\nwasm=\"./plug.wasm\"\n")); err == nil {
+		t.Fatal("entrypoint+wasm accepted")
+	}
+	// neither is an error
+	if _, err := LoadManifest(write("d.toml", "name=\"d\"\n")); err == nil {
+		t.Fatal("no entrypoint/wasm accepted")
+	}
+	// bad format
+	if _, err := LoadManifest(write("e.toml", "name=\"e\"\nwasm=\"./plug.wasm\"\nformat=\"wasip3\"\n")); err == nil {
+		t.Fatal("format=wasip3 accepted")
+	}
+}

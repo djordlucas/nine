@@ -205,9 +205,14 @@ absent disables the feature; it is purely additive and never touches built-ins.
 
 - **Sidecar-manifest layout.** A user plugin is a pre-built executable beside a
   `<name>.toml` manifest declaring `name` and `entrypoint` (resolved relative to
-  the manifest). The manifest is a **gate**: a binary with no manifest beside it
-  **MUST NOT** be executed. The manifest declares intent only — the tool list is
-  authoritatively `plugin.describe` (R-PLUG.1), not the manifest.
+  the manifest), or — for a Wasm plugin (adr/wasm-agents.md P3) — `wasm` (the
+  module path, relative to the manifest) plus `format = "wasip1"|"wasip2"`;
+  exactly one of `entrypoint`/`wasm` must be set. The manifest is a **gate**: a
+  binary with no manifest beside it **MUST NOT** be executed. The manifest
+  declares intent only — the tool list is authoritatively `plugin.describe`
+  (R-PLUG.1), not the manifest. A wasm-artifact plugin is hosted by the
+  wasm-runner (one wasmtime instance, module stdio bridged to the plugin's Unix
+  socket) instead of being exec'd; its MCP handshake is identical.
 - **Load sequence**, per manifest, in deterministic name order: (1) a malformed
   manifest or missing binary is skipped without executing anything; (2) the binary
   is started and **MUST** pass the R-PLUG.1 handshake and R-PLUG.3 protocol-version
