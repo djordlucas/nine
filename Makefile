@@ -38,6 +38,13 @@ build:
 # Wasm artifacts for the agent loop (adr/wasm-agents.md). wasip1 is built with the
 # regular Go compiler; wasip2 components need TinyGo (stock Go has no wasip2
 # target) and its bundled WASI p2 WIT deps. TINYGO overrides the tinygo binary.
+# Release build with the wasm assets embedded in the nine binary
+# (adr/wasm-agents.md): run build-wasm + build-runner first, then this.
+build-wasmassets:
+	@mkdir -p internal/wasmassets/assets
+	cp $(DIST)/nine-wasm-runner $(DIST)/agent-wasip1.wasm $(DIST)/agent-wasip2.wasm internal/wasmassets/assets/
+	$(GO) build -tags wasmassets $(GOFLAGS) $(LDFLAGS) -o $(DIST)/$(BINARY) $(CMD)
+
 # The wasm-runner child binary (adr/wasm-agents.md): the one cgo artifact,
 # linking libwasmtime. Kept in its own module so the daemon stays pure Go.
 # Needs libwasmtime (brew install wasmtime).

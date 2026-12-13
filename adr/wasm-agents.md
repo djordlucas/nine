@@ -8,7 +8,9 @@
 **Proposal.** Run agent loops and tool/plugin code as **Wasm modules** — wasip1 core
 modules compiled with the **regular Go compiler** (`GOOS=wasip1 GOARCH=wasm go build`),
 wasip2 components compiled with **TinyGo** (`tinygo build -target=wasip2`; stock Go has no
-wasip2 target) — executed by **one wasm-runner child process** that supports
+wasip2 target; measured 2026-12-12: the spike module instantiates+runs in ~70 ms wasip1 /
+~30 ms wasip2 cold under wasmtime on an M-series Mac) — executed by **one wasm-runner
+child process** that supports
 **both modes** and is **never the daemon process**. The daemon stays native and remains the
 single owner of the SQLite store, the LLM queue and the socket surface. Concretely, four
 additions:

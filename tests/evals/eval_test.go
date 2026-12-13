@@ -148,11 +148,14 @@ func TestLiveMatrix(t *testing.T) {
 	// NINE_EVAL_AGENTS_SPAWN=process runs the whole matrix with the harness's
 	// session.config "agents.spawn" set to "process" — sub-agents spawn as
 	// `nine agent-worker` child processes (adr/agent-processes.md) instead of
-	// in-process goroutines. A case's own session.config "agents.spawn" wins.
-	// Needs NINE_BINARY: the child is exec'd from it.
+	// in-process goroutines. "wasm" spawns them as Wasm modules in the
+	// wasm-runner child (adr/wasm-agents.md; needs NINE_BINARY plus the runner
+	// and agent module next to it, or a -tags wasmassets build). A case's own
+	// session.config "agents.spawn" wins. Needs NINE_BINARY: the child is
+	// exec'd from it.
 	if v := os.Getenv("NINE_EVAL_AGENTS_SPAWN"); v != "" {
-		if v != "goroutine" && v != "process" {
-			t.Fatalf("NINE_EVAL_AGENTS_SPAWN=%q: want goroutine or process", v)
+		if v != "goroutine" && v != "process" && v != "wasm" {
+			t.Fatalf("NINE_EVAL_AGENTS_SPAWN=%q: want goroutine, process or wasm", v)
 		}
 		for _, c := range cases {
 			if _, ok := c.Session.Config["agents.spawn"]; ok {

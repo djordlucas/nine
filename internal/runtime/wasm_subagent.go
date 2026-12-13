@@ -15,7 +15,13 @@ import (
 
 	"nine/internal/agent"
 	"nine/internal/proc"
+	"nine/internal/wasmassets"
 )
+
+func fileExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
 
 // runSubAgentWasm runs one sub-agent loop as a Wasm module inside the
 // wasm-runner child (adr/wasm-agents.md, spawn = "wasm"). The daemon execs the
@@ -29,30 +35,72 @@ func (f *AgentBuilder) runSubAgentWasm(ctx context.Context, parentID, task, subI
 	}
 	sp := *spPtr
 
+	// Resolution order: configured path, then next to the nine binary, then
+	// the assets embedded at build time (wasmassets tag) — the runner binary
+	// is materialized to a 0700 temp file, removed on shutdown
+	// (adr/wasm-agents.md).
 	runnerBin := f.cfg.wasmRunnerBin
+	runnerCleanup := ""
 	if runnerBin == "" {
-		exe, err := os.Executable()
-		if err != nil {
-			return agent.SubAgentResult{Task: task, Err: err}, true
+		if exe, err := os.Executable(); err == nil {
+			runnerBin = filepath.Join(filepath.Dir(exe), "nine-wasm-runner")
 		}
-		runnerBin = filepath.Join(filepath.Dir(exe), "nine-wasm-runner")
 	}
-	modulePath := f.cfg.wasmAgentModule
-	if modulePath == "" {
-		exe, err := os.Executable()
-		if err != nil {
-			return agent.SubAgentResult{Task: task, Err: err}, true
+	if runnerBin == "" || !fileExists(runnerBin) {
+		if embedded := wasmassets.RunnerBinary(); embedded != nil {
+			tmp, err := os.CreateTemp("", "nine-wasm-runner-*")
+			if err != nil {
+				return agent.SubAgentResult{Task: task, Err: err}, true
+			}
+			if _, err := tmp.Write(embedded); err != nil {
+				tmp.Close()
+				os.Remove(tmp.Name())
+				return agent.SubAgentResult{Task: task, Err: err}, true
+			}
+			tmp.Close()
+			os.Chmod(tmp.Name(), 0o700) //nolint:errcheck
+			runnerBin = tmp.Name()
+			runnerCleanup = tmp.Name()
 		}
-		modulePath = filepath.Join(filepath.Dir(exe), "agent-wasip1.wasm")
 	}
-	moduleBytes, err := os.ReadFile(modulePath) //nolint:gosec // operator-configured path
-	if err != nil {
-		return agent.SubAgentResult{Task: task, Err: fmt.Errorf("read wasm agent module: %w", err)}, true
+	if runnerBin == "" || !fileExists(runnerBin) {
+		return agent.SubAgentResult{Task: task, Err: errors.New("wasm-runner binary not found (set NINE_WASM_RUNNER_BIN or build with -tags wasmassets)")}, true
 	}
+
+	var moduleBytes []byte
 	format := "wasip1"
-	if strings.HasSuffix(modulePath, "wasip2.wasm") {
-		format = "wasip2"
+	if f.cfg.wasmAgentModule != "" {
+		b, err := os.ReadFile(f.cfg.wasmAgentModule) //nolint:gosec // operator-configured path
+		if err != nil {
+			return agent.SubAgentResult{Task: task, Err: fmt.Errorf("read wasm agent module: %w", err)}, true
+		}
+		moduleBytes = b
+		if strings.HasSuffix(f.cfg.wasmAgentModule, "wasip2.wasm") {
+			format = "wasip2"
+		}
+	} else if exe, err := os.Executable(); err == nil {
+		for _, name := range []string{"agent-wasip2.wasm", "agent-wasip1.wasm"} {
+			p := filepath.Join(filepath.Dir(exe), name)
+			if b, err := os.ReadFile(p); err == nil {
+				moduleBytes = b
+				format = strings.TrimSuffix(name, ".wasm")
+				break
+			}
+		}
 	}
+	if moduleBytes == nil {
+		if b, f2 := wasmassets.AgentModule(); b != nil {
+			moduleBytes, format = b, f2
+		}
+	}
+	if moduleBytes == nil {
+		return agent.SubAgentResult{Task: task, Err: errors.New("wasm agent module not found (set NINE_WASM_AGENT_MODULE or build with -tags wasmassets)")}, true
+	}
+	defer func() {
+		if runnerCleanup != "" {
+			os.Remove(runnerCleanup) //nolint:errcheck
+		}
+	}()
 
 	cmd := exec.Command(runnerBin, "--socket", sp.SocketPath(), "--agent-id", subID, "--role", leaf.Name, "--parent", parentID) //nolint:gosec // operator-configured runner
 	stdin, err := cmd.StdinPipe()
