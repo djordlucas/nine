@@ -494,6 +494,9 @@ func (h *Harness) start(ctx context.Context, c *Case, provider llm.Provider) (lv
 		// spawn = "process" each sub-agent runs as a `nine agent-worker` child
 		// process instead of an in-process goroutine.
 		SpawnAgentsAsProcess: spawnAgentsAsProcess(c),
+		SpawnAgentsAsWasm:    caseString(c, "agents.spawn") == "wasm",
+		WasmRunnerBin:        os.Getenv("NINE_WASM_RUNNER_BIN"),
+		WasmAgentModule:      os.Getenv("NINE_WASM_AGENT_MODULE"),
 		WorkerMaxMemoryMB:    int64(caseInt(c, "agents.max_memory_mb", 0)),
 		// [daemon].supervisor_process / [daemon].related_sessions_index_process
 		// (adr/agent-processes.md P4): the P4 worker children run through the
@@ -516,6 +519,11 @@ func (h *Harness) start(ctx context.Context, c *Case, provider llm.Provider) (lv
 			return nil, fmt.Errorf("session.config agents.spawn=process needs NINE_BINARY: the agent-worker child is exec'd from it")
 		}
 		asm.Builder.SetWorkerBin(h.NineBin)
+	}
+	// wasm mode execs the wasm-runner (and reads the agent module) — refuse
+	// without them rather than grading a fallback.
+	if caseString(c, "agents.spawn") == "wasm" && h.NineBin == "" {
+		return nil, fmt.Errorf("session.config agents.spawn=wasm needs NINE_BINARY plus the wasm-runner and agent module (adr/wasm-agents.md)")
 	}
 	// Same refusal for the P4 worker children: a case that asks for
 	// supervisor_process/indexer_process but has no binary would silently fall
