@@ -11,6 +11,7 @@ BIN_DIR  := $(DIST)/bin
 
 GO       := go
 GOFLAGS  := -mod=vendor
+TINYGO   ?= tinygo
 
 # Release version, derived from git tags. On a tagged commit this is e.g.
 # "v0.1.0"; between tags it's "v0.1.0-3-gabc123" (and "-dirty" with local
@@ -33,6 +34,25 @@ all: dev
 build:
 	@mkdir -p $(DIST)
 	$(GO) build $(GOFLAGS) $(LDFLAGS) -o $(DIST)/$(BINARY) $(CMD)
+
+# Wasm artifacts for the agent loop (adr/wasm-agents.md). wasip1 is built with the
+# regular Go compiler; wasip2 components need TinyGo (stock Go has no wasip2
+# target) and its bundled WASI p2 WIT deps. TINYGO overrides the tinygo binary.
+# wasip2 component artifact. TinyGo 0.45 bundles Go 1.26 and cannot compile a
+# go1.27 module, so the TinyGo build runs from a scratch copy with the go
+# directive lowered; the repo's go.mod is untouched.
+build-wasm:
+	@mkdir -p $(DIST)
+	GOOS=wasip1 GOARCH=wasm $(GO) build $(GOFLAGS) -o $(DIST)/agent-wasip1.wasm ./cmd/agentwasm
+	@rm -rf $(DIST)/tinygo-src && mkdir -p $(DIST)/tinygo-src
+	@tar -c --exclude .git --exclude $(DIST) . | tar -x -C $(DIST)/tinygo-src
+	@sed -i '' 's/^go 1\.27\.4/go 1.26.1/' $(DIST)/tinygo-src/go.mod
+	@mkdir -p $(DIST)/tinygo-src/cmd/agentwasm/wit
+	@cp cmd/agentwasm/wit/agent.wit $(DIST)/tinygo-src/cmd/agentwasm/wit/
+	@ln -sfn $$($(TINYGO) env TINYGOROOT)/lib/wasi-libc/wasi/p2/wit/deps $(DIST)/tinygo-src/cmd/agentwasm/wit/deps
+	cd $(DIST)/tinygo-src && GOTOOLCHAIN=local $(TINYGO) build -target=wasip2 \
+	  -wit-package ./cmd/agentwasm/wit -wit-world agent \
+	  -o ../agent-wasip2.wasm ./cmd/agentwasm
 
 # Regenerate the API models and server interface from internal/api/openapi.yaml.
 # The document is the source of truth (docs/api.md): a handler that disagrees
