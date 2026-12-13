@@ -25,6 +25,83 @@ static wasi_config_t* make_wasi(const char* stdin_path, const char* stdout_path)
 	return wasi;
 }
 
+static wasi_config_t* make_wasi_inherit(void) {
+	wasi_config_t* wasi = wasi_config_new();
+	const char* argv[] = {"main", NULL};
+	wasi_config_set_argv(wasi, 1, argv);
+	wasi_config_inherit_stdin(wasi);
+	wasi_config_inherit_stdout(wasi);
+	wasi_config_inherit_stderr(wasi);
+	return wasi;
+}
+
+// run_core_inherit / run_component_inherit run with the host's own stdio
+// (oneshot mode: the runner's stdout is the module's stdout, captured by the
+// daemon that spawned the runner).
+static wasmtime_error_t* run_core_inherit(const uint8_t* bytes, size_t len, wasm_trap_t** trap_out) {
+	wasm_engine_t* engine = wasm_engine_new();
+	wasmtime_store_t* store = wasmtime_store_new(engine, NULL, NULL);
+	wasmtime_context_set_wasi(wasmtime_store_context(store), make_wasi_inherit());
+	wasmtime_linker_t* linker = wasmtime_linker_new(engine);
+	wasmtime_linker_define_wasi(linker);
+	wasmtime_module_t* module = NULL;
+	wasmtime_error_t* err = wasmtime_module_new(engine, (const wasm_byte_t*)bytes, len, &module);
+	if (!err) {
+		wasmtime_instance_t inst;
+		err = wasmtime_linker_instantiate(linker, wasmtime_store_context(store), module, &inst, trap_out);
+		if (!err) {
+			wasmtime_extern_t ex;
+			if (wasmtime_instance_export_get(wasmtime_store_context(store), &inst, "_start", 6, &ex) && ex.kind == WASMTIME_EXTERN_FUNC) {
+				err = wasmtime_func_call(wasmtime_store_context(store), &ex.of.func, NULL, 0, NULL, 0, trap_out);
+			} else {
+				err = wasmtime_error_new("module has no _start export");
+			}
+		}
+		wasmtime_module_delete(module);
+	}
+	wasmtime_linker_delete(linker);
+	wasmtime_store_delete(store);
+	wasm_engine_delete(engine);
+	return err;
+}
+
+static wasmtime_error_t* run_component_inherit(const uint8_t* bytes, size_t len, wasm_trap_t** trap_out) {
+	wasm_engine_t* engine = wasm_engine_new();
+	wasmtime_store_t* store = wasmtime_store_new(engine, NULL, NULL);
+	wasmtime_context_set_wasi(wasmtime_store_context(store), make_wasi_inherit());
+	wasmtime_component_linker_t* linker = wasmtime_component_linker_new(engine);
+	wasmtime_component_linker_add_wasip2(linker);
+	wasmtime_component_t* component = NULL;
+	wasmtime_error_t* err = wasmtime_component_new(engine, (const wasm_byte_t*)bytes, len, &component);
+	if (!err) {
+		wasmtime_component_instance_t inst;
+		err = wasmtime_component_linker_instantiate(linker, wasmtime_store_context(store), component, &inst);
+		if (!err) {
+			const char* iface = "wasi:cli/run@0.2.12";
+			const char* fname = "run";
+			wasmtime_component_export_index_t* iface_idx =
+				wasmtime_component_instance_get_export_index(&inst, wasmtime_store_context(store), NULL, iface, strlen(iface));
+			wasmtime_component_export_index_t* idx =
+				iface_idx ? wasmtime_component_instance_get_export_index(&inst, wasmtime_store_context(store), iface_idx, fname, strlen(fname)) : NULL;
+			if (idx) {
+				wasmtime_component_func_t func;
+				if (wasmtime_component_instance_get_func(&inst, wasmtime_store_context(store), idx, &func)) {
+					wasmtime_component_val_t args[1] = {0};
+					wasmtime_component_val_t results[1] = {0};
+					err = wasmtime_component_func_call(&func, wasmtime_store_context(store), args, 0, results, 1);
+				}
+			} else {
+				err = wasmtime_error_new("component has no wasi:cli/run@0.2.12 export");
+			}
+		}
+		wasmtime_component_delete(component);
+	}
+	wasmtime_component_linker_delete(linker);
+	wasmtime_store_delete(store);
+	wasm_engine_delete(engine);
+	return err;
+}
+
 static wasmtime_error_t* run_core(const uint8_t* bytes, size_t len,
                                   const char* stdin_path, const char* stdout_path,
                                   wasm_trap_t** trap_out) {
@@ -139,4 +216,28 @@ func Run(format string, moduleBytes []byte, stdinPath, stdoutPath string) error 
 		return fmt.Errorf("wasm trap: %s", msg)
 	}
 	return nil
+}
+
+// RunInherit runs the module with the host process's own stdio (oneshot mode).
+func RunInherit(format string, moduleBytes []byte) (exitCode int, err error) {
+	var trap *C.wasm_trap_t
+	var werr *C.wasmtime_error_t
+	if format == "wasip2" {
+		werr = C.run_component_inherit((*C.uint8_t)(unsafe.Pointer(&moduleBytes[0])), C.size_t(len(moduleBytes)), &trap)
+	} else {
+		werr = C.run_core_inherit((*C.uint8_t)(unsafe.Pointer(&moduleBytes[0])), C.size_t(len(moduleBytes)), &trap)
+	}
+	if werr != nil {
+		var status C.int
+		if C.wasmtime_error_exit_status(werr, &status) {
+			C.wasmtime_error_delete(werr)
+			return int(status), nil
+		}
+		var bv C.wasm_name_t
+		C.wasmtime_error_message(werr, &bv)
+		msg := C.GoStringN((*C.char)(bv.data), C.int(bv.size))
+		C.wasmtime_error_delete(werr)
+		return 1, fmt.Errorf("wasm host: %s", msg)
+	}
+	return 0, nil
 }

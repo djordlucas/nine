@@ -26,6 +26,7 @@ var InterceptedDefs = concatToolDefs(
 	roleToolDefs,
 	sessionToolDefs,
 	sqlToolDefs,
+	[]llm.ToolDef{goRunToolDef},
 )
 
 func concatToolDefs(groups ...[]llm.ToolDef) []llm.ToolDef {

@@ -68,12 +68,12 @@ func (m *Manager) StartWasm(name, modulePath, format string, extraEnv ...string)
 		"module_b64": base64.StdEncoding.EncodeToString(moduleBytes),
 		"format":     format,
 	})
+	watch := watchProcess(cmd)
 	if _, err := stdin.Write(append(hs, '\n')); err != nil {
 		cmd.Process.Kill() //nolint:errcheck
+		watch.wait()       //nolint:errcheck
 		return nil, fmt.Errorf("write module handshake: %w", err)
 	}
-
-	watch := watchProcess(cmd)
 	cleanupFn := func() {
 		cmd.Process.Kill() //nolint:errcheck
 		watch.wait()       //nolint:errcheck

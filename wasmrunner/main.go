@@ -38,15 +38,19 @@ type handshake struct {
 func main() {
 	socket := flag.String("socket", "", "daemon worker Unix socket to dial and bridge to (agent mode)")
 	listen := flag.String("listen", "", "plugin Unix socket to listen on and bridge to (wasm plugin mode, P3)")
+	oneshot := flag.Bool("oneshot", false, "run the module once with inherited stdio and exit with its code (go_run, P4)")
 	flag.Parse()
-	if *socket == "" && *listen == "" {
-		fmt.Fprintln(os.Stderr, "nine-wasm-runner: --socket or --listen is required — this binary is spawned by the daemon, not run directly")
+	if *socket == "" && *listen == "" && !*oneshot {
+		fmt.Fprintln(os.Stderr, "nine-wasm-runner: --socket, --listen or --oneshot is required — this binary is spawned by the daemon, not run directly")
 		os.Exit(2)
 	}
 	var err error
-	if *listen != "" {
+	switch {
+	case *oneshot:
+		err = runOneshot()
+	case *listen != "":
 		err = runListen(*listen)
-	} else {
+	default:
 		err = run(*socket)
 	}
 	if err != nil {
@@ -155,4 +159,26 @@ func bridge(conn net.Conn) error {
 // instantiateAndRun runs the module under wasmtime with WASI stdio on FIFOs.
 func instantiateAndRun(format string, moduleBytes []byte, stdinPath, stdoutPath string) error {
 	return wasmhost.Run(format, moduleBytes, stdinPath, stdoutPath)
+}
+
+// runOneshot is the go_run mode (adr/wasm-agents.md §4): the daemon spawns the
+// runner per call, hands the module over stdin, and captures the runner's
+// stdout — which is the module's stdout (WASI stdio inherited).
+func runOneshot() error {
+	var hs handshake
+	if err := json.NewDecoder(bufio.NewReader(os.Stdin)).Decode(&hs); err != nil {
+		return fmt.Errorf("read module handshake: %w", err)
+	}
+	moduleBytes, err := base64.StdEncoding.DecodeString(hs.ModuleB64)
+	if err != nil {
+		return fmt.Errorf("decode module: %w", err)
+	}
+	code, err := wasmhost.RunInherit(hs.Format, moduleBytes)
+	if err != nil {
+		return err
+	}
+	if code != 0 {
+		os.Exit(code)
+	}
+	return nil
 }

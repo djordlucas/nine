@@ -79,11 +79,14 @@ func (f *AgentBuilder) runSubAgentWasm(ctx context.Context, parentID, task, subI
 			format = "wasip2"
 		}
 	} else if exe, err := os.Executable(); err == nil {
-		for _, name := range []string{"agent-wasip2.wasm", "agent-wasip1.wasm"} {
-			p := filepath.Join(filepath.Dir(exe), name)
+		for _, cand := range []struct {
+			name   string
+			format string
+		}{{"agent-wasip2.wasm", "wasip2"}, {"agent-wasip1.wasm", "wasip1"}} {
+			p := filepath.Join(filepath.Dir(exe), cand.name)
 			if b, err := os.ReadFile(p); err == nil {
 				moduleBytes = b
-				format = strings.TrimSuffix(name, ".wasm")
+				format = cand.format
 				break
 			}
 		}

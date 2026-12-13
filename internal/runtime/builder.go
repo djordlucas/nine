@@ -618,6 +618,14 @@ func (f *AgentBuilder) build(agentID string, role Role, depthGuard int, gate gat
 		processTools = append(processTools, agent.SQLToolName)
 	}
 
+	// go_run (adr/wasm-agents.md §4, P4): gated like sql_query — only a role
+	// that grants it gets the handler. Compilation goes through the optional
+	// go-toolset MCP plugin (the toolchain stays out of the Nine image);
+	// execution goes through the wasm-runner, never the daemon process.
+	if len(filterByRole([]string{agent.GoRunToolName}, role)) > 0 {
+		agent.RegisterGoRun(d, goCompileViaToolset(lc.Mgr), runWasmOneshot)
+	}
+
 	// A deferred or hybrid loop's tool_search is the load path for its indexed
 	// tools, so it needs no embedder: it loads by name and ranks lexically.
 	deferred := ninectx.Defers(lc.ToolExposition)
