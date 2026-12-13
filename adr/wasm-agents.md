@@ -160,6 +160,7 @@ alternative if modules grow large.
 | TinyGo-compiled modules | Deferred: compatibility risk on the agent tree; revisit for size-sensitive plugin modules |
 | Per-agent shim child (wazero) plus a separate runner service | Rejected: one runner hosting both wasm modes is simpler to secure, evaluate and deploy, and confines the cgo runtime to a single embedded artifact |
 | wazero everywhere (wasip1 only) | Rejected: wazero has no component-model support, so wasip2 artifacts cannot run |
+| wazy (pure-Go runtime, both modes) | Evaluated in the P1 spike (2026-12-12): runs our TinyGo wasip1 core module and wasip2 component, zero deps / no cgo — a viable runner that would drop the cgo-artifact constraint. Deferred: younger project, component support less mature than wasmtime's. wasmtime stays the runner |
 | `nine wasm-runner` self-exec subcommand (like `nine mcp serve`) | Rejected: it would link wasmtime/cgo into the `nine` binary; the runner stays a separate artifact embedded as data and spawned as a child |
 | Status quo (`spawn = "process"`) | Stays the default until the wasm mode passes the same eval gate the process mode passed (adr/agent-processes.md P1/Q2); not replaced by this note |
 | `spawn = "goroutine"` | Weakest isolation; remains for in-process debugging |

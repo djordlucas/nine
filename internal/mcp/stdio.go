@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -103,7 +102,7 @@ func DialStdioEnv(command string, args []string, env []string, opts ...ConnOptio
 	// Put the server in its own process group so the whole tree can be signalled
 	// as one. `npx foo` is sh → npm → node: killing the direct child leaves the
 	// node process running, and it accumulates one orphan per daemon restart.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	setProcGroup(cmd)
 	// The server's own stderr is worth keeping: it is where an MCP server
 	// explains why it refused to start, and it lands in the daemon's log.
 	cmd.Stderr = os.Stderr
@@ -280,5 +279,5 @@ func (c *stdioConn) killGroup() {
 	if c.cmd.Process == nil {
 		return
 	}
-	syscall.Kill(-c.cmd.Process.Pid, syscall.SIGKILL) //nolint:errcheck // best-effort; the group may already be gone
+	killGroup(c.cmd.Process.Pid)
 }

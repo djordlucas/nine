@@ -1,0 +1,9 @@
+package nine:agent@0.1.0;
+
+/// The agent-loop component world (adr/wasm-agents.md): a WASI CLI component.
+/// wasi:cli/imports@0.2.12 pulls in the WASI imports a Go program actually
+/// uses (stdio, streams, clocks, ...); deps/ is TinyGo's bundled WASI p2 WIT.
+world agent {
+  include wasi:cli/imports@0.2.12;
+  export wasi:cli/run@0.2.12;
+}

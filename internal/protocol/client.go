@@ -9,7 +9,6 @@ import (
 	"net"
 	"os"
 	"os/exec"
-	"syscall"
 	"time"
 )
 
@@ -45,7 +44,7 @@ func EnsureDaemon(sock, binary string) (*os.Process, error) {
 	//
 	// Setsid puts it in a new session, so closing the terminal does not send it
 	// SIGHUP.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	detachSession(cmd)
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
