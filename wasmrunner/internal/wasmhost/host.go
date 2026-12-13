@@ -38,9 +38,10 @@ static wasi_config_t* make_wasi_inherit(void) {
 // run_core_inherit / run_component_inherit run with the host's own stdio
 // (oneshot mode: the runner's stdout is the module's stdout, captured by the
 // daemon that spawned the runner).
-static wasmtime_error_t* run_core_inherit(const uint8_t* bytes, size_t len, wasm_trap_t** trap_out) {
+static wasmtime_error_t* run_core_inherit(const uint8_t* bytes, size_t len, int64_t mem_limit, wasm_trap_t** trap_out) {
 	wasm_engine_t* engine = wasm_engine_new();
 	wasmtime_store_t* store = wasmtime_store_new(engine, NULL, NULL);
+	if (mem_limit > 0) wasmtime_store_limiter(store, mem_limit, -1, -1, -1, -1);
 	wasmtime_context_set_wasi(wasmtime_store_context(store), make_wasi_inherit());
 	wasmtime_linker_t* linker = wasmtime_linker_new(engine);
 	wasmtime_linker_define_wasi(linker);
@@ -65,9 +66,10 @@ static wasmtime_error_t* run_core_inherit(const uint8_t* bytes, size_t len, wasm
 	return err;
 }
 
-static wasmtime_error_t* run_component_inherit(const uint8_t* bytes, size_t len, wasm_trap_t** trap_out) {
+static wasmtime_error_t* run_component_inherit(const uint8_t* bytes, size_t len, int64_t mem_limit, wasm_trap_t** trap_out) {
 	wasm_engine_t* engine = wasm_engine_new();
 	wasmtime_store_t* store = wasmtime_store_new(engine, NULL, NULL);
+	if (mem_limit > 0) wasmtime_store_limiter(store, mem_limit, -1, -1, -1, -1);
 	wasmtime_context_set_wasi(wasmtime_store_context(store), make_wasi_inherit());
 	wasmtime_component_linker_t* linker = wasmtime_component_linker_new(engine);
 	wasmtime_component_linker_add_wasip2(linker);
@@ -104,9 +106,10 @@ static wasmtime_error_t* run_component_inherit(const uint8_t* bytes, size_t len,
 
 static wasmtime_error_t* run_core(const uint8_t* bytes, size_t len,
                                   const char* stdin_path, const char* stdout_path,
-                                  wasm_trap_t** trap_out) {
+                                  int64_t mem_limit, wasm_trap_t** trap_out) {
 	wasm_engine_t* engine = wasm_engine_new();
 	wasmtime_store_t* store = wasmtime_store_new(engine, NULL, NULL);
+	if (mem_limit > 0) wasmtime_store_limiter(store, mem_limit, -1, -1, -1, -1);
 	wasmtime_context_set_wasi(wasmtime_store_context(store), make_wasi(stdin_path, stdout_path));
 	wasmtime_linker_t* linker = wasmtime_linker_new(engine);
 	wasmtime_linker_define_wasi(linker);
@@ -137,9 +140,10 @@ static wasmtime_error_t* run_core(const uint8_t* bytes, size_t len,
 
 static wasmtime_error_t* run_component(const uint8_t* bytes, size_t len,
                                        const char* stdin_path, const char* stdout_path,
-                                       wasm_trap_t** trap_out) {
+                                       int64_t mem_limit, wasm_trap_t** trap_out) {
 	wasm_engine_t* engine = wasm_engine_new();
 	wasmtime_store_t* store = wasmtime_store_new(engine, NULL, NULL);
+	if (mem_limit > 0) wasmtime_store_limiter(store, mem_limit, -1, -1, -1, -1);
 	wasmtime_context_set_wasi(wasmtime_store_context(store), make_wasi(stdin_path, stdout_path));
 	wasmtime_component_linker_t* linker = wasmtime_component_linker_new(engine);
 	wasmtime_component_linker_add_wasip2(linker);
@@ -185,6 +189,12 @@ import (
 // (core module, _start) or "wasip2" (component, wasi:cli/run#run). WASI stdio
 // is attached to the given file paths.
 func Run(format string, moduleBytes []byte, stdinPath, stdoutPath string) error {
+	return RunWithLimit(format, moduleBytes, stdinPath, stdoutPath, 0)
+}
+
+// RunWithLimit is Run with a linear-memory cap in bytes (0 = wasmtime default),
+// the wasm form of [agents] max_memory_mb (adr/wasm-agents.md §2).
+func RunWithLimit(format string, moduleBytes []byte, stdinPath, stdoutPath string, memLimitBytes int64) error {
 	cIn := C.CString(stdinPath)
 	defer C.free(unsafe.Pointer(cIn))
 	cOut := C.CString(stdoutPath)
@@ -192,9 +202,9 @@ func Run(format string, moduleBytes []byte, stdinPath, stdoutPath string) error 
 	var trap *C.wasm_trap_t
 	var err *C.wasmtime_error_t
 	if format == "wasip2" {
-		err = C.run_component((*C.uint8_t)(unsafe.Pointer(&moduleBytes[0])), C.size_t(len(moduleBytes)), cIn, cOut, &trap)
+		err = C.run_component((*C.uint8_t)(unsafe.Pointer(&moduleBytes[0])), C.size_t(len(moduleBytes)), cIn, cOut, C.int64_t(memLimitBytes), &trap)
 	} else {
-		err = C.run_core((*C.uint8_t)(unsafe.Pointer(&moduleBytes[0])), C.size_t(len(moduleBytes)), cIn, cOut, &trap)
+		err = C.run_core((*C.uint8_t)(unsafe.Pointer(&moduleBytes[0])), C.size_t(len(moduleBytes)), cIn, cOut, C.int64_t(memLimitBytes), &trap)
 	}
 	if err != nil {
 		var status C.int
@@ -220,12 +230,17 @@ func Run(format string, moduleBytes []byte, stdinPath, stdoutPath string) error 
 
 // RunInherit runs the module with the host process's own stdio (oneshot mode).
 func RunInherit(format string, moduleBytes []byte) (exitCode int, err error) {
+	return RunInheritWithLimit(format, moduleBytes, 0)
+}
+
+// RunInheritWithLimit is RunInherit with a linear-memory cap in bytes.
+func RunInheritWithLimit(format string, moduleBytes []byte, memLimitBytes int64) (exitCode int, err error) {
 	var trap *C.wasm_trap_t
 	var werr *C.wasmtime_error_t
 	if format == "wasip2" {
-		werr = C.run_component_inherit((*C.uint8_t)(unsafe.Pointer(&moduleBytes[0])), C.size_t(len(moduleBytes)), &trap)
+		werr = C.run_component_inherit((*C.uint8_t)(unsafe.Pointer(&moduleBytes[0])), C.size_t(len(moduleBytes)), C.int64_t(memLimitBytes), &trap)
 	} else {
-		werr = C.run_core_inherit((*C.uint8_t)(unsafe.Pointer(&moduleBytes[0])), C.size_t(len(moduleBytes)), &trap)
+		werr = C.run_core_inherit((*C.uint8_t)(unsafe.Pointer(&moduleBytes[0])), C.size_t(len(moduleBytes)), C.int64_t(memLimitBytes), &trap)
 	}
 	if werr != nil {
 		var status C.int

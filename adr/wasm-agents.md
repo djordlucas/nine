@@ -1,6 +1,6 @@
 # Design note — Agents and tools as Wasm modules
 
-**Status:** Proposed (2026-12-10) · **Related:** `adr/agent-processes.md`,
+**Status:** Implemented (2026-12-12, `feat/wasm-agents`; P1–P4 done, wasm eval arm pending full-matrix run) · **Related:** `adr/agent-processes.md`,
 `adr/agent-boundary.md`, `adr/modular_nine.md`, `adr/capability-grants.md`,
 `adr/coded-sub-agents.md`, `spec/contracts/agent-loop.md`, `spec/contracts/plugin.md`
 · **Amends:** nothing yet — `[agents] spawn` gains a third value when this ships
@@ -181,15 +181,20 @@ alternative if modules grow large.
    `-target=wasip1`/`-target=wasip2`; the spike entrypoint (`cmd/agentwasm`) runs under
    wasmtime in both modes and under wazy. Remaining P1 item: measure per-RPC overhead of
    the daemon↔runner↔stdio path against `"process"` on the same turns.
-2. **P2 — `spawn = "wasm"`:** the wasm-runner (always spawned locally from the embedded
-   built binary), the config value, its env override, and an `NINE_` switch to keep the
-   runner from starting at all; parity with `"process"` in the eval harness (the P1/Q2
-   gate from `adr/agent-processes.md`); `docs/` + `spec/contracts/config.md` updated when
-   it ships (spawn mode is a config contract).
-3. **P3 — Wasm plugin tier:** the plugin manifest gains a `wasm` artifact type (wasip1 or
-   wasip2), executed by the same single local runner.
-4. **P4 — model-written Go:** the Go toolset MCP plugin (separate hardened container) plus
-   the gated `go_run` tool; execution happens in the runner, never in the daemon process.
+2. **P2 — `spawn = "wasm"` (done 2026-12-12):** the wasm-runner (`wasmrunner/`, own
+   module, links libwasmtime via the C API; hosts wasip1 `_start` and wasip2
+   `wasi:cli/run@0.2.12#run`, bridges daemon-socket↔module stdio over FIFOs), the config
+   value + `NINE_AGENTS_SPAWN` override + `NINE_WASM_RUNNER=off` switch, `[agents]
+   max_memory_mb` mapped to the instance linear-memory cap (`wasmtime_store_limiter`),
+   embedding via the `wasmassets` build tag (`make build-wasmassets`), eval arm
+   `NINE_EVAL_AGENTS_SPAWN=wasm`. `docs/` + `spec/contracts/config.md` updated.
+3. **P3 — Wasm plugin tier (done 2026-12-12):** manifest `wasm` + `format` fields
+   (exactly one of entrypoint/wasm), runner `--listen` mode bridges the plugin socket
+   to the module's stdio, `Manager.StartWasm`, `spec/contracts/plugin.md` updated.
+4. **P4 — model-written Go (done 2026-12-12):** `cmd/gotoolset` MCP stdio plugin serving
+   `compile_go` (source in, base64 wasm out; `go` for wasip1, TinyGo for wasip2), the
+   role-gated `go_run` tool, runner `--oneshot` mode for execution with inherited stdio.
+   Verified live end-to-end: MCP compile_go → runner oneshot → program stdout.
 
 ## 7. Evals and UI coverage
 

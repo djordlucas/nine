@@ -31,8 +31,9 @@ import (
 
 // handshake is the first line the daemon writes to the runner's stdin.
 type handshake struct {
-	ModuleB64 string `json:"module_b64"`
-	Format    string `json:"format"` // "wasip1" (core module) | "wasip2" (component)
+	ModuleB64   string `json:"module_b64"`
+	Format      string `json:"format"` // "wasip1" (core module) | "wasip2" (component)
+	MaxMemoryMB int64  `json:"max_memory_mb,omitempty"` // 0 = wasmtime default; [agents] max_memory_mb maps to the instance's linear-memory cap
 }
 
 func main() {
@@ -134,7 +135,7 @@ func bridge(conn net.Conn) error {
 	}()
 
 	runDone := make(chan error, 1)
-	go func() { runDone <- instantiateAndRun(hs.Format, moduleBytes, inFifo, outFifo) }()
+	go func() { runDone <- instantiateAndRun(hs.Format, moduleBytes, inFifo, outFifo, hs.MaxMemoryMB*1024*1024) }()
 
 	go func() {
 		w := <-inW
@@ -157,8 +158,8 @@ func bridge(conn net.Conn) error {
 }
 
 // instantiateAndRun runs the module under wasmtime with WASI stdio on FIFOs.
-func instantiateAndRun(format string, moduleBytes []byte, stdinPath, stdoutPath string) error {
-	return wasmhost.Run(format, moduleBytes, stdinPath, stdoutPath)
+func instantiateAndRun(format string, moduleBytes []byte, stdinPath, stdoutPath string, memLimitBytes int64) error {
+	return wasmhost.RunWithLimit(format, moduleBytes, stdinPath, stdoutPath, memLimitBytes)
 }
 
 // runOneshot is the go_run mode (adr/wasm-agents.md §4): the daemon spawns the
@@ -173,7 +174,7 @@ func runOneshot() error {
 	if err != nil {
 		return fmt.Errorf("decode module: %w", err)
 	}
-	code, err := wasmhost.RunInherit(hs.Format, moduleBytes)
+	code, err := wasmhost.RunInheritWithLimit(hs.Format, moduleBytes, hs.MaxMemoryMB*1024*1024)
 	if err != nil {
 		return err
 	}

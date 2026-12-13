@@ -125,6 +125,13 @@ bin = "./dist/bin"
 # url  = "https://mcp.example.com/rpc"
 # [mcp.server.headers]
 # Authorization = "Bearer ..."
+#
+# The Go toolset for the gated go_run tool (adr/wasm-agents.md P4) — compiles
+# model-written Go to Wasm in this plugin's own process, so the toolchain
+# never enters the Nine image:
+# [[mcp.server]]
+# name = "go-toolset"
+# command = "gotoolset"
 
 [memory]
 # SQLite database file holding all durable state. Created on first run, along

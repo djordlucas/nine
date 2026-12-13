@@ -114,9 +114,10 @@ func (f *AgentBuilder) runSubAgentWasm(ctx context.Context, parentID, task, subI
 		return agent.SubAgentResult{Task: task, Err: fmt.Errorf("spawn wasm-runner: %w", err)}, true
 	}
 	// The runner reads the module handshake as the first stdin line.
-	hs, _ := json.Marshal(map[string]string{
-		"module_b64": base64.StdEncoding.EncodeToString(moduleBytes),
-		"format":     format,
+	hs, _ := json.Marshal(map[string]interface{}{
+		"module_b64":     base64.StdEncoding.EncodeToString(moduleBytes),
+		"format":         format,
+		"max_memory_mb":  f.cfg.WorkerMaxMemoryMB, // linear-memory cap in the runner (adr/wasm-agents.md §2)
 	})
 	if _, err := stdin.Write(append(hs, '\n')); err != nil {
 		_ = cmd.Process.Kill()
