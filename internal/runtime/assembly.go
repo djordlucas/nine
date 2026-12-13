@@ -115,6 +115,15 @@ type AssemblyConfig struct {
 	// SpawnAgentsAsProcess mirrors [agents].spawn = "process"
 	// (adr/agent-processes.md): sub-agent runs exec agent-worker children.
 	SpawnAgentsAsProcess bool
+	// SpawnAgentsAsWasm mirrors [agents].spawn = "wasm" (adr/wasm-agents.md):
+	// the sub-agent loop runs as a Wasm module inside the wasm-runner child.
+	SpawnAgentsAsWasm bool
+	// WasmRunnerBin is the nine-wasm-runner binary exec'd for wasm spawns;
+	// empty means "<nine binary dir>/nine-wasm-runner". WasmAgentModule is the
+	// agent module passed to the runner; empty means
+	// "<nine binary dir>/agent-wasip1.wasm".
+	WasmRunnerBin    string
+	WasmAgentModule  string
 	// WorkerMaxMemoryMB mirrors [agents].max_memory_mb.
 	WorkerMaxMemoryMB int64
 	// WorkerBin is the nine binary exec'd for P4 worker children
@@ -249,7 +258,10 @@ func Assemble(c AssemblyConfig) *Assembly {
 		DefaultLeafRole:      c.DefaultLeafRole,
 		MaxDelegationDepth:   c.MaxDelegationDepth,
 		SpawnAgentsAsProcess: c.SpawnAgentsAsProcess,
+		SpawnAgentsAsWasm:    c.SpawnAgentsAsWasm,
 		WorkerMaxMemoryMB:    c.WorkerMaxMemoryMB,
+		wasmRunnerBin:        c.WasmRunnerBin,
+		wasmAgentModule:      c.WasmAgentModule,
 	})
 
 	// The daemon resolves each session's role from its plan profile and passes it

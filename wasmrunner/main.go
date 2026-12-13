@@ -1,0 +1,130 @@
+// Command nine-wasm-runner is the wasm-runner child process of
+// adr/wasm-agents.md: the single cgo artifact, embedding wasmtime (C API), hosting every Wasm module instance (wasip1 core modules and
+// wasip2 components alike). The daemon spawns it like a `nine agent-worker`
+// child; the first line on its stdin is a handshake carrying the agent
+// module bytes, after which the runner bridges the daemon's Unix socket to
+// the module's stdio, one NDJSON protocol message per line.
+//
+// The daemon (nine) never links a Wasm runtime: it ships this binary as a
+// data asset and execs it. Build (needs libwasmtime, e.g. brew install
+// wasmtime):
+//
+//	CGO_ENABLED=1 CGO_CFLAGS="-I$(brew --prefix)/include" \
+//	  CGO_LDFLAGS="-L$(brew --prefix)/lib -lwasmtime" \
+//	  go -C wasmrunner build -o dist/nine-wasm-runner .
+package main
+
+import (
+	"bufio"
+	"encoding/base64"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+
+	"nine/wasmrunner/internal/wasmhost"
+)
+
+// handshake is the first line the daemon writes to the runner's stdin.
+type handshake struct {
+	ModuleB64 string `json:"module_b64"`
+	Format    string `json:"format"` // "wasip1" (core module) | "wasip2" (component)
+}
+
+func main() {
+	socket := flag.String("socket", "", "daemon Unix socket to bridge to")
+	flag.Parse()
+	if *socket == "" {
+		fmt.Fprintln(os.Stderr, "nine-wasm-runner: --socket is required — this binary is spawned by the daemon, not run directly")
+		os.Exit(2)
+	}
+	if err := run(*socket); err != nil {
+		fmt.Fprintln(os.Stderr, "nine-wasm-runner:", err)
+		os.Exit(1)
+	}
+}
+
+func run(socketPath string) error {
+	// 1. Handshake: the daemon passes the embedded agent module over stdin.
+	var hs handshake
+	if err := json.NewDecoder(bufio.NewReader(os.Stdin)).Decode(&hs); err != nil {
+		return fmt.Errorf("read module handshake: %w", err)
+	}
+	moduleBytes, err := base64.StdEncoding.DecodeString(hs.ModuleB64)
+	if err != nil {
+		return fmt.Errorf("decode module: %w", err)
+	}
+
+	// 2. Connect to the daemon socket before instantiating, so the module's
+	// first stdout line can go out immediately.
+	conn, err := net.Dial("unix", socketPath)
+	if err != nil {
+		return fmt.Errorf("dial daemon socket: %w", err)
+	}
+	defer conn.Close()
+
+	// 3. Module stdio via FIFOs (wasmtime wires WASI stdio through file
+	// paths); pump socket <-> FIFO after instantiation.
+	dir, err := os.MkdirTemp("", "nine-wasmrunner-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	inFifo := filepath.Join(dir, "stdin")
+	outFifo := filepath.Join(dir, "stdout")
+	for _, f := range []string{inFifo, outFifo} {
+		if err := exec.Command("mkfifo", f).Run(); err != nil {
+			return fmt.Errorf("mkfifo %s: %w", f, err)
+		}
+	}
+
+	// 4. Bridge: daemon socket -> module stdin FIFO; module stdout FIFO ->
+	// daemon socket. One protocol message per line, in both directions. FIFO
+	// ends must be opened before the module runs: opening a FIFO blocks until
+	// the other end exists, so both openers run in goroutines first.
+	inW := make(chan *os.File, 1)
+	go func() {
+		w, err := os.OpenFile(inFifo, os.O_WRONLY, 0)
+		if err == nil {
+			inW <- w
+		}
+	}()
+	outR := make(chan *os.File, 1)
+	go func() {
+		r, err := os.OpenFile(outFifo, os.O_RDONLY, 0)
+		if err == nil {
+			outR <- r
+		}
+	}()
+
+	runDone := make(chan error, 1)
+	go func() { runDone <- instantiateAndRun(hs.Format, moduleBytes, inFifo, outFifo) }()
+
+	go func() {
+		w := <-inW
+		if w == nil {
+			return
+		}
+		defer w.Close()
+		io.Copy(w, conn)
+	}()
+	r := <-outR
+	if r == nil {
+		return fmt.Errorf("open module stdout fifo")
+	}
+	defer r.Close()
+	runErr := <-runDone
+	// Drain the module's stdout to the daemon after the module exits; the
+	// FIFO gives EOF once the module's writer is gone.
+	io.Copy(conn, r)
+	return runErr
+}
+
+// instantiateAndRun runs the module under wasmtime with WASI stdio on FIFOs.
+func instantiateAndRun(format string, moduleBytes []byte, stdinPath, stdoutPath string) error {
+	return wasmhost.Run(format, moduleBytes, stdinPath, stdoutPath)
+}

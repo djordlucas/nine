@@ -38,6 +38,15 @@ build:
 # Wasm artifacts for the agent loop (adr/wasm-agents.md). wasip1 is built with the
 # regular Go compiler; wasip2 components need TinyGo (stock Go has no wasip2
 # target) and its bundled WASI p2 WIT deps. TINYGO overrides the tinygo binary.
+# The wasm-runner child binary (adr/wasm-agents.md): the one cgo artifact,
+# linking libwasmtime. Kept in its own module so the daemon stays pure Go.
+# Needs libwasmtime (brew install wasmtime).
+build-runner:
+	@mkdir -p $(DIST)
+	CGO_ENABLED=1 CGO_CFLAGS="-I$$(brew --prefix)/include" \
+	  CGO_LDFLAGS="-L$$(brew --prefix)/lib -lwasmtime" \
+	  go -C wasmrunner build -o ../$(DIST)/nine-wasm-runner .
+
 # wasip2 component artifact. TinyGo 0.45 bundles Go 1.26 and cannot compile a
 # go1.27 module, so the TinyGo build runs from a scratch copy with the go
 # directive lowered; the repo's go.mod is untouched.

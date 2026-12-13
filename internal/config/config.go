@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"log/slog"
+	"os"
 	"nine/internal/cron"
 	"regexp"
 	"slices"
@@ -739,8 +740,9 @@ func (c *Config) GenesisReady() error {
 // AgentsConfig is the `[agents]` table (adr/agent-processes.md).
 type AgentsConfig struct {
 	// Spawn is how sub-agent loops are spawned: "process" (the default; one
-	// `nine agent-worker` child OS process per run, supervised by the daemon)
-	// or "goroutine" (the loop runs in-process).
+	// `nine agent-worker` child OS process per run, supervised by the daemon),
+	// "goroutine" (the loop runs in-process), or "wasm" (the loop runs as a
+	// Wasm module inside the wasm-runner child, adr/wasm-agents.md).
 	Spawn string `toml:"spawn"`
 	// MaxMemoryMB caps each agent-worker child's address space via
 	// RLIMIT_AS (adr/agent-processes.md, Limits: resource caps). 0 (the
@@ -749,8 +751,32 @@ type AgentsConfig struct {
 }
 
 // SpawnProcess reports whether [agents].spawn resolves to "process" — the
-// default when unset; only an explicit "goroutine" opts back into in-process.
-func (a AgentsConfig) SpawnProcess() bool { return a.Spawn != "goroutine" }
+// default when unset; only an explicit "goroutine" or "wasm" opts out.
+func (a AgentsConfig) SpawnProcess() bool { return a.SpawnMode() == SpawnProcessMode }
+
+// Spawn modes for [agents].spawn.
+const (
+	SpawnProcessMode   = "process"
+	SpawnGoroutineMode = "goroutine"
+	SpawnWasmMode      = "wasm"
+)
+
+// SpawnMode resolves [agents].spawn: "" means "process". When NINE_WASM_RUNNER=off
+// withholds the wasm-runner, "wasm" falls back to "process" (the runner never
+// starts) rather than failing every sub-agent spawn.
+func (a AgentsConfig) SpawnMode() string {
+	mode := a.Spawn
+	if mode == "" {
+		mode = SpawnProcessMode
+	}
+	if mode == SpawnWasmMode && os.Getenv("NINE_WASM_RUNNER") == "off" {
+		return SpawnProcessMode
+	}
+	return mode
+}
+
+// SpawnWasm reports whether [agents].spawn resolves to "wasm".
+func (a AgentsConfig) SpawnWasm() bool { return a.SpawnMode() == SpawnWasmMode }
 
 // NotificationsConfig is the `[notifications]` table: where the human-facing
 // feed (`nine notifications`, user_notifications) is also pushed. Empty (the
@@ -1178,9 +1204,9 @@ func warnUndecoded(path string, md toml.MetaData) {
 // §3); it is the natural home for future cross-field checks.
 func (cfg *Config) Validate() error {
 	switch cfg.Agents.Spawn {
-	case "", "goroutine", "process":
+	case "", "goroutine", "process", "wasm":
 	default:
-		return fmt.Errorf("[agents].spawn must be \"goroutine\" or \"process\", got %q", cfg.Agents.Spawn)
+		return fmt.Errorf("[agents].spawn must be \"goroutine\", \"process\" or \"wasm\", got %q", cfg.Agents.Spawn)
 	}
 	if cfg.Agents.MaxMemoryMB < 0 {
 		return fmt.Errorf("[agents].max_memory_mb must be >= 0, got %d", cfg.Agents.MaxMemoryMB)

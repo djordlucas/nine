@@ -556,6 +556,13 @@ func TestAgentsConfigValidation(t *testing.T) {
 	if err := cfg.Validate(); err != nil {
 		t.Fatalf("valid agents config rejected: %v", err)
 	}
+	cfg.Agents.Spawn = "wasm"
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("spawn=wasm rejected: %v", err)
+	}
+	if !cfg.Agents.SpawnWasm() || cfg.Agents.SpawnProcess() {
+		t.Fatal("spawn=wasm should resolve to wasm mode")
+	}
 	cfg.Agents.Spawn = "sidecar"
 	if err := cfg.Validate(); err == nil {
 		t.Fatal("bad spawn accepted")
@@ -564,5 +571,19 @@ func TestAgentsConfigValidation(t *testing.T) {
 	cfg.Agents.MaxMemoryMB = -1
 	if err := cfg.Validate(); err == nil {
 		t.Fatal("negative max_memory_mb accepted")
+	}
+}
+
+func TestSpawnModeEnvOverrides(t *testing.T) {
+	t.Setenv("NINE_AGENTS_SPAWN", "wasm")
+	cfg := &config.Config{}
+	config.ApplyEnvOverrides(cfg)
+	if !cfg.Agents.SpawnWasm() {
+		t.Fatalf("NINE_AGENTS_SPAWN=wasm: mode=%q", cfg.Agents.SpawnMode())
+	}
+	// NINE_WASM_RUNNER=off withholds the runner: wasm falls back to process.
+	t.Setenv("NINE_WASM_RUNNER", "off")
+	if !cfg.Agents.SpawnProcess() || cfg.Agents.SpawnWasm() {
+		t.Fatalf("NINE_WASM_RUNNER=off should fall back to process, mode=%q", cfg.Agents.SpawnMode())
 	}
 }

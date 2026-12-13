@@ -436,8 +436,15 @@ max_delegation_depth = 2
 
 [agents]
 # How a sub-agent loop is spawned: "process" (the default; one
-# `nine agent-worker` child OS process per run, supervised by the daemon) or
-# "goroutine" — the loop runs in-process in the daemon (adr/agent-processes.md).
+# `nine agent-worker` child OS process per run, supervised by the daemon),
+# "goroutine" — the loop runs in-process in the daemon (adr/agent-processes.md) —
+# or "wasm": the loop runs as a Wasm module inside the wasm-runner child, a
+# separate cgo binary (wasmtime) spawned next to `nine` (adr/wasm-agents.md).
+# NINE_AGENTS_SPAWN overrides this; NINE_WASM_RUNNER=off withholds the runner
+# and "wasm" falls back to "process". The runner binary and agent module are
+# resolved as NINE_WASM_RUNNER_BIN / NINE_WASM_AGENT_MODULE, else
+# nine-wasm-runner / agent-wasip1.wasm next to the nine binary; build them with
+# `make build-wasm` and the wasmrunner module.
 # A worker child is a pure loop: it opens no database and reaches memory, board,
 # events and the LLM only through the daemon's socket and REST API, so the
 # daemon stays the single store owner. At boot the daemon reaps orphaned

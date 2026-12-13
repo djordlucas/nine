@@ -48,7 +48,10 @@ supervisor_process      = false # run the supervisor consumer as a `nine supervi
 
 [agents]
 spawn = "process"          # how a sub-agent loop is spawned: "process" (default; one supervised
-                           # `nine agent-worker` OS child per run) or "goroutine" (in-process loop)
+                           # `nine agent-worker` OS child per run), "goroutine" (in-process loop),
+                           # or "wasm" (the loop runs as a Wasm module in the wasm-runner child,
+                           # adr/wasm-agents.md). NINE_AGENTS_SPAWN overrides; NINE_WASM_RUNNER=off
+                           # withholds the runner and "wasm" falls back to "process"
 max_memory_mb = 0          # RLIMIT_AS cap per agent-worker child, MiB; 0 = no cap
 # [[process]] … declared processes, standing agents among them (see processes contract)
 # [processes]  max_running (the one cap on running processes), authoritative,

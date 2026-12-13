@@ -157,6 +157,13 @@ type AgentBuilderConfig struct {
 	// sub-agent runs exec `nine agent-worker` child processes instead of running
 	// in-process. True is the config default; false ("goroutine") opts back in.
 	SpawnAgentsAsProcess bool
+	// SpawnAgentsAsWasm is [agents].spawn = "wasm" (adr/wasm-agents.md): the
+	// sub-agent loop runs as a Wasm module hosted by the wasm-runner child.
+	SpawnAgentsAsWasm bool
+	// wasmRunnerBin / wasmAgentModule locate the runner binary and the agent
+	// module bytes; empty means next to the nine binary.
+	wasmRunnerBin   string
+	wasmAgentModule string
 	// WorkerMaxMemoryMB is [agents].max_memory_mb: the RLIMIT_AS cap passed to
 	// each agent-worker child via env. 0 sets no cap.
 	WorkerMaxMemoryMB int64
@@ -982,8 +989,37 @@ func (f *AgentBuilder) registerSubAgentTools(d *agent.Dispatcher, lc LoopConfig,
 			}
 			f.emitProgressEvent(parentID, msg)
 		}
-		// [agents].spawn = "process": the sub-agent runs as a `nine agent-worker`
-		// child process (adr/agent-processes.md); otherwise the in-process loop.
+		// [agents].spawn = "wasm": the sub-agent loop runs as a Wasm module in
+		// the wasm-runner child (adr/wasm-agents.md); "process" runs a
+		// `nine agent-worker` child; otherwise the in-process loop.
+		if f.cfg.SpawnAgentsAsWasm {
+			if res, ok := f.runSubAgentWasm(ctx, parentID, task, subID, taskID, leaf, prompt); ok {
+				removeSubAgent()
+				status := "done"
+				switch {
+				case errors.Is(res.Err, context.DeadlineExceeded):
+					status = "timed_out"
+				case res.Err != nil:
+					status = "failed"
+				}
+				if bc != nil && taskID != "" {
+					if res.Err == nil {
+						_, ferr := bc.Complete(subID, taskID, res.Result)
+						if ferr != nil {
+							slog.Warn("board: complete run", "task", taskID, "err", ferr)
+						}
+					} else {
+						_, ferr := bc.Fail(subID, taskID, res.Err.Error())
+						if ferr != nil {
+							slog.Warn("board: fail run", "task", taskID, "err", ferr)
+						}
+					}
+				}
+				slog.Info("sub_agent_end", "sub_id", subID, "status", status, "mode", "wasm", "elapsed_ms", time.Since(spawnStart).Milliseconds())
+				f.emitProgressEvent(parentID, protocol.NewSubAgentEndMsg(parentID, subID, task, status, leaf.Name))
+				return res
+			}
+		}
 		if f.cfg.SpawnAgentsAsProcess {
 			if res, ok := f.runSubAgentProcess(ctx, parentID, task, subID, taskID, leaf, prompt); ok {
 				removeSubAgent()
