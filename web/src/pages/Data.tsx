@@ -416,9 +416,16 @@ function FileDetail(props: {
             </div>
           )}
           {file.text !== null && !file.truncated && mode === 'edit' && (
-            <button type="button" class={`${detail.action} ${detail.primary}`} disabled={busy || !dirty} onClick={() => void save()}>
-              Save
-            </button>
+            <>
+              {dirty && (
+                <span class="muted" role="status">
+                  Unsaved changes
+                </span>
+              )}
+              <button type="button" class={`${detail.action} ${detail.primary}`} disabled={busy || !dirty} onClick={() => void save()} title="Save (Ctrl/⌘+S)">
+                Save
+              </button>
+            </>
           )}
           <a class={`${detail.action} ${detail.iconAction} ${styles.linkButton}`} href={download} download={name} aria-label="Download" title="Download">
             <Icon name="download" size={16} />
