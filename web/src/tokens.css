@@ -359,3 +359,8 @@ samp {
 .standalone {
   margin: var(--space-4);
 }
+
+/* The main landmark takes focus from the skip link without showing a ring. */
+main:focus {
+  outline: none;
+}

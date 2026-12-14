@@ -23,6 +23,9 @@ export function Shell({ children }: { children: ComponentChildren }) {
 
   return (
     <div class={styles.shell}>
+      <a class={styles.skipLink} href="#content">
+        Skip to content
+      </a>
       <nav class={styles.rail} aria-label="Sections">
         <a class={styles.brand} href="/">
           Nine
@@ -70,7 +73,9 @@ export function Shell({ children }: { children: ComponentChildren }) {
             <Controls />
           </div>
         </header>
-        <main class={styles.content}>{children}</main>
+        <main class={styles.content} id="content" tabIndex={-1}>
+          {children}
+        </main>
       </div>
 
       <nav class={styles.tabs} aria-label="Sections">
