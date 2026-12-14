@@ -1014,3 +1014,24 @@
   background: var(--border);
   color: var(--text);
 }
+
+/* The context bar: a thin track under the ctx numbers, filling with use. */
+.ctxBar {
+  display: block;
+  height: 3px;
+  margin-top: 2px;
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.ctxFill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
+
+.ctxFill[data-warn] {
+  background: var(--warn);
+}

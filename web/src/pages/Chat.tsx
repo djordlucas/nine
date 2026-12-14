@@ -1059,7 +1059,10 @@ function SessionBar(props: { model: string; provider: string; context?: { used: 
           class={share >= 0.9 ? styles.ctxWarn : styles.ctx}
           title={`The latest model call used ${context.used} of ${context.budget} context tokens${share >= 0.9 ? '; past 90% the daemon trims older context' : ''}`}
         >
-          {share >= 0.9 && '⚠ '}ctx {tokens(context.used)} / {tokens(context.budget)}
+          ctx {tokens(context.used)} / {tokens(context.budget)}
+          <span class={styles.ctxBar} aria-hidden="true">
+            <span class={styles.ctxFill} style={{ width: `${Math.min(100, share * 100)}%` }} data-warn={share >= 0.9 || undefined} />
+          </span>
         </span>
       ) : (
         <span class={styles.ctx} title="Context use shows once the session is loaded">
