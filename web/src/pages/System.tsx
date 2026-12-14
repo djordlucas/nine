@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
 import { api, errorMessage, get, type Schemas } from '../api/client';
+import { attentionEvents, loadAttention } from '../inbox';
 import { useLive } from '../live';
 import { Markdown } from '../markdown';
 import { docLink, topicPath, type DocKind } from '../system';
@@ -98,8 +99,37 @@ function ConfigView() {
 
 function Overview() {
   const { data, error } = useLive(async () => get(api.GET('/status'), 'the daemon status'), ['process_*', 'standing_*']);
+  const { data: attention } = useLive(loadAttention, attentionEvents);
+  const waiting = attention ? attention.requests.length + attention.questions.length : 0;
+  const stats = data
+    ? [
+        { label: 'Uptime', value: data.uptime ?? '—' },
+        { label: 'Active sessions', value: String(data.active_sessions ?? 0), href: '/system/sessions' },
+        { label: 'Tools', value: String(data.tools?.length ?? 0), href: '/builder/tools' },
+        { label: 'Events kept', value: String(data.memory?.events_count ?? 0), href: '/journal' },
+      ]
+    : [];
   return (
     <div class={styles.overview}>
+      {stats.length > 0 && (
+        <ul class={styles.stats} aria-label="At a glance">
+          {stats.map((s) => (
+            <li key={s.label} class={`card ${styles.stat}`}>
+              <span class={styles.statValue}>{s.href ? <a href={s.href}>{s.value}</a> : s.value}</span>
+              <span class="muted">{s.label}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {waiting > 0 && (
+        <p class={`card ${styles.needsYou}`} role="status">
+          <Icon name="inbox" size={16} />
+          <span>
+            <strong>{waiting}</strong> thing{waiting === 1 ? '' : 's'} need{waiting === 1 ? 's' : ''} you in the{' '}
+            <a href="/inbox">Inbox</a>.
+          </span>
+        </p>
+      )}
       <section class={`card ${detail.detail}`} aria-labelledby="daemon-h">
         <h2 id="daemon-h" class={styles.title}>
           Daemon
