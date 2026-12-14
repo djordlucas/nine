@@ -245,6 +245,12 @@ function useSubAgents(board: { claimed_by?: string; posted_by?: string; source?:
   }, [board, events]);
 }
 
+/** Whether a picker entry matches the filter, by name or role/description. */
+function matchesPick(filter: string, name: string | undefined, extra?: string): boolean {
+  const f = filter.trim().toLowerCase();
+  return !f || `${name ?? ''} ${extra ?? ''}`.toLowerCase().includes(f);
+}
+
 function Roster({
   current,
   currentIsProcess,
@@ -262,6 +268,7 @@ function Roster({
   const [created, setCreated] = useState(0);
   const [retries, setRetries] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [pickFilter, setPickFilter] = useState('');
   const [error, setError] = useState<string | null>(null);
   // The role a new agent runs as (adr/orchestrator-board.md §2.5); default
   // orchestrator. Chosen in the pop-up the Run agent button opens.
@@ -280,7 +287,10 @@ function Roster({
   useEffect(() => {
     const d = picker.current;
     if (!d) return;
-    if (picking && !d.open) d.showModal();
+    if (picking && !d.open) {
+      setPickFilter('');
+      d.showModal();
+    }
     else if (!picking && d.open) d.close();
   }, [picking]);
   useEffect(() => {
@@ -682,12 +692,20 @@ function Roster({
       >
         <div class={styles.dialogBox}>
           <h2 id="new-agent-title">Run agent</h2>
-          {(storedAgents ?? []).filter((a) => a.status === 'active').length > 0 && (
+          <input
+            class="input"
+            type="search"
+            aria-label="Filter agents and roles"
+            placeholder="Filter agents and roles"
+            value={pickFilter}
+            onInput={(e) => setPickFilter(e.currentTarget.value)}
+          />
+          {(storedAgents ?? []).filter((a) => a.status === 'active' && matchesPick(pickFilter, a.definition.name, a.definition.role)).length > 0 && (
             <>
               <p class="muted">Your agents, authored in the Builder.</p>
               <div class={styles.roles} role="radiogroup" aria-label="Your agents">
                 {(storedAgents ?? [])
-                  .filter((a) => a.status === 'active')
+                  .filter((a) => a.status === 'active' && matchesPick(pickFilter, a.definition.name, a.definition.role))
                   .map((a) => (
                     <button
                       key={a.id}
@@ -712,7 +730,9 @@ function Roster({
           )}
           <p class="muted">Or pick a role for an ad-hoc agent.</p>
           <div class={styles.roles} role="radiogroup" aria-label="Role">
-            {(roles ?? [{ name: 'orchestrator' }]).map((r) => (
+            {(roles ?? [{ name: 'orchestrator' }])
+              .filter((r) => matchesPick(pickFilter, r.name, r.description))
+              .map((r) => (
               <button
                 key={r.name}
                 type="button"
@@ -729,6 +749,11 @@ function Roster({
               </button>
             ))}
           </div>
+          {pickFilter.trim() !== '' &&
+            (storedAgents ?? []).filter((a) => a.status === 'active' && matchesPick(pickFilter, a.definition.name, a.definition.role)).length === 0 &&
+            (roles ?? []).filter((r) => matchesPick(pickFilter, r.name, r.description)).length === 0 && (
+              <p class="empty">No agent or role matches.</p>
+            )}
           <div class={styles.dialogActions}>
             <button type="button" class="buttonSecondary" onClick={() => setPicking(false)}>
               Cancel
