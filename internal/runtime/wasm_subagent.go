@@ -123,7 +123,7 @@ func (f *AgentBuilder) runSubAgentWasm(ctx context.Context, parentID, task, subI
 		return agent.SubAgentResult{Task: task, Err: errors.New("wasm-runner binary not found (set NINE_WASM_RUNNER_BIN or build with -tags wasmassets)")}, true
 	}
 	if w := wasmassets.CheckRunnerPerms(runnerBin); w != "" {
-		slog.Warn(w)
+		slog.Warn(w) //nolint:gosec // G706: the path in w went through logsafe.Value
 	}
 
 	var moduleBytes []byte

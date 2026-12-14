@@ -51,7 +51,7 @@ func resolveRunnerBin() (string, func(), error) {
 	noop := func() {}
 	check := func(p string) (string, func(), error) {
 		if w := wasmassets.CheckRunnerPerms(p); w != "" {
-			slog.Warn(w)
+			slog.Warn(w) //nolint:gosec // G706: the path in w went through logsafe.Value
 		}
 		return p, noop, nil
 	}

@@ -22,7 +22,7 @@ func TestCheckRunnerPerms(t *testing.T) {
 	if err := os.WriteFile(ro, []byte("x"), 0o500); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(ro, 0o500); err != nil {
+	if err := os.Chmod(ro, 0o500); err != nil { //nolint:gosec // G302: test fixture, deliberately read-only
 		t.Fatal(err)
 	}
 	if w := CheckRunnerPerms(ro); w != "" {
