@@ -10,6 +10,7 @@ import { Toggle } from '../components/Toggle';
 import { Area } from '../components/Area';
 import { ask } from '../components/Confirm';
 import { Loading } from '../components/Loading';
+import { ErrorBox } from '../components/ErrorBox';
 import { ListHead, Split } from '../components/Split';
 import split from '../components/Split.module.css';
 import detail from '../components/Detail.module.css';
@@ -88,10 +89,11 @@ function Files({ dir, file }: { dir: string; file?: string }) {
   const [sort, setSort] = useState<Sort>('name');
   const [dragging, setDragging] = useState(false);
   const reload = () => setChanged((n) => n + 1);
+  const [retries, setRetries] = useState(0);
   const { data, error: loadError } = useLive(
     async () => get(api.GET('/workspace/files', { params: { query: { path: dir } } }), 'the directory'),
     [],
-    `${dir}#${changed}`,
+    `${dir}#${changed}#${retries}`,
   );
 
   const put = async (path: string, body: Blob | string, ifVersion?: string) => {
@@ -274,7 +276,7 @@ function Files({ dir, file }: { dir: string; file?: string }) {
           <span>Drop files to upload into {dir === '' ? 'the workspace root' : dir}</span>
         </div>
       )}
-      {(error || loadError) && <p class="error">{error || loadError}</p>}
+      {(error || loadError) && <ErrorBox message={error || loadError || 'Could not load this directory.'} onRetry={() => setRetries((n) => n + 1)} />}
       {!data && !loadError && <Loading />}
       {data && data.entries.length === 0 && <p class="empty">This directory is empty.</p>}
       {data && all.length > 0 && shown.length === 0 && <p class="muted">Nothing here matches.</p>}

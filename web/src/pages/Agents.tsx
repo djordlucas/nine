@@ -12,6 +12,7 @@ import { attentionEvents, loadAttention } from '../inbox';
 import { copyText } from '../clipboard';
 import { ask } from '../components/Confirm';
 import { Loading } from '../components/Loading';
+import { ErrorBox } from '../components/ErrorBox';
 import { Blank } from '../components/Blank';
 import { Chat } from './Chat';
 import { ListHead, Split } from '../components/Split';
@@ -259,6 +260,7 @@ function Roster({
 }) {
   const { route } = useLocation();
   const [created, setCreated] = useState(0);
+  const [retries, setRetries] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The role a new agent runs as (adr/orchestrator-board.md §2.5); default
@@ -304,7 +306,7 @@ function Roster({
       );
     },
     ['turn_start', 'turn_end', 'session_created'],
-    `${created}:${reloadKey}`,
+    `${created}:${reloadKey}:${retries}`,
   );
   const procs = useLive(
     async () => {
@@ -315,6 +317,7 @@ function Roster({
       return { list: byAttention(list.data ?? []), max: status.max_running };
     },
     processEvents,
+    `procs:${retries}`,
   );
   // A goal is its pursue process: the goal attaches to that process's row.
   const goals = useLive(
@@ -541,9 +544,9 @@ function Roster({
           </button>
         ))}
       </div>
-      {error && <p class="error">{error}</p>}
-      {loadError && <p class="error">{loadError}</p>}
-      {procs.error && <p class="error">{procs.error}</p>}
+      {error && <ErrorBox message={error} />}
+      {loadError && <ErrorBox message={loadError} onRetry={() => setRetries((n) => n + 1)} />}
+      {procs.error && <ErrorBox message={procs.error} onRetry={() => setRetries((n) => n + 1)} />}
       {!data && !procs.data && !loadError && !procs.error && <Loading />}
       {data && procs.data && rows.length === 0 && (
         <p class="empty">

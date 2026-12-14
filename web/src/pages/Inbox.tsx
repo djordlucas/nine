@@ -7,6 +7,7 @@ import { shortId } from '../journal';
 import { useLive } from '../live';
 import { ask } from '../components/Confirm';
 import { Loading } from '../components/Loading';
+import { ErrorBox } from '../components/ErrorBox';
 import detail from '../components/Detail.module.css';
 import styles from './Inbox.module.css';
 import { Icon } from '../components/Icon';
@@ -17,12 +18,13 @@ import { Icon } from '../components/Icon';
  * notifications, and the capabilities in force.
  */
 export function Inbox() {
-  const { data, error } = useLive(loadAttention, attentionEvents);
+  const [retries, setRetries] = useState(0);
+  const { data, error } = useLive(loadAttention, attentionEvents, retries);
   const reqs = data?.requests.length ?? 0;
   const qs = data?.questions.length ?? 0;
   return (
     <div class={styles.inbox}>
-      {error && <p class="card error">{error}</p>}
+      {error && <ErrorBox message={error} onRetry={() => setRetries((n) => n + 1)} />}
       {data && (reqs + qs) > 0 && (
         <p class={`card ${styles.summary}`} role="status">
           <Icon name="inbox" size={16} />
@@ -186,7 +188,7 @@ function Notifications() {
           Unseen only
         </button>
       </div>
-      {error && <p class="error">{error}</p>}
+      {error && <ErrorBox message={error} onRetry={() => setMarked((n) => n + 1)} />}
       {!data && !error && <Loading />}
       {data && data.length === 0 && <p class="empty">No notifications.</p>}
       {data && data.length > 0 && shown.length === 0 && <p class="empty">No notification matches.</p>}

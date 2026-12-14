@@ -7,6 +7,7 @@ import { Markdown } from '../markdown';
 import { docLink, topicPath, type DocKind } from '../system';
 import { ask } from '../components/Confirm';
 import { Loading } from '../components/Loading';
+import { ErrorBox } from '../components/ErrorBox';
 import { copyText } from '../clipboard';
 import { Blank } from '../components/Blank';
 import { ListHead, Split } from '../components/Split';
@@ -99,7 +100,8 @@ function ConfigView() {
 }
 
 function Overview() {
-  const { data, error } = useLive(async () => get(api.GET('/status'), 'the daemon status'), ['process_*', 'standing_*']);
+  const [retries, setRetries] = useState(0);
+  const { data, error } = useLive(async () => get(api.GET('/status'), 'the daemon status'), ['process_*', 'standing_*'], retries);
   const { data: attention } = useLive(loadAttention, attentionEvents);
   const waiting = attention ? attention.requests.length + attention.questions.length : 0;
   const stats = data
@@ -135,7 +137,7 @@ function Overview() {
         <h2 id="daemon-h" class={styles.title}>
           Daemon
         </h2>
-        {error && <p class="error">{error}</p>}
+        {error && <ErrorBox message={error} onRetry={() => setRetries((n) => n + 1)} />}
         {!data && !error && <Loading />}
         {data && (
           <dl class={detail.facts}>
