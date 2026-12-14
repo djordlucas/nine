@@ -247,7 +247,7 @@ test('the agent list filters and counts, skills attach as chips, and edits flag 
   // The row shows the attached skill and its age; the filter narrows the list.
   await page.goto('/builder/agents');
   const row = list.getByRole('link', { name: new RegExp(esc(agentName)) });
-  await expect(row).toContainText('1 skills');
+  await expect(row).toContainText(skillName);
   await expect(row).toContainText('just now');
   await list.getByRole('searchbox', { name: 'Filter agents' }).fill(agentName.slice(-8));
   await expect(list.getByRole('link', { name: new RegExp(esc(agentName)) })).toBeVisible();
