@@ -73,6 +73,9 @@ type Reactions struct {
 	// ID is the goal ID) and wakes the process runner so the pause applies now.
 	// Returns an error when agentID is not a goal — the event is still logged.
 	PauseGoal func(agentID string) error
+	// OnAgentCompletes fires after a top-level session's turn. Reflection is
+	// driven from here: per session, as a child agent (adr/wasm-agents.md).
+	OnAgentCompletes func(agentID string)
 }
 
 // NewSupervisor creates a Supervisor. bufSize is retained for call-site
@@ -176,8 +179,11 @@ func (s *Supervisor) handle(seq int64, e Event) {
 	case EventGapReported:
 		s.notify(dedupKey, e.AgentID, fmt.Sprintf("agent %s reported a capability gap: %s", e.AgentID, e.Payload))
 	case EventAgentCompletes:
-		// Liveness bookkeeping only: posted after every turn, so it stays
-		// log-only and never reaches the operator feed.
+		// Liveness bookkeeping stays log-only (never the operator feed), but
+		// the per-session reflection hook rides on it.
+		if s.reactions.OnAgentCompletes != nil {
+			s.reactions.OnAgentCompletes(e.AgentID)
+		}
 	case EventPluginCrashed:
 		// A plugin subprocess exited unexpectedly. Logged above; recovery
 		// (restart from the existing binary) is left to the plugin manager.

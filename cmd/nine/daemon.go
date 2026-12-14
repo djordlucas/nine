@@ -223,6 +223,7 @@ func runDaemon() {
 		WorkerMaxMemoryMB:      int64(cfg.Agents.MaxMemoryMB),
 		WorkerBin:              exePath(),
 		SupervisorProcess:      cfg.Daemon.SupervisorProcessEnabled(),
+		SelfReflectionInterval: cfg.SelfReflectionInterval(),
 		IndexerProcess:         cfg.Daemon.RelatedSessionsIndexProcessEnabled(),
 		NotificationSinks:      cfg.Notifications.Sinks,
 		MaxRunning:             cfg.Processes.MaxRunningOrDefault(),

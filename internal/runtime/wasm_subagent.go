@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"log/slog"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -100,30 +101,29 @@ func (f *AgentBuilder) runSubAgentWasm(ctx context.Context, parentID, task, subI
 	// (adr/wasm-agents.md).
 	runnerBin := f.cfg.wasmRunnerBin
 	runnerCleanup := ""
+	runnerCleanupFn := func() {}
 	if runnerBin == "" {
 		if exe, err := os.Executable(); err == nil {
 			runnerBin = filepath.Join(filepath.Dir(exe), "nine-wasm-runner")
 		}
 	}
 	if runnerBin == "" || !fileExists(runnerBin) {
-		if embedded := wasmassets.RunnerBinary(); embedded != nil {
-			tmp, err := os.CreateTemp("", "nine-wasm-runner-*")
-			if err != nil {
-				return agent.SubAgentResult{Task: task, Err: err}, true
-			}
-			if _, err := tmp.Write(embedded); err != nil {
-				tmp.Close()
-				os.Remove(tmp.Name())
-				return agent.SubAgentResult{Task: task, Err: err}, true
-			}
-			tmp.Close()
-			os.Chmod(tmp.Name(), 0o700) //nolint:errcheck,gosec // G302: the materialized runner binary must be executable
-			runnerBin = tmp.Name()
-			runnerCleanup = tmp.Name()
+		// Embedded assets materialize into a private 0700 dir with a 0500
+		// (read-only) binary — never a loose file in the shared temp dir.
+		p, cleanupFn, err := wasmassets.MaterializeRunner()
+		if err != nil {
+			return agent.SubAgentResult{Task: task, Err: err}, true
+		}
+		if p != "" {
+			runnerBin = p
+			runnerCleanupFn = cleanupFn
 		}
 	}
 	if runnerBin == "" || !fileExists(runnerBin) {
 		return agent.SubAgentResult{Task: task, Err: errors.New("wasm-runner binary not found (set NINE_WASM_RUNNER_BIN or build with -tags wasmassets)")}, true
+	}
+	if w := wasmassets.CheckRunnerPerms(runnerBin); w != "" {
+		slog.Warn(w)
 	}
 
 	var moduleBytes []byte
@@ -162,6 +162,7 @@ func (f *AgentBuilder) runSubAgentWasm(ctx context.Context, parentID, task, subI
 		if runnerCleanup != "" {
 			os.Remove(runnerCleanup) //nolint:errcheck
 		}
+		runnerCleanupFn()
 	}()
 
 	// Spawn the worker. Production always execs the wasm-runner; tests may

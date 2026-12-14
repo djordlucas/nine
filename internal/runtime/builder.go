@@ -189,6 +189,8 @@ type AgentBuilder struct {
 	// over the real socket without the runner binary). Production never sets
 	// it: wasm via the wasm-runner is the only spawn mode.
 	spawnWorkerHook func(socketPath, subID, role, parentID string) (stop func(), crashCh chan error, err error)
+	// refl is the per-session reflection throttle state (reflect_agent.go).
+	refl reflectionMarks
 	// inProcessSpawn, when set, runs sub-agent loops in-process instead of
 	// exec'ing the wasm-runner — a test-only double (SetInProcessSpawnForTests).
 	// Production never sets it: wasm is the only spawn mode.

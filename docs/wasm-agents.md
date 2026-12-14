@@ -26,6 +26,15 @@ Resolution order for the runner and module at spawn time: `NINE_WASM_RUNNER_BIN`
 `NINE_WASM_AGENT_MODULE`, then the files next to the `nine` binary, then the embedded
 assets from a `-tags wasmassets` build.
 
+## Security note on the artifacts
+
+The runner binary and agent module are resolved as `NINE_WASM_RUNNER_BIN` /
+`NINE_WASM_AGENT_MODULE`, then next to the `nine` binary, then the embedded
+`-tags wasmassets` copies. Embedded copies are materialized into a private
+`0700` directory as a read-only `0500` binary — never a loose file in the shared
+temp dir. An on-disk runner that is group/world-writable is logged as a warning
+at startup, since swapping it would hand the swapper the daemon's worker socket.
+
 ## How it works
 
 ```

@@ -494,6 +494,7 @@ func (h *Harness) start(ctx context.Context, c *Case, provider llm.Provider) (lv
 		Database:            processDB,
 		// [agents].max_memory_mb caps each wasm worker instance's linear memory
 		// in the wasm-runner (adr/wasm-agents.md §2).
+		SelfReflectionInterval: caseDuration(c, "daemon.self_reflection"),
 		WasmRunnerBin:        os.Getenv("NINE_WASM_RUNNER_BIN"),
 		WasmAgentModule:      os.Getenv("NINE_WASM_AGENT_MODULE"),
 		WorkerMaxMemoryMB:    int64(caseInt(c, "agents.max_memory_mb", 0)),
@@ -799,6 +800,14 @@ func inprocWorkerHook(socketPath, subID, role, parentID string) (func(), chan er
 func caseBool(c *Case, key string) bool {
 	b, _ := c.Session.Config[key].(bool)
 	return b
+}
+
+// caseDuration reads a duration session.config override (e.g.
+// "daemon.self_reflection": "1s"); absent or unparseable is 0 (off).
+func caseDuration(c *Case, key string) time.Duration {
+	s, _ := c.Session.Config[key].(string)
+	d, _ := time.ParseDuration(s)
+	return d
 }
 
 // startCaseMCPServers brings up one manager-held MCP connection per server the

@@ -37,47 +37,23 @@ func BootstrapSelfKV(store *memory.Store, loadedPlugins []string) error {
 	return nil
 }
 
-// ReconcileSelfReflection brings the self-reflection process in line with the
-// operator's configuration, in both directions (adr/process-sessions.md §3).
-//
-// interval > 0 writes the shipped `reflect` process owning the self-reflection
-// session, under the reflection role, at that cadence; configuration owns the
-// definition, so a changed interval applies at once. interval == 0 means the
-// operator removed reflection, and an existing process is **stopped** — not
-// merely left uncreated, because a process outlives the boot that made it, so
-// "stop creating it" would leave every machine that had ever run reflection
-// still running it. The row and the session are kept, so the history stays
-// readable with `nine reflections`.
-func ReconcileSelfReflection(store ProcessBackend, idleInterval time.Duration) error {
+// ReconcileSelfReflection migrates the legacy global self-reflection process:
+// reflection is now per-session, spawned as a child agent on each session's
+// turns (reflect_agent.go), so the single global `reflect` process is stopped
+// if a previous version left one running. The row and session are kept, so the
+// history stays readable. interval is accepted for call-site compatibility and
+// no longer creates anything.
+func ReconcileSelfReflection(store ProcessBackend, interval time.Duration) error {
 	existing, found, err := store.ProcessGet(SelfReflectionAgentID)
 	if err != nil {
-		return fmt.Errorf("check the self-reflection process: %w", err)
+		return fmt.Errorf("check the legacy self-reflection process: %w", err)
 	}
-	if idleInterval <= 0 {
-		if !found || existing.State == memory.ProcessStopped {
-			return nil
-		}
-		if _, err := store.ProcessSetState(SelfReflectionAgentID, memory.ProcessStopped); err != nil {
-			return fmt.Errorf("stop the self-reflection process: %w", err)
-		}
-		slog.Info("self-reflection disabled by config; process stopped")
+	if !found || existing.State == memory.ProcessStopped {
 		return nil
 	}
-	if err := store.ProcessUpsertDefinition(memory.Process{
-		ID: SelfReflectionAgentID, Tool: "reflect", Mode: memory.ProcessLive,
-		SessionID: SelfReflectionAgentID, Owner: true, Role: ReflectionRole,
-		IntervalSecs: int(idleInterval.Seconds()),
-	}); err != nil {
-		return fmt.Errorf("write the self-reflection process: %w", err)
+	if _, err := store.ProcessSetState(SelfReflectionAgentID, memory.ProcessStopped); err != nil {
+		return fmt.Errorf("stop the legacy self-reflection process: %w", err)
 	}
-	// Turned back on after being turned off: run again.
-	if found && existing.State == memory.ProcessStopped {
-		if _, err := store.ProcessSetState(SelfReflectionAgentID, memory.ProcessRunning); err != nil {
-			return err
-		}
-	}
-	if !found {
-		slog.Info("self-reflection process created", "interval", idleInterval)
-	}
+	slog.Info("legacy global self-reflection process stopped; reflection is per-session now (reflect_agent.go)")
 	return nil
 }

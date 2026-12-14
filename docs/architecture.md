@@ -779,9 +779,10 @@ each one.
    driven by:    │ a person                               │  attach-on-demand
                  └────────────────────────────────────────┘
 
-                 ┌──────── self-reflection session ───────┐
-   session:      │ "self-reflection"  (fixed)             │  reflect, every
-   process:      │ reflect, role reflection               │  [daemon] self_reflection
+                 ┌──────── per-session reflection ────────┐
+   child agent:  │ "reflect-<session>", role reflection   │  spawned after a
+   (wasm worker) │ digest of the session's own journal    │  session's turns,
+                 │                                        │  every [daemon] self_reflection
                  └────────────────────────────────────────┘
 
                  ┌──────── goal session ──────────────────┐

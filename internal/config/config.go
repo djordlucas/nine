@@ -543,13 +543,10 @@ type DaemonConfig struct {
 	SocketPath         string `toml:"socket_path"`
 	TaskTimeoutSeconds int    `toml:"task_timeout_seconds"` // default 1800 (30 min)
 
-	// SelfReflection controls the dedicated self-reflection session: a Go
-	// duration for its cadence, or "off" to remove it. Empty uses the default.
-	//
-	// Removal is subtractive, not merely "do not create": an existing session is
-	// deactivated so the resume pass stops reviving it. Otherwise turning
-	// reflection off would only ever take effect on a machine that had never
-	// run it.
+	// SelfReflection is the per-session reflection cadence: a Go duration, or
+	// "off" to disable. Empty uses the default. Reflection runs as a child
+	// agent per session (internal/runtime/reflect_agent.go), not as a global
+	// process; a legacy global process from an older version is stopped on boot.
 	SelfReflection string `toml:"self_reflection"`
 
 	// Runtime overrides where the daemon reports itself as running, which reaches

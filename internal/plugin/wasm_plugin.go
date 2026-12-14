@@ -103,32 +103,28 @@ func (m *Manager) StartWasm(name, modulePath, format string, extraEnv ...string)
 
 // resolveWasmRunnerBin finds the nine-wasm-runner binary: NINE_WASM_RUNNER_BIN,
 // then next to the nine binary, then the copy embedded at build time
-// (wasmassets tag), materialized to a 0700 temp file. The returned cleanup
-// removes a materialized temp file.
+// (wasmassets tag), materialized into a private 0700 dir as a read-only 0500
+// binary. The returned cleanup removes a materialized copy. On-disk runners
+// that are group/world-writable are logged as a warning.
 func resolveWasmRunnerBin(m *Manager) (bin string, cleanup func(), err error) {
 	cleanup = func() {}
+	check := func(p string) (string, func(), error) {
+		if w := wasmassets.CheckRunnerPerms(p); w != "" {
+			slog.Warn(w)
+		}
+		return p, cleanup, nil
+	}
 	if v := os.Getenv("NINE_WASM_RUNNER_BIN"); v != "" {
-		return v, cleanup, nil
+		return check(v)
 	}
 	if nineBin, berr := m.builtinBinary(); berr == nil {
 		candidate := filepath.Join(filepath.Dir(nineBin), "nine-wasm-runner")
 		if fileExists(candidate) {
-			return candidate, cleanup, nil
+			return check(candidate)
 		}
 	}
-	if embedded := wasmassets.RunnerBinary(); embedded != nil {
-		tmp, terr := os.CreateTemp("", "nine-wasm-runner-*")
-		if terr != nil {
-			return "", cleanup, terr
-		}
-		if _, werr := tmp.Write(embedded); werr != nil {
-			tmp.Close()
-			os.Remove(tmp.Name())
-			return "", cleanup, werr
-		}
-		tmp.Close()
-		os.Chmod(tmp.Name(), 0o700) //nolint:errcheck,gosec // G302: the materialized runner binary must be executable
-		return tmp.Name(), func() { os.Remove(tmp.Name()) }, nil
+	if p, cleanupFn, err := wasmassets.MaterializeRunner(); p != "" {
+		return p, func() { cleanup(); cleanupFn() }, err
 	}
 	return "", cleanup, fmt.Errorf("wasm-runner binary not found (set NINE_WASM_RUNNER_BIN or build with -tags wasmassets)")
 }

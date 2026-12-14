@@ -107,35 +107,38 @@ func TestSpawnGoalSessionRespectsMaxGoalSessions(t *testing.T) {
 	}
 }
 
-// Self-reflection is a process reconciled from configuration, in both
-// directions: on writes it, off stops it, on again restarts it.
+// Reflection is per-session now (child agent, reflect_agent.go): reconcile only
+// migrates a legacy global process — it never creates one, and stops one if a
+// previous version left it running.
 func TestReconcileSelfReflection(t *testing.T) {
 	store, err := memtest.Open(t)
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Nothing created when no legacy row exists.
 	if err := runtime.ReconcileSelfReflection(store, 2*time.Minute); err != nil {
 		t.Fatal(err)
 	}
-	p, found, _ := store.ProcessGet(runtime.SelfReflectionAgentID)
-	if !found || p.Tool != "reflect" || p.Role != runtime.ReflectionRole || p.IntervalSecs != 120 ||
-		p.SessionID != runtime.SelfReflectionAgentID || p.State != memory.ProcessRunning {
-		t.Fatalf("process = %+v (found %v)", p, found)
+	if _, found, _ := store.ProcessGet(runtime.SelfReflectionAgentID); found {
+		t.Fatal("reconcile must not create the legacy global reflection process")
 	}
 
-	if err := runtime.ReconcileSelfReflection(store, 0); err != nil {
+	// A legacy running row is stopped, not deleted (history stays readable).
+	if err := store.ProcessUpsertDefinition(memory.Process{
+		ID: runtime.SelfReflectionAgentID, Tool: "reflect", Mode: memory.ProcessLive,
+		SessionID: runtime.SelfReflectionAgentID, Owner: true, Role: runtime.ReflectionRole,
+		IntervalSecs: 120,
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if p, _, _ := store.ProcessGet(runtime.SelfReflectionAgentID); p.State != memory.ProcessStopped {
-		t.Errorf("turned off: state = %q, want stopped", p.State)
+	if _, err := store.ProcessSetState(runtime.SelfReflectionAgentID, memory.ProcessRunning); err != nil {
+		t.Fatal(err)
 	}
-
 	if err := runtime.ReconcileSelfReflection(store, time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	p, _, _ = store.ProcessGet(runtime.SelfReflectionAgentID)
-	if p.State != memory.ProcessRunning || p.IntervalSecs != 3600 {
-		t.Errorf("turned on again: %+v, want running at the new cadence", p)
+	if p, found, _ := store.ProcessGet(runtime.SelfReflectionAgentID); !found || p.State != memory.ProcessStopped {
+		t.Fatalf("legacy process = %+v (found %v), want stopped", p, found)
 	}
 }
 

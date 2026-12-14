@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"nine/internal/agent"
 	"nine/internal/config"
@@ -125,6 +126,10 @@ type AssemblyConfig struct {
 	// SpawnAgentsAsProcess is set; empty means os.Executable(). The eval
 	// harness points it at NINE_BINARY (the test binary has no subcommands).
 	WorkerBin string
+	// SelfReflectionInterval is [daemon].self_reflection: the per-session
+	// reflection cadence. 0 means off. Reflection runs as a child agent per
+	// session (reflect_agent.go), not as one global process.
+	SelfReflectionInterval time.Duration
 	// SupervisorProcess mirrors [daemon].supervisor_process (P4): the
 	// supervisor's consumer runs as a `nine supervisor-worker` child instead
 	// of in-process.
@@ -316,6 +321,12 @@ func Assemble(c AssemblyConfig) *Assembly {
 			slog.Info("supervisor paused stalled goal", "goal_id", goalID)
 			return nil
 		},
+		OnAgentCompletes: func(agentID string) {
+			if c.SelfReflectionInterval <= 0 {
+				return
+			}
+			go builder.SpawnReflection(context.Background(), agentID, c.SelfReflectionInterval)
+		},
 	})
 
 	// Durable session-event journal (adr/event-log.md): every new session worker
@@ -388,6 +399,7 @@ func Assemble(c AssemblyConfig) *Assembly {
 		})
 	} else {
 		daemon.ConfigureMemory(c.Store)
+		builder.SetAgentMemory(func(string) *memory.Store { return c.Store })
 	}
 	daemon.ConfigurePlugins(c.Plugins)
 	core := builder.CoreDispatcher()
