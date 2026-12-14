@@ -1,4 +1,6 @@
 import { h, type ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
+import { copyText } from './clipboard';
 import { Lexer, type Token, type Tokens } from 'marked';
 import css from './markdown.module.css';
 
@@ -87,11 +89,7 @@ function block(t: Token, key: number): ComponentChildren {
     }
     case 'code': {
       const c = t as Tokens.Code;
-      return (
-        <pre key={key} data-lang={c.lang || undefined}>
-          <code>{c.text}</code>
-        </pre>
-      );
+      return <CodeBlock key={key} lang={c.lang || undefined} text={c.text} />;
     }
     case 'blockquote':
       return <blockquote key={key}>{blocks((t as Tokens.Blockquote).tokens)}</blockquote>;
@@ -211,4 +209,26 @@ function inlineToken(t: Token, key: number): ComponentChildren {
       return (t as Tokens.HTML).text;
   }
   return 'raw' in t ? String(t.raw) : null;
+}
+
+/** A fenced code block with its language and a copy button. */
+function CodeBlock({ lang, text }: { lang?: string; text: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  return (
+    <pre data-lang={lang || undefined}>
+      <span class={css.codeMeta} aria-hidden="true">
+        {lang ?? ''}
+      </span>
+      <button
+        type="button"
+        class={css.copyCode}
+        aria-label={`Copy the code${lang ? ` (${lang})` : ''}`}
+        title="Copy the code"
+        onClick={() => void copyText(text).then((ok) => setState(ok ? 'copied' : 'failed'))}
+      >
+        {state === 'copied' ? 'Copied' : state === 'failed' ? 'Failed' : 'Copy'}
+      </button>
+      <code>{text}</code>
+    </pre>
+  );
 }

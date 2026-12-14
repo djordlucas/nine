@@ -62,3 +62,38 @@
   text-align: left;
   vertical-align: top;
 }
+
+/* The code block's header row: language at the left, copy at the right. */
+.md pre {
+  position: relative;
+  padding-top: calc(var(--space-3) + 20px);
+}
+
+.codeMeta {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-3);
+  font-size: var(--text-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+}
+
+.copyCode {
+  position: absolute;
+  top: 4px;
+  right: var(--space-1);
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--text-2xs);
+  font-family: var(--font);
+  cursor: pointer;
+}
+
+.copyCode:hover {
+  color: var(--text);
+  border-color: var(--text-2);
+}
