@@ -31,10 +31,6 @@ func newWireTestStore(t *testing.T) *memory.Store {
 
 // ---- mock helpers ----
 
-// subAgentTestPrompt is a minimal sub-agent persona for manually-built test
-// loops (the shipped persona now lives in the executor role skill).
-const subAgentTestPrompt = "You are Nine operating in sub-agent mode. Complete the finite task and confirm."
-
 // mockEmbedder returns a fixed vector for any text.
 func mockEmbedder(vec []float32) embed.Embedder {
 	return embed.EmbedderFunc(func(_ context.Context, _ string) ([]float32, error) {
