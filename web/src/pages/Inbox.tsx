@@ -6,6 +6,7 @@ import { attentionEvents, loadAttention, scopeOf, type CapabilityRequest, type G
 import { shortId } from '../journal';
 import { useLive } from '../live';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
 import detail from '../components/Detail.module.css';
 import styles from './Inbox.module.css';
 import { Icon } from '../components/Icon';
@@ -46,7 +47,7 @@ function Requests({ requests }: { requests?: CapabilityRequest[] }) {
       <h2 id="requests-h" class={styles.title}>
         Capability requests {requests && requests.length > 0 && <span class={styles.count}>{requests.length}</span>}
       </h2>
-      {!requests && <p class="muted">Loading…</p>}
+      {!requests && <Loading />}
       {requests && requests.length === 0 && <p class="empty">No request is waiting.</p>}
       {requests && requests.length > 0 && (
         <ul class={styles.items}>
@@ -114,7 +115,7 @@ function Questions({ data }: { data: Awaited<ReturnType<typeof loadAttention>> |
       <h2 id="questions-h" class={styles.title}>
         Questions {qs && qs.length > 0 && <span class={styles.count}>{qs.length}</span>}
       </h2>
-      {!qs && <p class="muted">Loading…</p>}
+      {!qs && <Loading />}
       {qs && qs.length === 0 && <p class="empty">No conversation is waiting for an answer.</p>}
       {qs && qs.length > 0 && (
         <ul class={styles.items}>
@@ -186,7 +187,7 @@ function Notifications() {
         </button>
       </div>
       {error && <p class="error">{error}</p>}
-      {!data && !error && <p class="muted">Loading…</p>}
+      {!data && !error && <Loading />}
       {data && data.length === 0 && <p class="empty">No notifications.</p>}
       {data && data.length > 0 && shown.length === 0 && <p class="empty">No notification matches.</p>}
       {shown.length > 0 && (
@@ -244,7 +245,7 @@ function Grants({ grants }: { grants?: Grant[] }) {
       </h2>
       <p class="muted">What the tools Nine writes may use. Only grants you approved can be revoked here.</p>
       {error && <p class="error">{error}</p>}
-      {!grants && <p class="muted">Loading…</p>}
+      {!grants && <Loading />}
       {grants && grants.length === 0 && <p class="muted">None.</p>}
       {grants && grants.length > 0 && (
         <ul class={styles.notes}>

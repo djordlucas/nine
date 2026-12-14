@@ -12,6 +12,7 @@ import { Json } from '../components/Json';
 import { Icon } from '../components/Icon';
 import { fit } from '../components/Area';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
 import { copyText } from '../clipboard';
 import { TurnDetail } from '../components/TurnDetail';
 import detail from '../components/Detail.module.css';
@@ -1087,7 +1088,7 @@ function ContextPanel({ id }: { id: string }) {
   return (
     <section class={`card ${styles.context}`} aria-label="Context">
       {error && <p class="error">{error}</p>}
-      {!report && !error && <p class="muted">Loading…</p>}
+      {!report && !error && <Loading />}
       {report && (
         <>
           <p>

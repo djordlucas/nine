@@ -6,6 +6,7 @@ import { copyText } from '../clipboard';
 import { useLive } from '../live';
 import { bytes } from '../system';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
 import { Area } from '../components/Area';
 import { Toggle } from '../components/Toggle';
 import { Icon } from '../components/Icon';
@@ -217,7 +218,7 @@ function AgentsView({ id }: { id?: string }) {
           </p>
         )}
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && shown.length === 0 && <p class="empty">{data.agents.length === 0 ? 'No agents yet. Create one, or import a bundle.' : 'No agent matches.'}</p>}
         {shown.length > 0 && (
           <ul>
@@ -552,7 +553,7 @@ function RolesView({ name }: { name?: string }) {
           )}
         </ListHead>
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && shown.length === 0 && <p class="empty">{data.roles.length === 0 ? 'No roles.' : 'No role matches.'}</p>}
         {shown.length > 0 && (
           <ul>
@@ -802,7 +803,7 @@ function SkillsView({ name }: { name?: string }) {
           ))}
         </div>
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && shown.length === 0 && <p class="empty">No skill matches.</p>}
         {shown.length > 0 && (
           <ul>
@@ -1010,7 +1011,7 @@ function DataView({ memoryKey }: { memoryKey?: string }) {
           )}
         </ListHead>
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && shown.length === 0 && <p class="empty">{data.length ? 'No key matches.' : 'Nothing in memory yet.'}</p>}
         {shown.length > 0 && (
           <ul>
@@ -1103,7 +1104,7 @@ function MemoryEditor({ k, updatedAt, onSaved, onDelete }: { k: string; updatedA
   const dirty = value !== null && savedRef.current !== null && value !== savedRef.current;
 
   if (loadError) return <p class="card error">{loadError}</p>;
-  if (value === null) return <p class="card muted">Loading…</p>;
+  if (value === null) return <Loading />;
   return (
     <article class={`card ${detail.detail}`}>
       <header class={detail.head}>
@@ -1294,7 +1295,7 @@ function GoalsView() {
       </form>
       {error && <p class="error">{error}</p>}
       {loadError && <p class="error">{loadError}</p>}
-      {!data && !loadError && <p class="muted">Loading…</p>}
+      {!data && !loadError && <Loading />}
       {data && goals.length === 0 && <p class="empty">No goals yet. Add one above.</p>}
       {goals.length > 0 && (
         <ul class={styles.goalList}>

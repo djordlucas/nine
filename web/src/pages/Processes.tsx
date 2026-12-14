@@ -5,6 +5,7 @@ import { useLive } from '../live';
 import { actionsFor, processState, stoppedReason, used, type Process } from '../processes';
 import { Area } from '../components/Area';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
 import detail from '../components/Detail.module.css';
 import styles from './Processes.module.css';
 import { Icon } from '../components/Icon';
@@ -47,7 +48,7 @@ export function ProcessChat({ id }: { id: string }) {
     ['process_*', 'standing_*', 'turn_end'],
   );
   if (error) return <p class="card error">{error}</p>;
-  if (!data) return <p class="card muted">Loading…</p>;
+  if (!data) return <Loading />;
   return data.ran ? (
     <Chat key={data.session} id={data.session} readOnly />
   ) : (
@@ -82,7 +83,7 @@ export function ProcessPanel({ id }: { id: string }) {
 
   if (error) return <p class="card error">{error}</p>;
   if (p === null) return <p class="empty">No process {id}. It may have been removed.</p>;
-  if (!p) return <p class="card muted">Loading…</p>;
+  if (!p) return <Loading />;
 
   const can = actionsFor(p);
   const path = { params: { path: { id } } };

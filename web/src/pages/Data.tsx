@@ -9,6 +9,7 @@ import type { IconName } from '../sections';
 import { Toggle } from '../components/Toggle';
 import { Area } from '../components/Area';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
 import { ListHead, Split } from '../components/Split';
 import split from '../components/Split.module.css';
 import detail from '../components/Detail.module.css';
@@ -274,7 +275,7 @@ function Files({ dir, file }: { dir: string; file?: string }) {
         </div>
       )}
       {(error || loadError) && <p class="error">{error || loadError}</p>}
-      {!data && !loadError && <p class="muted">Loading…</p>}
+      {!data && !loadError && <Loading />}
       {data && data.entries.length === 0 && <p class="empty">This directory is empty.</p>}
       {data && all.length > 0 && shown.length === 0 && <p class="muted">Nothing here matches.</p>}
       {shown.length > 0 && (
@@ -353,7 +354,7 @@ function FileDetail(props: {
 
   if (loadError) return <p class="card error">{loadError}</p>;
   if (file === 'missing') return <p class="empty">No file {path}.</p>;
-  if (file === null) return <p class="card muted">Loading…</p>;
+  if (file === null) return <Loading />;
 
   const dirty = !file.truncated && draft !== null && draft !== file.text;
   const save = async () => {
@@ -501,7 +502,7 @@ function Database({ table }: { table?: string }) {
           </p>
         </ListHead>
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && data.length === 0 && <p class="empty">No tables yet. Processes create them; so can the SQL view.</p>}
         {data && data.length > 0 && (
           <ul>
@@ -524,7 +525,7 @@ function Database({ table }: { table?: string }) {
           data ? (
             <TableDetail key={table} table={data.find((t) => t.name === table)} name={table} onChanged={() => setChanged((n) => n + 1)} />
           ) : (
-            <p class="card muted">Loading…</p>
+            <Loading />
           )
         ) : (
           <p class="empty">
@@ -589,7 +590,7 @@ function TableDetail({ table, name, onChanged }: { table?: Table; name: string; 
       )}
       {editing && <RowForm key={editing.rowid ?? 'new'} table={table} editing={editing} onDone={done} onCancel={() => setEditing(null)} />}
       {error && <p class="error">{error}</p>}
-      {!data && !error && <p class="muted">Loading…</p>}
+      {!data && !error && <Loading />}
       {data && (
         <>
           <Grid
@@ -844,7 +845,7 @@ function SelfModel() {
         memory writes change it; it is read-only here.
       </p>
       {error && <p class="error">{error}</p>}
-      {!data && !error && <p class="muted">Loading…</p>}
+      {!data && !error && <Loading />}
       {data && data.length === 0 && <p class="empty">Nothing yet. The first start seeds an identity, and reflection adds to it.</p>}
       {data?.map((e) => (
         <section key={e.key} class={styles.selfKey} aria-label={e.key}>
@@ -881,7 +882,7 @@ function Memory({ memoryKey }: { memoryKey?: string }) {
           />
         </ListHead>
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && shown.length === 0 && <p class="empty">{data.length ? 'No key matches.' : 'Nothing in memory yet.'}</p>}
         {shown.length > 0 && (
           <ul>
@@ -926,7 +927,7 @@ function MemoryValue({ memoryKey }: { memoryKey: string }) {
   );
   if (error) return <p class="card error">{error}</p>;
   if (data === null) return <p class="empty">No key {memoryKey}. It may have been deleted.</p>;
-  if (!data) return <p class="card muted">Loading…</p>;
+  if (!data) return <Loading />;
   return (
     <article class={`card ${detail.detail}`}>
       <header class={detail.head}>

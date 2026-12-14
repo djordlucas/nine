@@ -4,6 +4,7 @@ import { ago } from '../format';
 import { shortId } from '../journal';
 import { useLive } from '../live';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
 import { Area } from '../components/Area';
 import detail from '../components/Detail.module.css';
 import styles from './Board.module.css';
@@ -117,7 +118,7 @@ export function BoardPanel({ conversation }: { conversation: string }) {
     <section class={styles.panel} aria-label="Board">
       <h3 class={styles.panelTitle}>Board{data?.length ? ` · ${data.length}` : ''}</h3>
       {loadError && <p class="error">{loadError}</p>}
-      {!data && !loadError && <p class="muted">Loading…</p>}
+      {!data && !loadError && <Loading />}
       {error && <p class="error" role="alert">{error}</p>}
       {data && data.length === 0 && <p class="empty">No tasks on this agent’s board.</p>}
       {!posting ? (

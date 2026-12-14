@@ -6,6 +6,7 @@ import { useLive } from '../live';
 import { Markdown } from '../markdown';
 import { docLink, topicPath, type DocKind } from '../system';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
 import { copyText } from '../clipboard';
 import { Blank } from '../components/Blank';
 import { ListHead, Split } from '../components/Split';
@@ -91,7 +92,7 @@ function ConfigView() {
         the file and restarting Nine.
       </p>
       {error && <p class="error">{error}</p>}
-      {!data && !error && <p class="muted">Loading…</p>}
+      {!data && !error && <Loading />}
       {data && <Toml text={data} class={styles.toml} />}
     </section>
   );
@@ -135,7 +136,7 @@ function Overview() {
           Daemon
         </h2>
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && (
           <dl class={detail.facts}>
             <dt>Status</dt>
@@ -277,7 +278,7 @@ function SessionsView({ id }: { id?: string }) {
           )}
         </ListHead>
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && shown.length === 0 && <p class="empty">No session matches.</p>}
         {shown.length > 0 && (
           <ul>
@@ -427,7 +428,7 @@ function Reflections() {
         </button>
       </form>
       {error && <p class="error">{error}</p>}
-      {!data && !error && <p class="muted">Loading…</p>}
+      {!data && !error && <Loading />}
       {data && data.items.length === 0 && <p class="empty">No reflections for {data.agent} yet.</p>}
       {data && data.items.length > 0 && (
         <ol class={styles.reflections}>
@@ -474,7 +475,7 @@ function DocsView({ kind, topic }: { kind: DocKind; topic?: string }) {
           )}
         </ListHead>
         {error && <p class="error">{error}</p>}
-        {!topics && !error && <p class="muted">Loading…</p>}
+        {!topics && !error && <Loading />}
         {topics && list.length === 0 && <p class="empty">No topic matches.</p>}
         {list.length > 0 && (
           <ul>
@@ -511,7 +512,7 @@ function Topic({ kind, topic, topics }: { kind: DocKind; topic: string; topics: 
   }, []);
   if (error) return <p class="card error">{error}</p>;
   if (data === null) return <p class="empty">No topic {topic}.</p>;
-  if (data === undefined) return <p class="card muted">Loading…</p>;
+  if (data === undefined) return <Loading />;
   return (
     <article class={`card ${styles.doc}`}>
       <a class={detail.back} href={`/system/${kind}`} aria-label="All topics">

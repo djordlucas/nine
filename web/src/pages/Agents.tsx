@@ -11,6 +11,7 @@ import { actionsFor, byAttention, processState, type Process } from '../processe
 import { attentionEvents, loadAttention } from '../inbox';
 import { copyText } from '../clipboard';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
 import { Blank } from '../components/Blank';
 import { Chat } from './Chat';
 import { ListHead, Split } from '../components/Split';
@@ -114,7 +115,7 @@ function ConversationPanel({
 }: {
   info: { id?: string; name?: string; role?: string; status?: string; plan_mode?: string; age_seconds?: number; events_count?: number } | null | undefined;
 }) {
-  if (!info) return <p class="muted">Loading…</p>;
+  if (!info) return <Loading />;
   return (
     <div class={detail.detail}>
       {info.plan_mode && info.plan_mode !== 'off' && (
@@ -543,7 +544,7 @@ function Roster({
       {error && <p class="error">{error}</p>}
       {loadError && <p class="error">{loadError}</p>}
       {procs.error && <p class="error">{procs.error}</p>}
-      {!data && !procs.data && !loadError && !procs.error && <p class="muted">Loading…</p>}
+      {!data && !procs.data && !loadError && !procs.error && <Loading />}
       {data && procs.data && rows.length === 0 && (
         <p class="empty">
           No agents yet. Start one, or <a href="/builder/agents">author one in the Builder</a>.
