@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { api, errorMessage, get } from '../api/client';
 import { ago } from '../format';
@@ -16,9 +17,21 @@ import { Icon } from '../components/Icon';
  */
 export function Inbox() {
   const { data, error } = useLive(loadAttention, attentionEvents);
+  const reqs = data?.requests.length ?? 0;
+  const qs = data?.questions.length ?? 0;
   return (
     <div class={styles.inbox}>
       {error && <p class="card error">{error}</p>}
+      {data && (reqs + qs) > 0 && (
+        <p class={`card ${styles.summary}`} role="status">
+          <Icon name="inbox" size={16} />
+          <span>
+            {reqs > 0 && <strong>{reqs} capability request{reqs === 1 ? '' : 's'}</strong>}
+            {reqs > 0 && qs > 0 && ' and '}
+            {qs > 0 && <strong>{qs} question{qs === 1 ? '' : 's'}</strong>} waiting for you below.
+          </span>
+        </p>
+      )}
       <Requests requests={data?.requests} />
       <Questions data={data} />
       <Notifications />
@@ -110,7 +123,10 @@ function Questions({ data }: { data: Awaited<ReturnType<typeof loadAttention>> |
               <p class={styles.what}>{q.question}</p>
               {q.options && q.options.length > 0 && <p class="muted">Options: {q.options.join(' · ')}</p>}
               <p class={`muted ${styles.meta}`}>
-                asked {ago(q.created_at)}, expires {new Date(q.expires_at).toLocaleTimeString()}
+                asked {ago(q.created_at)},{' '}
+                <span class={expiresIn(q.expires_at).urgent ? styles.expiring : undefined}>
+                  expires {expiresIn(q.expires_at).text}
+                </span>
               </p>
               <div class={detail.actions}>
                 <a class={`${detail.action} ${detail.secondary} ${styles.linkButton}`} href={`/conversations/${q.agent_id}`}>
@@ -175,18 +191,25 @@ function Notifications() {
       {data && data.length > 0 && shown.length === 0 && <p class="empty">No notification matches.</p>}
       {shown.length > 0 && (
         <ul class={styles.notes}>
-          {shown.map((n) => (
-            <li key={n.id} class={n.seen ? undefined : styles.unseen}>
-              <span class={styles.note}>{n.message}</span>
-              <span class={`muted ${styles.meta}`}>
-                {n.agent_id && (
-                  <>
-                    <a href={`/conversations/${n.agent_id}`}>{shortId(n.agent_id)}</a> ·{' '}
-                  </>
-                )}
-                {ago(n.created_at)}
-              </span>
-            </li>
+          {groupByDay(shown).map((g) => (
+            <Fragment key={g.key}>
+              <li class={styles.dayHeader} aria-hidden="true">
+                {g.label}
+              </li>
+              {g.items.map((n) => (
+                <li key={n.id} class={n.seen ? undefined : styles.unseen}>
+                  <span class={styles.note}>{n.message}</span>
+                  <span class={`muted ${styles.meta}`}>
+                    {n.agent_id && (
+                      <>
+                        <a href={`/conversations/${n.agent_id}`}>{shortId(n.agent_id)}</a> ·{' '}
+                      </>
+                    )}
+                    {ago(n.created_at)}
+                  </span>
+                </li>
+              ))}
+            </Fragment>
           ))}
         </ul>
       )}
@@ -242,4 +265,52 @@ function Grants({ grants }: { grants?: Grant[] }) {
       )}
     </section>
   );
+}
+
+/**
+ * When a question expires, relative to now: "in 5 min", "in 2 h", or
+ * "expired". Urgent under ten minutes, when the asking agent is close to
+ * timing out.
+ */
+function expiresIn(iso: string | undefined, now = Date.now()): { text: string; urgent: boolean } {
+  if (!iso) return { text: 'soon', urgent: false };
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return { text: 'soon', urgent: false };
+  const s = Math.round((t - now) / 1000);
+  if (s <= 0) return { text: 'expired', urgent: true };
+  if (s < 3600) return { text: `in ${Math.max(1, Math.floor(s / 60))} min`, urgent: s < 600 };
+  return { text: `in ${Math.floor(s / 3600)} h`, urgent: false };
+}
+
+type Notification = { id?: string; message?: string; agent_id?: string; created_at?: string; seen?: boolean };
+
+type DayGroup = { key: string; label: string; items: Notification[] };
+
+/** The shown notifications in day buckets, newest day first (the list is sorted). */
+function groupByDay(list: Notification[]): DayGroup[] {
+  const groups: DayGroup[] = [];
+  for (const n of list) {
+    const d = new Date(n.created_at ?? '');
+    const key = Number.isNaN(d.getTime()) ? 'unknown' : d.toDateString();
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.items.push(n);
+    else groups.push({ key, label: dayLabel(d), items: [n] });
+  }
+  return groups;
+}
+
+/** A bucket's heading: Today, Yesterday, else the weekday and date. */
+function dayLabel(d: Date): string {
+  if (Number.isNaN(d.getTime())) return 'Unknown date';
+  const now = new Date();
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((startOf(now) - startOf(d)) / 86400000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return d.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
+  });
 }
