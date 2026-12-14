@@ -17,3 +17,30 @@
 .punct {
   color: var(--text-2);
 }
+
+/* The copy button floats at the block's top-right corner. */
+.wrap {
+  position: relative;
+}
+
+.wrap pre {
+  padding-right: var(--space-6);
+}
+
+.copy {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--text-2xs);
+  cursor: pointer;
+}
+
+.copy:hover {
+  color: var(--text);
+  border-color: var(--text-2);
+}
