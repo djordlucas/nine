@@ -808,6 +808,9 @@ function Composer({
   const [think, setThink] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attaching, setAttaching] = useState(false);
+  // Uploaded files wait here as chips until the message is sent; each can be
+  // removed before sending.
+  const [attachments, setAttachments] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   // The custom caret: a hidden mirror of the textarea's text up to the
@@ -851,7 +854,7 @@ function Composer({
           headers: { 'Content-Type': 'application/octet-stream' },
         });
         if (err) throw new Error(errorMessage(err, `Could not upload ${f.name}.`));
-        setText((t) => `${t}\n\nAttached file: ${path}`.trimStart());
+        setAttachments((a) => [...a, path]);
       }
       requestAnimationFrame(grow);
     } catch (e) {
@@ -861,7 +864,8 @@ function Composer({
     }
   };
   const submit = () => {
-    const t = text.trim();
+    // The message is the text plus one line per attached file.
+    const t = [text.trim(), ...attachments.map((p) => `Attached file: ${p}`)].filter(Boolean).join('\n\n');
     if (!t) return;
     if (!onSend(t, think)) {
       setError('Not connected yet; try again in a moment.');
@@ -869,6 +873,7 @@ function Composer({
     }
     setError(null);
     setText('');
+    setAttachments([]);
     setThink(false);
     requestAnimationFrame(grow);
   };
@@ -882,6 +887,25 @@ function Composer({
       }}
     >
       {error && <p class="error">{error}</p>}
+      {attachments.length > 0 && (
+        <ul class={styles.attachChips} aria-label="Attached files">
+          {attachments.map((p) => (
+            <li key={p} class={styles.attachChip}>
+              <Icon name="file" size={14} />
+              <span class={styles.attachName}>{p}</span>
+              <button
+                type="button"
+                class={styles.attachRemove}
+                aria-label={`Remove ${p}`}
+                title="Remove this attachment"
+                onClick={() => setAttachments((a) => a.filter((x) => x !== p))}
+              >
+                <Icon name="close" size={12} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <div class={styles.msgRow}>
         <textarea
           ref={area}
@@ -944,7 +968,7 @@ function Composer({
             <Icon name="stop" size={16} /> Stop
           </button>
         )}
-        <button type="submit" class={`button ${styles.actionBtn}`} disabled={!text.trim()}>
+        <button type="submit" class={`button ${styles.actionBtn}`} disabled={!text.trim() && attachments.length === 0}>
           <Icon name="send" size={16} /> Send
         </button>
         <button
