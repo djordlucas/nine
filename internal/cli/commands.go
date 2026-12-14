@@ -738,10 +738,11 @@ func (c *CLI) Goals(cfg *config.Config) error {
 	return nil
 }
 
-// selfReflectionAgentID is the dedicated self-reflection session, and the
-// default subject of `nine reflections`. Duplicated from runtime rather than
+// reflectionAgentPrefix marks per-session reflection child agents
+// (reflect-<session>, internal/runtime/reflect_agent.go). `nine reflections`
+// with no agent lists every one of them. Duplicated from runtime rather than
 // imported: the CLI reads the store directly and must not pull the daemon in.
-const selfReflectionAgentID = "self-reflection"
+const reflectionAgentPrefix = "reflect-"
 
 // Reflections prints a session's reflection history, newest last.
 //
@@ -755,7 +756,8 @@ const selfReflectionAgentID = "self-reflection"
 // Like `nine trace`, it opens the store read-only and needs no running daemon.
 func (c *CLI) Reflections(cfg *config.Config, agentID string) error {
 	if agentID == "" {
-		agentID = selfReflectionAgentID
+		// No subject: every per-session reflection child in the journal.
+		return c.allReflections(cfg)
 	}
 	dbPath, err := cfg.DatabasePath()
 	if err != nil {
@@ -772,6 +774,41 @@ func (c *CLI) Reflections(cfg *config.Config, agentID string) error {
 		return fmt.Errorf("read session events: %w", err)
 	}
 	printReflections(c.Out, agentID, events)
+	return nil
+}
+
+// allReflections prints the reflection history of every reflect-* child agent
+// in the journal (per-session reflection, internal/runtime/reflect_agent.go).
+func (c *CLI) allReflections(cfg *config.Config) error {
+	dbPath, err := cfg.DatabasePath()
+	if err != nil {
+		return err
+	}
+	store, err := memory.OpenReadOnly(dbPath)
+	if err != nil {
+		return fmt.Errorf("open memory store: %w", err)
+	}
+	defer store.Close() //nolint:errcheck
+
+	agents, err := store.SessionAgents()
+	if err != nil {
+		return fmt.Errorf("list journal agents: %w", err)
+	}
+	found := false
+	for _, a := range agents {
+		if !strings.HasPrefix(a, reflectionAgentPrefix) {
+			continue
+		}
+		found = true
+		events, err := store.SessionEventsByAgent(a)
+		if err != nil {
+			return fmt.Errorf("read session events: %w", err)
+		}
+		printReflections(c.Out, a, events)
+	}
+	if !found {
+		fmt.Fprintln(c.Out, "no reflections yet (reflection runs per session after its turns)")
+	}
 	return nil
 }
 
