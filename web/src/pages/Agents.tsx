@@ -270,7 +270,7 @@ function Roster({
   const picker = useRef<HTMLDialogElement>(null);
   // Row-level tools: a text filter, type chips, and per-row actions.
   const [filter, setFilter] = useState('');
-  const [chip, setChip] = useState<'all' | 'conversation' | 'process' | 'goal'>('all');
+  const [chip, setChip] = useState<'all' | 'conversation' | 'process' | 'goal' | 'attention'>('all');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const renameDialog = useRef<HTMLDialogElement>(null);
@@ -435,6 +435,7 @@ function Roster({
   const textOk = (r: Row) => !f || r.name.toLowerCase().includes(f) || r.meta.toLowerCase().includes(f) || r.id.toLowerCase().includes(f);
   const chipOk = (r: Row) =>
     chip === 'all' ||
+    (chip === 'attention' && (!!r.questions || !!r.caps)) ||
     (chip === 'conversation' && (r.type === 'conversation' || r.type === 'sub-agent')) ||
     (chip === 'process' && r.type === 'process') ||
     (chip === 'goal' && r.type === 'goal');
@@ -498,8 +499,17 @@ function Roster({
     };
   });
 
+  const chipCounts = rows.reduce((m, r) => {
+    m.set('all', (m.get('all') ?? 0) + 1);
+    if (r.questions || r.caps) m.set('attention', (m.get('attention') ?? 0) + 1);
+    if (r.type === 'conversation' || r.type === 'sub-agent') m.set('conversation', (m.get('conversation') ?? 0) + 1);
+    if (r.type === 'process') m.set('process', (m.get('process') ?? 0) + 1);
+    if (r.type === 'goal') m.set('goal', (m.get('goal') ?? 0) + 1);
+    return m;
+  }, new Map<string, number>());
   const chips: [typeof chip, string][] = [
     ['all', 'All'],
+    ['attention', 'Needs you'],
     ['conversation', 'Conversations'],
     ['process', 'Processes'],
     ['goal', 'Goals'],
@@ -526,6 +536,7 @@ function Roster({
         {chips.map(([v, label]) => (
           <button key={v} type="button" class={styles.chip} aria-pressed={chip === v} onClick={() => setChip(v)}>
             {label}
+            <span class={styles.chipCount}>{chipCounts.get(v) ?? 0}</span>
           </button>
         ))}
       </div>

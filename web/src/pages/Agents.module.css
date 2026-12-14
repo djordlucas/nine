@@ -470,3 +470,17 @@
   margin: var(--space-2) 0 0;
   font-size: var(--text-sm);
 }
+
+/* Iter 4: counts on the roster's type chips. */
+.chipCount {
+  margin-left: var(--space-1);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip[aria-pressed='true'] .chipCount {
+  background: var(--surface);
+}
