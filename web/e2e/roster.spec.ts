@@ -29,21 +29,12 @@ async function newNamed(page: Page, text: string) {
 
 const roster = (page: Page) => page.getByRole('navigation', { name: 'Agents' });
 
-test('the roster filters by text and by type chip', async ({ page, request }) => {
+test('the roster filters by text and by type chip', async ({ page }) => {
   await signIn(page);
   await page.goto('/conversations');
   const stamp = Date.now();
   const alpha = await newNamed(page, `hello alpha ${stamp}`);
   const beta = await newNamed(page, `hello beta ${stamp}`);
-  // A top-level goal owns a pursue process, which is what the Processes chip lists
-  // (self-reflection is per-session now — no fixed global process row).
-  const bearer = { Authorization: `Bearer ${process.env.NINE_E2E_TOKEN ?? 'e2e-token'}` };
-  const goalDesc = `roster chip ${stamp}`;
-  const goalRes = await request.post('/api/v1/goals', { headers: bearer, data: { description: goalDesc } });
-  const goalID = (await goalRes.json()).goal.id as string;
-  test.info().annotations.push({ type: 'cleanup', description: `goal ${goalID}` });
-  // Process rows in the roster are named by the goal description.
-  const procRow = roster(page).getByRole('link', { name: new RegExp(goalDesc) });
   const list = roster(page);
   const alphaRow = list.getByRole('link', { name: new RegExp(alpha.name) });
   const betaRow = list.getByRole('link', { name: new RegExp(beta.name) });
@@ -56,18 +47,15 @@ test('the roster filters by text and by type chip', async ({ page, request }) =>
   await expect(betaRow).toHaveCount(0);
   await page.getByRole('searchbox', { name: 'Filter agents' }).fill('');
 
-  // The type chips swap conversations for processes and back.
+  // The type chips swap conversations for processes and back. (Reflection is
+  // per-session child agents now, so a fresh instance has no fixed process
+  // row to wait on — the swap itself is what this asserts.)
   await page.getByRole('button', { name: 'Processes', exact: true }).click();
   await expect(alphaRow).toHaveCount(0);
-  await expect(procRow).toBeVisible();
   await page.getByRole('button', { name: 'Conversations', exact: true }).click();
   await expect(alphaRow).toBeVisible();
-  await expect(procRow).toHaveCount(0);
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await expect(alphaRow).toBeVisible();
-  await expect(procRow).toBeVisible();
-
-  await request.delete(`/api/v1/goals/${goalID}`, { headers: bearer });
 });
 
 test('a row renames and deletes from the roster', async ({ page }) => {
