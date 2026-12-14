@@ -153,19 +153,12 @@ type AgentBuilderConfig struct {
 	// default plan-then-execute.
 	PlanMode string
 
-	// SpawnAgentsAsProcess is [agents].spawn = "process" (adr/agent-processes.md):
-	// sub-agent runs exec `nine agent-worker` child processes instead of running
-	// in-process. True is the config default; false ("goroutine") opts back in.
-	SpawnAgentsAsProcess bool
-	// SpawnAgentsAsWasm is [agents].spawn = "wasm" (adr/wasm-agents.md): the
-	// sub-agent loop runs as a Wasm module hosted by the wasm-runner child.
-	SpawnAgentsAsWasm bool
 	// wasmRunnerBin / wasmAgentModule locate the runner binary and the agent
 	// module bytes; empty means next to the nine binary.
 	wasmRunnerBin   string
 	wasmAgentModule string
-	// WorkerMaxMemoryMB is [agents].max_memory_mb: the RLIMIT_AS cap passed to
-	// each agent-worker child via env. 0 sets no cap.
+	// WorkerMaxMemoryMB is [agents].max_memory_mb: the linear-memory cap for
+	// each wasm worker instance in the wasm-runner. 0 sets no cap.
 	WorkerMaxMemoryMB int64
 }
 
@@ -186,12 +179,20 @@ type AgentBuilder struct {
 	sessions     atomic.Pointer[agent.SessionControl]
 	sqlReader    atomic.Pointer[agent.SQLReader]
 	emitProgress atomic.Pointer[func(agentID string, msg protocol.Msg)]
-	// workerSpawner is the daemon's worker-spawner surface, wired by assembly;
-	// nil in tests, which then always take the in-process path.
+	// workerSpawner is the daemon's worker-spawner surface, wired by assembly.
 	workerSpawner atomic.Pointer[WorkerSpawner]
-	// workerBin is the binary exec'd for an agent-worker child; empty means
-	// os.Executable(). SetWorkerBin overrides it for tests.
+	// workerBin is the nine binary (used for the P4 supervisor/indexer worker
+	// children); empty means os.Executable(). SetWorkerBin overrides it for tests.
 	workerBin string
+	// spawnWorkerHook, when set, replaces exec'ing the wasm-runner with a
+	// caller-supplied worker starter (eval harness unit tests drive a worker
+	// over the real socket without the runner binary). Production never sets
+	// it: wasm via the wasm-runner is the only spawn mode.
+	spawnWorkerHook func(socketPath, subID, role, parentID string) (stop func(), crashCh chan error, err error)
+	// inProcessSpawn, when set, runs sub-agent loops in-process instead of
+	// exec'ing the wasm-runner — a test-only double (SetInProcessSpawnForTests).
+	// Production never sets it: wasm is the only spawn mode.
+	inProcessSpawn bool
 
 	// sink journals each delegated sub-agent's own execution trajectory under its
 	// ID, so `nine trace --sub-agents` can nest it beneath the parent. nil = off.
@@ -984,103 +985,45 @@ func (f *AgentBuilder) registerSubAgentTools(d *agent.Dispatcher, lc LoopConfig,
 	run := func(ctx context.Context, parentID, task, subID, taskID string, leaf Role, prompt string) agent.SubAgentResult {
 		removeSubAgent := f.trackSubAgent(subID, task, leaf.Name)
 		spawnStart := time.Now()
-		// The child inherits this loop's gate owner, so an approval prompt from
-		// any delegation depth still lands on the session a human is watching.
-		// Forward the sub-agent's tool events to the parent's progress stream,
-		// prefixed with the sub-agent's role so a client can distinguish them.
-		subProgress := func(msg protocol.Msg) {
-			switch msg.Type {
-			case protocol.TypeToolStart, protocol.TypeToolEnd:
-				msg.AgentID = parentID
-				msg.SubAgentID = subID
-				msg.Role = leaf.Name
-			}
-			f.emitProgressEvent(parentID, msg)
+		// Wasm-only by architecture decision (adr/wasm-agents.md): the
+		// sub-agent loop always runs as a Wasm module in the wasm-runner
+		// child — the process and goroutine spawn modes are gone. Unit tests
+		// set inProcessSpawn to run the loop in-process instead (test double
+		// for the runner; the gate wiring below is identical either way).
+		var res agent.SubAgentResult
+		var ok bool
+		if f.inProcessSpawn {
+			res, ok = f.runSubAgentInProcess(ctx, parentID, task, subID, taskID, leaf, prompt, gate, depthGuard), true
+		} else {
+			res, ok = f.runSubAgentWasm(ctx, parentID, task, subID, taskID, leaf, prompt)
 		}
-		// [agents].spawn = "wasm": the sub-agent loop runs as a Wasm module in
-		// the wasm-runner child (adr/wasm-agents.md); "process" runs a
-		// `nine agent-worker` child; otherwise the in-process loop.
-		if f.cfg.SpawnAgentsAsWasm {
-			if res, ok := f.runSubAgentWasm(ctx, parentID, task, subID, taskID, leaf, prompt); ok {
-				removeSubAgent()
-				status := "done"
-				switch {
-				case errors.Is(res.Err, context.DeadlineExceeded):
-					status = "timed_out"
-				case res.Err != nil:
-					status = "failed"
-				}
-				if bc != nil && taskID != "" {
-					if res.Err == nil {
-						_, ferr := bc.Complete(subID, taskID, res.Result)
-						if ferr != nil {
-							slog.Warn("board: complete run", "task", taskID, "err", ferr)
-						}
-					} else {
-						_, ferr := bc.Fail(subID, taskID, res.Err.Error())
-						if ferr != nil {
-							slog.Warn("board: fail run", "task", taskID, "err", ferr)
-						}
-					}
-				}
-				slog.Info("sub_agent_end", "sub_id", subID, "status", status, "mode", "wasm", "elapsed_ms", time.Since(spawnStart).Milliseconds())
-				f.emitProgressEvent(parentID, protocol.NewSubAgentEndMsg(parentID, subID, task, status, leaf.Name))
-				return res
-			}
+		if !ok {
+			res = agent.SubAgentResult{Task: task, Err: errors.New("no worker spawner: wasm spawn unavailable (wasm is the only spawn mode)")}
 		}
-		if f.cfg.SpawnAgentsAsProcess {
-			if res, ok := f.runSubAgentProcess(ctx, parentID, task, subID, taskID, leaf, prompt); ok {
-				removeSubAgent()
-				status := "done"
-				switch {
-				case errors.Is(res.Err, context.DeadlineExceeded):
-					status = "timed_out"
-				case res.Err != nil:
-					status = "failed"
-				}
-				if bc != nil && taskID != "" {
-					if res.Err == nil {
-						_, ferr := bc.Complete(subID, taskID, res.Result)
-						if ferr != nil {
-							slog.Warn("board: complete run", "task", taskID, "err", ferr)
-						}
-					} else {
-						_, ferr := bc.Fail(subID, taskID, res.Err.Error())
-						if ferr != nil {
-							slog.Warn("board: fail run", "task", taskID, "err", ferr)
-						}
-					}
-				}
-				slog.Info("sub_agent_end", "sub_id", subID, "status", status, "mode", "process", "elapsed_ms", time.Since(spawnStart).Milliseconds())
-				f.emitProgressEvent(parentID, protocol.NewSubAgentEndMsg(parentID, subID, task, status, leaf.Name))
-				return res
-			}
-		}
-		result, err := RunSubAgentSync(ctx, subID, prompt, f.build(subID, leaf, depthGuard-1, f.subGate(gate, leaf.Name, task), nil), f.sink, subProgress)
 		removeSubAgent()
 		status := "done"
 		switch {
-		case errors.Is(err, context.DeadlineExceeded):
+		case errors.Is(res.Err, context.DeadlineExceeded):
 			status = "timed_out"
-		case err != nil:
+		case res.Err != nil:
 			status = "failed"
 		}
 		if bc != nil && taskID != "" {
-			if err == nil {
-				_, ferr := bc.Complete(subID, taskID, result)
+			if res.Err == nil {
+				_, ferr := bc.Complete(subID, taskID, res.Result)
 				if ferr != nil {
 					slog.Warn("board: complete run", "task", taskID, "err", ferr)
 				}
 			} else {
-				_, ferr := bc.Fail(subID, taskID, err.Error())
+				_, ferr := bc.Fail(subID, taskID, res.Err.Error())
 				if ferr != nil {
 					slog.Warn("board: fail run", "task", taskID, "err", ferr)
 				}
 			}
 		}
-		slog.Info("sub_agent_end", "sub_id", subID, "status", status, "elapsed_ms", time.Since(spawnStart).Milliseconds())
+		slog.Info("sub_agent_end", "sub_id", subID, "status", status, "mode", "wasm", "elapsed_ms", time.Since(spawnStart).Milliseconds())
 		f.emitProgressEvent(parentID, protocol.NewSubAgentEndMsg(parentID, subID, task, status, leaf.Name))
-		return agent.SubAgentResult{Task: task, Result: result, Err: err}
+		return res
 	}
 
 	spawnOne := func(ctx context.Context, parentID, task, extraCtx, roleName string, wait bool) agent.SubAgentResult {

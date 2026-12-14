@@ -28,13 +28,6 @@ func main() {
 		serveMCPAndExit(name)
 	}
 
-	// An agent-worker child runs one sub-agent loop as a separate process and
-	// speaks only to the daemon socket (adr/agent-processes.md). Dispatch it
-	// before the logger and config like the MCP-serving child above.
-	if agentWorkerArgs(os.Args[1:]) {
-		agentWorkerAndExit()
-	}
-
 	// The indexer child (P4): a long-lived journal follower that forwards
 	// turn_end events to the daemon's index_turn verb.
 	if indexerWorkerArgs(os.Args[1:]) {

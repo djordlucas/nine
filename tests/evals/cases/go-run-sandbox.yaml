@@ -8,7 +8,7 @@ session:
   role: worker
   interactive: false
   config:
-    agents.spawn: goroutine
+    agents.spawn: wasm
 
 prompts:
   - "Run this Go program with go_run: package main\nfunc main() { println(\"hi\") }"

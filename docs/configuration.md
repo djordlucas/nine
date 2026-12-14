@@ -435,24 +435,22 @@ max_delegation_depth = 2
 
 
 [agents]
-# How a sub-agent loop is spawned: "process" (the default; one
-# `nine agent-worker` child OS process per run, supervised by the daemon),
-# "goroutine" — the loop runs in-process in the daemon (adr/agent-processes.md) —
-# or "wasm": the loop runs as a Wasm module inside the wasm-runner child, a
-# separate cgo binary (wasmtime) spawned next to `nine` (adr/wasm-agents.md).
-# NINE_AGENTS_SPAWN overrides this; NINE_WASM_RUNNER=off withholds the runner
-# and "wasm" falls back to "process". The runner binary and agent module are
+# Wasm is the only spawn mode (adr/wasm-agents.md): every sub-agent loop runs as
+# a Wasm module inside the wasm-runner child, a separate cgo binary (wasmtime)
+# spawned next to `nine`. ("process" and "goroutine" were removed.)
+# NINE_AGENTS_SPAWN overrides this. The runner binary and agent module are
 # resolved as NINE_WASM_RUNNER_BIN / NINE_WASM_AGENT_MODULE, else
-# nine-wasm-runner / agent-wasip1.wasm next to the nine binary; build them with
-# `make build-wasm` and the wasmrunner module.
+# nine-wasm-runner / agent-wasip1.wasm next to the nine binary, else the assets
+# embedded in a `-tags wasmassets` build; build them with `make build-wasm` and
+# the wasmrunner module.
 # A worker child is a pure loop: it opens no database and reaches memory, board,
 # events and the LLM only through the daemon's socket and REST API, so the
 # daemon stays the single store owner. At boot the daemon reaps orphaned
 # workers and requeues board tasks they had claimed.
-spawn = "process"
+spawn = "wasm"
 
-# Caps each agent-worker child's address space (RLIMIT_AS), in MiB. 0 (the
-# default) sets no cap. Only meaningful with spawn = "process".
+# Caps each wasm worker instance's linear memory in the wasm-runner (wasmtime
+# store limiter), in MiB. 0 (the default) sets no cap.
 # max_memory_mb = 0
 
 

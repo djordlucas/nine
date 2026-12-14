@@ -102,7 +102,7 @@ func TestGenerateSeedFixtures(t *testing.T) {
 	genFixtureCase(t, h, &Case{
 		ID:      "go-run-sandbox",
 		Prompts: []string{"Run this Go program with go_run: package main\\nfunc main() { println(\"hi\") }"},
-		Session: Session{Role: "worker", Config: map[string]any{"agents.spawn": "goroutine"}},
+		Session: Session{Role: "worker", Config: map[string]any{"agents.spawn": "wasm"}},
 	}, []llm.Response{
 		{ToolCalls: []llm.ToolCall{toolCall("g1", "go_run", map[string]any{
 			"source": "package main\nfunc main() { println(\"hi\") }",

@@ -112,12 +112,6 @@ type AssemblyConfig struct {
 	PlanMode           string
 	DefaultLeafRole    string
 	MaxDelegationDepth int
-	// SpawnAgentsAsProcess mirrors [agents].spawn = "process"
-	// (adr/agent-processes.md): sub-agent runs exec agent-worker children.
-	SpawnAgentsAsProcess bool
-	// SpawnAgentsAsWasm mirrors [agents].spawn = "wasm" (adr/wasm-agents.md):
-	// the sub-agent loop runs as a Wasm module inside the wasm-runner child.
-	SpawnAgentsAsWasm bool
 	// WasmRunnerBin is the nine-wasm-runner binary exec'd for wasm spawns;
 	// empty means "<nine binary dir>/nine-wasm-runner". WasmAgentModule is the
 	// agent module passed to the runner; empty means
@@ -257,8 +251,6 @@ func Assemble(c AssemblyConfig) *Assembly {
 		PlanMode:           c.PlanMode,
 		DefaultLeafRole:      c.DefaultLeafRole,
 		MaxDelegationDepth:   c.MaxDelegationDepth,
-		SpawnAgentsAsProcess: c.SpawnAgentsAsProcess,
-		SpawnAgentsAsWasm:    c.SpawnAgentsAsWasm,
 		WorkerMaxMemoryMB:    c.WorkerMaxMemoryMB,
 		wasmRunnerBin:        c.WasmRunnerBin,
 		wasmAgentModule:      c.WasmAgentModule,

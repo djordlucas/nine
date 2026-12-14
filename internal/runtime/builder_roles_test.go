@@ -72,7 +72,11 @@ func rolesTestBuilder(t *testing.T, p *scriptedProvider, mutate func(*runtime.Ag
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	return runtime.NewAgentBuilder(cfg)
+	b := runtime.NewAgentBuilder(cfg)
+	// Wasm is the only production spawn mode, but these unit tests run the
+	// sub-agent loop in-process (test double for the wasm-runner).
+	b.SetInProcessSpawnForTests()
+	return b
 }
 
 // Gates 1 + 7 (adr/roles-design.md §12): a delegation naming no role runs the

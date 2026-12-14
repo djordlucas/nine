@@ -10,7 +10,7 @@ worker speaks the exact same wire protocol as a process worker, bridged by a sma
 ```toml
 # nine.toml
 [agents]
-spawn = "wasm"          # "goroutine" (default in-process) | "process" | "wasm"
+spawn = "wasm"          # the only spawn mode (process/goroutine were removed)
 max_memory_mb = 512     # linear-memory cap per wasm worker instance
 ```
 
@@ -24,8 +24,7 @@ make build-wasmassets  # embeds runner + modules into the nine binary (-tags was
 
 Resolution order for the runner and module at spawn time: `NINE_WASM_RUNNER_BIN` /
 `NINE_WASM_AGENT_MODULE`, then the files next to the `nine` binary, then the embedded
-assets from a `-tags wasmassets` build. Set `NINE_WASM_RUNNER=off` to fall back to
-`spawn = "process"` at runtime.
+assets from a `-tags wasmassets` build.
 
 ## How it works
 
@@ -36,7 +35,7 @@ daemon ──unix socket── wasm-runner ──stdio FIFOs── wasm module (
                 └────────────────────────────────────────┘
 ```
 
-- The module is the **same worker loop** as `nine agent-worker` (`internal/worker`),
+- The module is the **same worker loop** (`internal/worker`) that the daemon runs
   compiled with `GOOS=wasip1 GOARCH=wasm` (wasip2 components via TinyGo 0.45).
 - WASI has no sockets, so the runner bridges the daemon's worker socket to the module's
   stdin/stdout — one NDJSON protocol message per line, in both directions.
@@ -48,10 +47,10 @@ daemon ──unix socket── wasm-runner ──stdio FIFOs── wasm module (
 ## Performance note
 
 Measured on an M-series Mac (2026-12): a full worker task round-trip (register → task →
-LLM call → result) takes **~0.02 s as a process child vs ~0.55 s as a wasm module** —
-the difference is dominated by instantiating the ~8 MB module under wasmtime, not by
-per-RPC overhead (each protocol message is a cheap line of JSON either way). Prefer
-`spawn = "process"` when spawn latency matters; use `"wasm"` when sandboxing does.
+LLM call → result) takes **~0.55 s** — dominated by instantiating the ~8 MB module
+under wasmtime, not by per-RPC overhead (each protocol message is a cheap line of
+JSON). Wasm is the only mode: the ~0.02 s process child was removed by architecture
+decision.
 
 ## go_run — sandboxed Go execution
 

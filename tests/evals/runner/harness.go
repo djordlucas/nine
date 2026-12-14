@@ -21,6 +21,7 @@ import (
 	"nine/internal/protocol"
 	"nine/internal/runtime"
 	"nine/internal/sqldb"
+	"nine/internal/worker"
 )
 
 // Harness stands up a real Nine daemon in-process — the production wiring from
@@ -301,10 +302,11 @@ type live struct {
 // it and closes live.Result when done; on error everything built is torn down.
 func (h *Harness) start(ctx context.Context, c *Case, provider llm.Provider) (lv *live, err error) {
 	r := &RunResult{}
-	// An invalid [agents].spawn value fails the run at load rather than
-	// silently running the goroutine path, as config.Validate does in production.
-	if v := caseString(c, "agents.spawn"); v != "" && v != "goroutine" && v != "process" && v != "wasm" {
-		return nil, fmt.Errorf("session.config agents.spawn must be \"goroutine\", \"process\" or \"wasm\", got %q", v)
+	// Wasm is the only spawn mode (adr/wasm-agents.md); an invalid
+	// [agents].spawn value fails the run at load, as config.Validate does in
+	// production.
+	if v := caseString(c, "agents.spawn"); v != "" && v != "wasm" {
+		return nil, fmt.Errorf("session.config agents.spawn must be \"wasm\" (the only supported mode), got %q", v)
 	}
 	// On any setup error, unwind whatever we already built.
 	defer func() {
@@ -490,11 +492,8 @@ func (h *Harness) start(ctx context.Context, c *Case, provider llm.Provider) (lv
 		Board:               config.BoardConfig{MaxQueued: caseInt(c, "board.max_queued", 0)},
 		RoleFactory:         roleFactory,
 		Database:            processDB,
-		// [agents].spawn / [agents].max_memory_mb (adr/agent-processes.md): with
-		// spawn = "process" each sub-agent runs as a `nine agent-worker` child
-		// process instead of an in-process goroutine.
-		SpawnAgentsAsProcess: spawnAgentsAsProcess(c),
-		SpawnAgentsAsWasm:    caseString(c, "agents.spawn") == "wasm",
+		// [agents].max_memory_mb caps each wasm worker instance's linear memory
+		// in the wasm-runner (adr/wasm-agents.md §2).
 		WasmRunnerBin:        os.Getenv("NINE_WASM_RUNNER_BIN"),
 		WasmAgentModule:      os.Getenv("NINE_WASM_AGENT_MODULE"),
 		WorkerMaxMemoryMB:    int64(caseInt(c, "agents.max_memory_mb", 0)),
@@ -509,21 +508,12 @@ func (h *Harness) start(ctx context.Context, c *Case, provider llm.Provider) (lv
 		// unit-tested in internal/notify against a local HTTP server.
 		NotificationSinks: nil,
 	})
-	// The agent-worker child is exec'd from the nine binary under test:
-	// os.Executable() here is the test binary, which has no `agent-worker`
-	// subcommand, so without this a process-mode run's children would exit at
-	// startup. Refuse process mode without a binary rather than silently
-	// grading the goroutine fallback.
-	if spawnAgentsAsProcess(c) {
-		if h.NineBin == "" {
-			return nil, fmt.Errorf("session.config agents.spawn=process needs NINE_BINARY: the agent-worker child is exec'd from it")
-		}
-		asm.Builder.SetWorkerBin(h.NineBin)
-	}
-	// wasm mode execs the wasm-runner (and reads the agent module) — refuse
-	// without them rather than grading a fallback.
-	if caseString(c, "agents.spawn") == "wasm" && h.NineBin == "" {
-		return nil, fmt.Errorf("session.config agents.spawn=wasm needs NINE_BINARY plus the wasm-runner and agent module (adr/wasm-agents.md)")
+	// Wasm is the only spawn mode: with NINE_BINARY the daemon execs the real
+	// wasm-runner; without it (unit tests), drive a worker over the real daemon
+	// socket in-process instead — the scripted provider keeps it deterministic
+	// either way (adr/wasm-agents.md).
+	if h.NineBin == "" {
+		asm.Builder.SetSpawnWorkerHook(inprocWorkerHook)
 	}
 	// Same refusal for the P4 worker children: a case that asks for
 	// supervisor_process/indexer_process but has no binary would silently fall
@@ -788,15 +778,21 @@ func gateSubAgents(c *Case) bool {
 	return true
 }
 
-// spawnAgentsAsProcess reads session.config "agents.spawn" — the harness's
-// mirror of nine.toml's [agents].spawn (adr/agent-processes.md). Absent or
-// "goroutine" runs sub-agents in-process — the harness default, so harness
-// unit tests without NINE_BINARY still run; production defaults to "process",
-// so suite-wide runs that mean to test the default set NINE_EVAL_AGENTS_SPAWN.
-// "process" execs a `nine agent-worker` child per sub-agent. An invalid value
-// is rejected in start, as config.Validate rejects it in production.
-func spawnAgentsAsProcess(c *Case) bool {
-	return caseString(c, "agents.spawn") == "process"
+// inprocWorkerHook is the unit-test stand-in for the wasm-runner: it runs the
+// same worker loop (internal/worker) in-process over the daemon's real worker
+// socket, so the full worker protocol is exercised without the runner binary.
+// Production always execs the wasm-runner (wasm-only spawn).
+func inprocWorkerHook(socketPath, subID, role, parentID string) (func(), chan error, error) {
+	cl, err := protocol.Connect(socketPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	crashCh := make(chan error, 1)
+	go func() {
+		crashCh <- worker.Run(cl, subID, role, parentID)
+		cl.Close() //nolint:errcheck
+	}()
+	return func() { cl.Close() }, crashCh, nil //nolint:staticcheck
 }
 
 // caseBool reads a boolean session.config override; absent or non-bool is false.

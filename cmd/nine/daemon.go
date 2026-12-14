@@ -218,8 +218,6 @@ func runDaemon() {
 		PlanMode:               cfg.Planning.Mode(),
 		DefaultLeafRole:        cfg.Roles.DefaultLeaf,
 		MaxDelegationDepth:     cfg.Roles.MaxDelegationDepth,
-		SpawnAgentsAsProcess:   cfg.Agents.SpawnProcess(),
-		SpawnAgentsAsWasm:      cfg.Agents.SpawnWasm(),
 		WasmRunnerBin:          os.Getenv("NINE_WASM_RUNNER_BIN"),
 		WasmAgentModule:        os.Getenv("NINE_WASM_AGENT_MODULE"),
 		WorkerMaxMemoryMB:      int64(cfg.Agents.MaxMemoryMB),

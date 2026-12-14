@@ -1,8 +1,7 @@
 //go:build wasip1 || wasip2 || tinygo
 
-// Command agentwasm is the wasm half of adr/wasm-agents.md: the same
-// sub-agent worker loop as `nine agent-worker` (internal/worker), compiled
-// to a WASI module. The wasm-runner bridges this module's stdin/stdout to
+// Command agentwasm is the wasm half of adr/wasm-agents.md: the sub-agent
+// worker loop (internal/worker), compiled to a WASI module. The wasm-runner bridges this module's stdin/stdout to
 // the daemon socket, so the module speaks the daemon protocol over
 // protocol.ConnectIO and needs no sockets of its own.
 package main

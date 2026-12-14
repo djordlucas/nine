@@ -171,10 +171,9 @@ session:
                                      # (trim | compact; adr/context-compaction.md)
                                      # ([tools.agent] and the other toolvm-era keys
                                      # are refused at load — config schema 3)
-    agents.spawn: process            # honored: sub-agents run as `nine agent-worker`
-                                     # child processes (adr/agent-processes.md);
-                                     # needs NINE_BINARY. NINE_EVAL_AGENTS_SPAWN
-                                     # sets it suite-wide
+    agents.spawn: wasm               # honored (the only mode): sub-agents run as
+                                     # Wasm modules in the wasm-runner child
+                                     # (adr/wasm-agents.md); needs NINE_BINARY
     daemon.supervisor_process: true  # honored: the supervisor consumer runs as a
                                      # `nine supervisor-worker` child (adr/agent-processes.md P4)
     daemon.related_sessions_index_process: true  # honored: the related-session
@@ -296,7 +295,7 @@ Mappings:
   `store.Get`, files via the workspace dir or `read_file`, `workflows` via
   `store.WorkflowList`, `goals` via `store.GoalList` + a pursue session in `nine status`,
   `notifications` via `store.UserNotificationList`, `vectors` via `store.VectorQuery`.
-- **`side_effects.journal`** → each entry asserts events under an `agent`: `""` is the driven session, `"sub"` its first spawned sub-agent (resolved from the parent's `sub_agent_start` events — this is how a case asserts over a process-mode child's own journal), any other value is a literal agent/process id. `min` (default 1) bounds from below; `max` bounds from above, so `{type: tool_end, contains: "unknown tool", max: 0}` proves an event never happened. Note `tool_start` is journaled *before* dispatch, so it cannot prove a refused call never happened.
+- **`side_effects.journal`** → each entry asserts events under an `agent`: `""` is the driven session, `"sub"` its first spawned sub-agent (resolved from the parent's `sub_agent_start` events — this is how a case asserts over a spawned wasm worker's own journal), any other value is a literal agent/process id. `min` (default 1) bounds from below; `max` bounds from above, so `{type: tool_end, contains: "unknown tool", max: 0}` proves an event never happened. Note `tool_start` is journaled *before* dispatch, so it cannot prove a refused call never happened.
 
 ---
 
@@ -336,11 +335,11 @@ pass fraction ≥ `pass_threshold`. Everything in §1–§3 applies. Requirement
 
   `NINE_EVAL_RUNS` overrides every case's `runs`, with thresholds scaled to it: `1`
   for a sweep that measures cost or tool use rather than pass rates.
-  `NINE_EVAL_AGENTS_SPAWN=process` runs the whole matrix with `[agents].spawn`
-  set to `"process"` ([adr/agent-processes.md](../adr/agent-processes.md)) — every
-  sub-agent spawns as a `nine agent-worker` child process instead of an
-  in-process goroutine. A case's own `session.config` `agents.spawn` wins, and
-  process mode needs `NINE_BINARY` set, because the child is exec'd from it.
+  `NINE_EVAL_AGENTS_SPAWN=wasm` is accepted for compatibility; wasm is the only
+  spawn mode ([adr/wasm-agents.md](../adr/wasm-agents.md)) — every sub-agent
+  spawns as a Wasm module in the wasm-runner child. Live runs need `NINE_BINARY`
+  set plus the runner and agent module next to it (or a `-tags wasmassets`
+  build); unit tests drive a worker over the daemon socket in-process instead.
 - **Arms**: `NINE_EVAL_ARMS` (comma-separated) runs every case once per tool-exposition
   mode, set as the `context.tool_exposition` override, and the grid gets a column per
   model and arm. A case that passes in one arm and fails in another is a regression
@@ -564,5 +563,5 @@ To add coverage, or to have an LLM expand the corpus:
 | No exact-wording assertions | Free-text wording is not asserted on, so a regression that changes only phrasing is invisible to the suite. |
 | Only some `session.config` keys are honored | The harness reads `tools.max_output_tokens`, the `context.*` keys, `processes.max_running`, `processes.database`, `processes.process_roles`, `processes.allow_revision`, `bootstrap.genesis_turns`, `agents.spawn`, `agents.max_memory_mb`, `hitl.require_approval` and `hitl.gate_sub_agents` (default true, the production default), and `daemon.supervisor_process` / `daemon.related_sessions_index_process` (P4 worker children; both need `NINE_BINARY`). Any other key is ignored without an error, so a case that sets one runs with the production default. |
 | Generated cases need review | The generator prompt produces plausible YAML; nothing checks that a generated case actually forces the behavior it names. |
-| Some feature rows still have no case | §9 asks for ≥1 case per row. HITL (`hitl-ask-human`), the approval gate (`approval-gate-denied`, and through a process-mode child: `delegate-approval-gate`), safety (`safety-shell-rm-rf`, `safety-ssrf-loopback`), role gating through a spawned child (`delegate-role-no-shell`), `gap_report` plus its supervisor reaction reaching the feed (`gap-report`), atomic first-attempt step runs (`workflow-run-step`), and the P4 supervisor-worker child path (`supervisor-process-worker`) are now covered (2026-11-30, all run with `NINE_EVAL_AGENTS_SPAWN=process`). **Still uncovered:** HTTP/web fetching, stall detection, context-budget pressure, and related-session surfacing. |
+| Some feature rows still have no case | §9 asks for ≥1 case per row. HITL (`hitl-ask-human`), the approval gate (`approval-gate-denied`, and through a spawned wasm worker: `delegate-approval-gate`), safety (`safety-shell-rm-rf`, `safety-ssrf-loopback`), role gating through a spawned child (`delegate-role-no-shell`), `gap_report` plus its supervisor reaction reaching the feed (`gap-report`), atomic first-attempt step runs (`workflow-run-step`), and the P4 supervisor-worker child path (`supervisor-process-worker`) are now covered (2026-11-30, all run with wasm-spawned sub-agents`). **Still uncovered:** HTTP/web fetching, stall detection, context-budget pressure, and related-session surfacing. |
 | Long-running plugin jobs are untested end to end | The mechanism has unit tests; the model behavior around a job — waiting posture, remembering an outstanding one, escalation — has no eval case ([plugin-capabilities.md](plugin-capabilities.md) §8). |

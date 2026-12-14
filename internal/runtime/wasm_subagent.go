@@ -23,6 +23,55 @@ func fileExists(p string) bool {
 	return err == nil
 }
 
+// workerSpawnStartupTimeout bounds how long the spawner waits for the wasm
+// worker to register before failing the run.
+const workerSpawnStartupTimeout = 10 * time.Second
+
+// SetWorkerSpawner wires the daemon's worker-spawner surface into the builder
+// (called from assembly, where both exist).
+func (f *AgentBuilder) SetWorkerSpawner(sp WorkerSpawner) {
+	f.workerSpawner.Store(&sp)
+}
+
+// SetWorkerBin overrides the nine binary used for worker children (tests).
+func (f *AgentBuilder) SetWorkerBin(path string) { f.workerBin = path }
+
+// WorkerDispatcher builds the dispatcher a registered wasm worker's tool calls
+// run through (adr/wasm-agents.md): the same core tools a loop gets, bound to
+// the worker's agent id and pruned to its leaf role's allowlist, with approval
+// gates owned by the parent session — the wasm module forwards every tool call
+// here over the bridged socket.
+func (f *AgentBuilder) WorkerDispatcher(agentID, roleName, parentID string) *agent.Dispatcher {
+	leaf := f.roles.ResolveLeaf(roleName)
+	lc := f.cfg.Loop
+	d := agent.New()
+	if lc.Mgr != nil {
+		for _, p := range lc.Mgr.Running() {
+			if p != nil {
+				d.RegisterPlugin(lc.Mgr, p)
+			}
+		}
+	}
+	f.registerCoreTools(d, lc, agentID, nil, nil)
+	if !leaf.AllTools {
+		allow := append([]string{"gap_report"}, leaf.Tools...)
+		allow = append(allow, coreToolNames...)
+		allow = append(allow, "tool_list", "doc_read", "doc_search")
+		d.RestrictTo(allow)
+	}
+	// Approval gates inherit the parent session as owner (R-HITL.5), so a gated
+	// tool a wasm worker reaches for is still put to the human watching the
+	// spawning conversation — delegation is not a way around require_approval.
+	gate := gateCtx{owner: parentID, origin: fmt.Sprintf("sub-agent %q (wasm)", leaf.Name)}
+	if !gate.gated() || !f.cfg.GateSubAgents {
+		gate = gateCtx{}
+	}
+	if gate.gated() && f.cfg.HITL != nil && len(f.cfg.ApprovalTools) > 0 {
+		f.registerApprovalGates(d, agentID, gate)
+	}
+	return d
+}
+
 // runSubAgentWasm runs one sub-agent loop as a Wasm module inside the
 // wasm-runner child (adr/wasm-agents.md, spawn = "wasm"). The daemon execs the
 // runner binary, hands it the embedded agent module over stdin, and the
@@ -34,6 +83,16 @@ func (f *AgentBuilder) runSubAgentWasm(ctx context.Context, parentID, task, subI
 		return agent.SubAgentResult{}, false
 	}
 	sp := *spPtr
+
+	// A test hook replaces the runner exec entirely, so skip runner/module
+	// resolution when one is installed.
+	if f.spawnWorkerHook != nil {
+		stop, crashCh, err := f.spawnWasmWorker(sp, subID, leaf.Name, parentID, "", nil, "")
+		if err != nil {
+			return agent.SubAgentResult{Task: task, Err: err}, true
+		}
+		return f.driveWasmWorker(ctx, sp, parentID, task, subID, taskID, leaf, prompt, stop, crashCh)
+	}
 
 	// Resolution order: configured path, then next to the nine binary, then
 	// the assets embedded at build time (wasmassets tag) — the runner binary
@@ -105,42 +164,20 @@ func (f *AgentBuilder) runSubAgentWasm(ctx context.Context, parentID, task, subI
 		}
 	}()
 
-	cmd := exec.Command(runnerBin, "--socket", sp.SocketPath(), "--agent-id", subID, "--role", leaf.Name, "--parent", parentID) //nolint:gosec // operator-configured runner
-	stdin, err := cmd.StdinPipe()
+	// Spawn the worker. Production always execs the wasm-runner; tests may
+	// inject spawnWorkerHook to drive a worker over the socket without the
+	// runner binary (wasm stays the only production spawn mode).
+	stop, crashCh, err := f.spawnWasmWorker(sp, subID, leaf.Name, parentID, runnerBin, moduleBytes, format)
 	if err != nil {
 		return agent.SubAgentResult{Task: task, Err: err}, true
 	}
-	if err := cmd.Start(); err != nil {
-		return agent.SubAgentResult{Task: task, Err: fmt.Errorf("spawn wasm-runner: %w", err)}, true
-	}
-	// The runner reads the module handshake as the first stdin line.
-	hs, _ := json.Marshal(map[string]interface{}{
-		"module_b64":     base64.StdEncoding.EncodeToString(moduleBytes),
-		"format":         format,
-		"max_memory_mb":  f.cfg.WorkerMaxMemoryMB, // linear-memory cap in the runner (adr/wasm-agents.md §2)
-	})
-	if _, err := stdin.Write(append(hs, '\n')); err != nil {
-		_ = cmd.Process.Kill()
-		return agent.SubAgentResult{Task: task, Err: fmt.Errorf("write module handshake: %w", err)}, true
-	}
+	defer stop()
+	return f.driveWasmWorker(ctx, sp, parentID, task, subID, taskID, leaf, prompt, stop, crashCh)
+}
 
-	writeWorkerPid(sp.SocketPath(), subID, cmd.Process.Pid)
-	watch := proc.WatchProcess(cmd)
-	crashCh := make(chan error, 1)
-	go func() { crashCh <- watch.Wait() }()
-	stop := func() {
-		defer os.Remove(filepath.Join(workerPidDir(sp.SocketPath()), proc.SocketSafe(subID)+".pid")) //nolint:errcheck
-		if watch.Exited() {
-			return
-		}
-		_ = cmd.Process.Signal(syscall.SIGTERM)
-		select {
-		case <-watch.Done():
-		case <-time.After(proc.StopGrace):
-			_ = cmd.Process.Kill()
-			<-watch.Done()
-		}
-	}
+// driveWasmWorker waits for the spawned worker to register, delivers the task,
+// and waits for its worker_result.
+func (f *AgentBuilder) driveWasmWorker(ctx context.Context, sp WorkerSpawner, parentID, task, subID, taskID string, leaf Role, prompt string, stop func(), crashCh chan error) (agent.SubAgentResult, bool) {
 	defer stop()
 
 	deadline := time.Now().Add(workerSpawnStartupTimeout)
@@ -181,3 +218,70 @@ func (f *AgentBuilder) runSubAgentWasm(ctx context.Context, parentID, task, subI
 	}
 }
 
+
+// spawnWasmWorker starts one wasm worker for subID and returns its stop func
+// and crash channel. Production execs the wasm-runner with the module on stdin;
+// f.spawnWorkerHook (set by the eval harness in unit tests) replaces that with
+// an in-process worker over the same socket — wasm remains the only production
+// spawn mode either way.
+func (f *AgentBuilder) spawnWasmWorker(sp WorkerSpawner, subID, role, parentID, runnerBin string, moduleBytes []byte, format string) (stop func(), crashCh chan error, err error) {
+	if f.spawnWorkerHook != nil {
+		return f.spawnWorkerHook(sp.SocketPath(), subID, role, parentID)
+	}
+	cmd := exec.Command(runnerBin, "--socket", sp.SocketPath(), "--agent-id", subID, "--role", role, "--parent", parentID) //nolint:gosec // operator-configured runner
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, nil, fmt.Errorf("spawn wasm-runner: %w", err)
+	}
+	// The runner reads the module handshake as the first stdin line.
+	hs, _ := json.Marshal(map[string]interface{}{
+		"module_b64":    base64.StdEncoding.EncodeToString(moduleBytes),
+		"format":        format,
+		"max_memory_mb": f.cfg.WorkerMaxMemoryMB, // linear-memory cap in the runner (adr/wasm-agents.md §2)
+	})
+	if _, werr := stdin.Write(append(hs, '\n')); werr != nil {
+		_ = cmd.Process.Kill()
+		return nil, nil, fmt.Errorf("write module handshake: %w", werr)
+	}
+
+	writeWorkerPid(sp.SocketPath(), subID, cmd.Process.Pid)
+	watch := proc.WatchProcess(cmd)
+	crashCh = make(chan error, 1)
+	go func() { crashCh <- watch.Wait() }()
+	stop = func() {
+		defer os.Remove(filepath.Join(workerPidDir(sp.SocketPath()), proc.SocketSafe(subID)+".pid")) //nolint:errcheck
+		if watch.Exited() {
+			return
+		}
+		_ = cmd.Process.Signal(syscall.SIGTERM)
+		select {
+		case <-watch.Done():
+		case <-time.After(proc.StopGrace):
+			_ = cmd.Process.Kill()
+			<-watch.Done()
+		}
+	}
+	return stop, crashCh, nil
+}
+
+// SetSpawnWorkerHook installs a test-only replacement for exec'ing the
+// wasm-runner (see spawnWasmWorker). Production code never calls it.
+func (f *AgentBuilder) SetSpawnWorkerHook(hook func(socketPath, subID, role, parentID string) (stop func(), crashCh chan error, err error)) {
+	f.spawnWorkerHook = hook
+}
+
+// runSubAgentInProcess is the test-only executor behind inProcessSpawn: it
+// builds the sub-agent loop with the same gate inheritance the wasm path gets
+// from the parent session, and runs it in-process. Production never takes it.
+func (f *AgentBuilder) runSubAgentInProcess(ctx context.Context, parentID, task, subID, taskID string, leaf Role, prompt string, gate gateCtx, depthGuard int) agent.SubAgentResult {
+	loop := f.build(subID, leaf, depthGuard-1, f.subGate(gate, leaf.Name, task), nil)
+	res, err := loop.Run(ctx, prompt)
+	return agent.SubAgentResult{Task: task, Result: res, Err: err}
+}
+
+// SetInProcessSpawnForTests makes sub-agent loops run in-process instead of
+// exec'ing the wasm-runner — a test double only; production is wasm-only.
+func (f *AgentBuilder) SetInProcessSpawnForTests() { f.inProcessSpawn = true }

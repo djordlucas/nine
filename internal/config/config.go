@@ -3,7 +3,6 @@ package config
 import (
 	"fmt"
 	"log/slog"
-	"os"
 	"nine/internal/cron"
 	"regexp"
 	"slices"
@@ -737,46 +736,23 @@ func (c *Config) GenesisReady() error {
 	return fmt.Errorf("genesis is suspended with the model-authored tool tier it wrote through (adr/modular_nine.md §9.10)")
 }
 
-// AgentsConfig is the `[agents]` table (adr/agent-processes.md).
+// AgentsConfig is the `[agents]` table (adr/wasm-agents.md).
 type AgentsConfig struct {
-	// Spawn is how sub-agent loops are spawned: "process" (the default; one
-	// `nine agent-worker` child OS process per run, supervised by the daemon),
-	// "goroutine" (the loop runs in-process), or "wasm" (the loop runs as a
-	// Wasm module inside the wasm-runner child, adr/wasm-agents.md).
+	// Spawn is how sub-agent loops are spawned. Wasm-only by architecture
+	// decision: "" and "wasm" are the only accepted values — the loop always
+	// runs as a Wasm module inside the wasm-runner child (adr/wasm-agents.md).
 	Spawn string `toml:"spawn"`
-	// MaxMemoryMB caps each agent-worker child's address space via
-	// RLIMIT_AS (adr/agent-processes.md, Limits: resource caps). 0 (the
-	// default) sets no cap. Only meaningful with spawn = "process".
+	// MaxMemoryMB caps each wasm worker instance's linear memory in the
+	// wasm-runner (wasmtime store limiter). 0 (the default) sets no cap.
 	MaxMemoryMB int `toml:"max_memory_mb"`
 }
 
-// SpawnProcess reports whether [agents].spawn resolves to "process" — the
-// default when unset; only an explicit "goroutine" or "wasm" opts out.
-func (a AgentsConfig) SpawnProcess() bool { return a.SpawnMode() == SpawnProcessMode }
+// Spawn mode for [agents].spawn: wasm is the only mode.
+const SpawnWasmMode = "wasm"
 
-// Spawn modes for [agents].spawn.
-const (
-	SpawnProcessMode   = "process"
-	SpawnGoroutineMode = "goroutine"
-	SpawnWasmMode      = "wasm"
-)
-
-// SpawnMode resolves [agents].spawn: "" means "process". When NINE_WASM_RUNNER=off
-// withholds the wasm-runner, "wasm" falls back to "process" (the runner never
-// starts) rather than failing every sub-agent spawn.
-func (a AgentsConfig) SpawnMode() string {
-	mode := a.Spawn
-	if mode == "" {
-		mode = SpawnProcessMode
-	}
-	if mode == SpawnWasmMode && os.Getenv("NINE_WASM_RUNNER") == "off" {
-		return SpawnProcessMode
-	}
-	return mode
-}
-
-// SpawnWasm reports whether [agents].spawn resolves to "wasm".
-func (a AgentsConfig) SpawnWasm() bool { return a.SpawnMode() == SpawnWasmMode }
+// SpawnWasm reports whether [agents].spawn resolves to "wasm" — always true;
+// the process and goroutine spawn modes were removed (adr/wasm-agents.md).
+func (a AgentsConfig) SpawnWasm() bool { return true }
 
 // NotificationsConfig is the `[notifications]` table: where the human-facing
 // feed (`nine notifications`, user_notifications) is also pushed. Empty (the
@@ -1204,9 +1180,9 @@ func warnUndecoded(path string, md toml.MetaData) {
 // §3); it is the natural home for future cross-field checks.
 func (cfg *Config) Validate() error {
 	switch cfg.Agents.Spawn {
-	case "", "goroutine", "process", "wasm":
+	case "", SpawnWasmMode:
 	default:
-		return fmt.Errorf("[agents].spawn must be \"goroutine\", \"process\" or \"wasm\", got %q", cfg.Agents.Spawn)
+		return fmt.Errorf("[agents].spawn must be \"wasm\" (the only supported mode), got %q", cfg.Agents.Spawn)
 	}
 	if cfg.Agents.MaxMemoryMB < 0 {
 		return fmt.Errorf("[agents].max_memory_mb must be >= 0, got %d", cfg.Agents.MaxMemoryMB)
