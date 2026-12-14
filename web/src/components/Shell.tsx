@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { useEffect } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { sections, sectionFor } from '../sections';
 import { api, authRequired, get, signOut } from '../api/client';
@@ -20,6 +21,11 @@ export function Shell({ children }: { children: ComponentChildren }) {
   const foot = sections.filter((s) => s.foot);
   const waiting = useWaiting();
   const instance = useInstanceName();
+
+  // The tab's title names the section, so an open Nine tab is identifiable.
+  useEffect(() => {
+    document.title = current ? `${current.label} · Nine` : 'Nine';
+  }, [current]);
 
   return (
     <div class={styles.shell}>

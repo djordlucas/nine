@@ -287,6 +287,10 @@ export function Chat({ id, onRenamed, readOnly }: { id: string; onRenamed?: () =
   }
 
   const title = info?.name || shortId(id);
+  // A conversation's tab carries its name, not just the section's.
+  useEffect(() => {
+    document.title = `${title} · Nine`;
+  }, [title]);
   return (
     <div class={styles.chat}>
       <div class={styles.headWrap}>
