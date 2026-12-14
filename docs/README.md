@@ -49,6 +49,7 @@ Ordered outside in.
 | [Web UI](web-ui.md) | The browser UI `nine api serve` serves at `/`: signing in, sections, security headers |
 | [AgentWorker](runner.md) | Per-conversation loop wrapper, stall detection, checkpointing |
 | [Agent loop](agent-loop.md) | The ReAct implementation: reason, act, observe |
+| [Wasm agents](wasm-agents.md) | Running sub-agent loops as Wasm modules (`spawn = "wasm"`), the wasm-runner, and sandboxed `go_run` |
 | [Context builder](context-builder.md) | Token budgeting, message trimming, tool relevance ranking |
 | [Processes](processes.md) | Everything between your turns: goal sessions, standing agents, self-reflection, condition triggers, and slice processes (standing tools); triggers and events, budgets, the database; the `[[process]]` block. Processes Nine used to write are removed with the toolvm, and genesis is suspended |
 | [Board](board.md) | The shared task queue: the orchestrator posts tasks, workers claim and complete them; model tools, operator CRUD (CLI/API/UI), delivery and guards |

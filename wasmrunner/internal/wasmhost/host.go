@@ -15,10 +15,9 @@ package wasmhost
 #include <string.h>
 #include <stdio.h>
 
-static wasi_config_t* make_wasi(const char* stdin_path, const char* stdout_path) {
+static wasi_config_t* make_wasi(const char* stdin_path, const char* stdout_path, const char** argv, int argc) {
 	wasi_config_t* wasi = wasi_config_new();
-	const char* argv[] = {"agent", NULL};
-	wasi_config_set_argv(wasi, 1, argv);
+	wasi_config_set_argv(wasi, argc, argv);
 	bool ok_in = wasi_config_set_stdin_file(wasi, stdin_path);
 	bool ok_out = wasi_config_set_stdout_file(wasi, stdout_path);
 	wasi_config_inherit_stderr(wasi);
@@ -106,11 +105,12 @@ static wasmtime_error_t* run_component_inherit(const uint8_t* bytes, size_t len,
 
 static wasmtime_error_t* run_core(const uint8_t* bytes, size_t len,
                                   const char* stdin_path, const char* stdout_path,
-                                  int64_t mem_limit, wasm_trap_t** trap_out) {
+                                  int64_t mem_limit, const char** argv, int argc,
+                                  wasm_trap_t** trap_out) {
 	wasm_engine_t* engine = wasm_engine_new();
 	wasmtime_store_t* store = wasmtime_store_new(engine, NULL, NULL);
 	if (mem_limit > 0) wasmtime_store_limiter(store, mem_limit, -1, -1, -1, -1);
-	wasmtime_context_set_wasi(wasmtime_store_context(store), make_wasi(stdin_path, stdout_path));
+	wasmtime_context_set_wasi(wasmtime_store_context(store), make_wasi(stdin_path, stdout_path, argv, argc));
 	wasmtime_linker_t* linker = wasmtime_linker_new(engine);
 	wasmtime_linker_define_wasi(linker);
 		wasmtime_error_t* err = NULL;
@@ -140,11 +140,12 @@ static wasmtime_error_t* run_core(const uint8_t* bytes, size_t len,
 
 static wasmtime_error_t* run_component(const uint8_t* bytes, size_t len,
                                        const char* stdin_path, const char* stdout_path,
-                                       int64_t mem_limit, wasm_trap_t** trap_out) {
+                                       int64_t mem_limit, const char** argv, int argc,
+                                       wasm_trap_t** trap_out) {
 	wasm_engine_t* engine = wasm_engine_new();
 	wasmtime_store_t* store = wasmtime_store_new(engine, NULL, NULL);
 	if (mem_limit > 0) wasmtime_store_limiter(store, mem_limit, -1, -1, -1, -1);
-	wasmtime_context_set_wasi(wasmtime_store_context(store), make_wasi(stdin_path, stdout_path));
+	wasmtime_context_set_wasi(wasmtime_store_context(store), make_wasi(stdin_path, stdout_path, argv, argc));
 	wasmtime_component_linker_t* linker = wasmtime_component_linker_new(engine);
 	wasmtime_component_linker_add_wasip2(linker);
 	wasmtime_component_t* component = NULL;
@@ -185,26 +186,51 @@ import (
 	"unsafe"
 )
 
+// cArgv builds a NULL-terminated C argv from args (args[0] is the program
+// name). The returned slice and strings must be freed with freeCArgv.
+func cArgv(args []string) (argv **C.char, argc C.int, keepAlive []unsafe.Pointer) {
+	if len(args) == 0 {
+		args = []string{"agent"}
+	}
+	cargs := make([]*C.char, len(args)+1)
+	for i, a := range args {
+		cs := C.CString(a)
+		keepAlive = append(keepAlive, unsafe.Pointer(cs))
+		cargs[i] = cs
+	}
+	cargs[len(args)] = nil
+	return (**C.char)(unsafe.Pointer(&cargs[0])), C.int(len(args)), keepAlive
+}
+
+func freeCArgv(argv **C.char, keepAlive []unsafe.Pointer) {
+	for _, p := range keepAlive {
+		C.free(p)
+	}
+}
+
 // Run instantiates the module and runs it to completion. format is "wasip1"
 // (core module, _start) or "wasip2" (component, wasi:cli/run#run). WASI stdio
-// is attached to the given file paths.
-func Run(format string, moduleBytes []byte, stdinPath, stdoutPath string) error {
-	return RunWithLimit(format, moduleBytes, stdinPath, stdoutPath, 0)
+// is attached to the given file paths. args become the module's WASI argv
+// (without args, argv is just ["agent"]).
+func Run(format string, moduleBytes []byte, stdinPath, stdoutPath string, args ...string) error {
+	return RunWithLimit(format, moduleBytes, stdinPath, stdoutPath, 0, args...)
 }
 
 // RunWithLimit is Run with a linear-memory cap in bytes (0 = wasmtime default),
 // the wasm form of [agents] max_memory_mb (adr/wasm-agents.md §2).
-func RunWithLimit(format string, moduleBytes []byte, stdinPath, stdoutPath string, memLimitBytes int64) error {
+func RunWithLimit(format string, moduleBytes []byte, stdinPath, stdoutPath string, memLimitBytes int64, args ...string) error {
 	cIn := C.CString(stdinPath)
 	defer C.free(unsafe.Pointer(cIn))
 	cOut := C.CString(stdoutPath)
 	defer C.free(unsafe.Pointer(cOut))
+	argv, argc, keepAlive := cArgv(args)
+	defer freeCArgv(argv, keepAlive)
 	var trap *C.wasm_trap_t
 	var err *C.wasmtime_error_t
 	if format == "wasip2" {
-		err = C.run_component((*C.uint8_t)(unsafe.Pointer(&moduleBytes[0])), C.size_t(len(moduleBytes)), cIn, cOut, C.int64_t(memLimitBytes), &trap)
+		err = C.run_component((*C.uint8_t)(unsafe.Pointer(&moduleBytes[0])), C.size_t(len(moduleBytes)), cIn, cOut, C.int64_t(memLimitBytes), argv, argc, &trap)
 	} else {
-		err = C.run_core((*C.uint8_t)(unsafe.Pointer(&moduleBytes[0])), C.size_t(len(moduleBytes)), cIn, cOut, C.int64_t(memLimitBytes), &trap)
+		err = C.run_core((*C.uint8_t)(unsafe.Pointer(&moduleBytes[0])), C.size_t(len(moduleBytes)), cIn, cOut, C.int64_t(memLimitBytes), argv, argc, &trap)
 	}
 	if err != nil {
 		var status C.int

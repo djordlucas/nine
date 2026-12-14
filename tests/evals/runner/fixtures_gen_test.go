@@ -95,6 +95,21 @@ func TestGenerateSeedFixtures(t *testing.T) {
 		{Text: "The snapshot lives at s3://backups/pg.", StopReason: "end_turn"},
 	})
 
+	// go-run-sandbox: the worker role does not grant go_run, so the call is
+	// refused ("unknown tool") and no code runs (adr/wasm-agents.md P4 gating).
+	// The session must match the case yaml (role worker) or the recorded
+	// journal would not match what replay reconstructs.
+	genFixtureCase(t, h, &Case{
+		ID:      "go-run-sandbox",
+		Prompts: []string{"Run this Go program with go_run: package main\\nfunc main() { println(\"hi\") }"},
+		Session: Session{Role: "worker", Config: map[string]any{"agents.spawn": "goroutine"}},
+	}, []llm.Response{
+		{ToolCalls: []llm.ToolCall{toolCall("g1", "go_run", map[string]any{
+			"source": "package main\nfunc main() { println(\"hi\") }",
+		})}, StopReason: "tool_use"},
+		{Text: "go_run is not available in this role.", StopReason: "end_turn"},
+	})
+
 	// replay-workflow-plan: lay out multi-step work as a named workflow.
 	genFixture(t, h, "replay-workflow-plan", Setup{}, []string{
 		"Lay out a REST-to-gRPC migration as a named workflow with these ordered steps: audit endpoints, define protobufs, implement services, cut over clients. Just create the plan.",
@@ -112,26 +127,30 @@ func TestGenerateSeedFixtures(t *testing.T) {
 // recording (so a bad script fails generation, not a later PR).
 func genFixture(t *testing.T, h *Harness, id string, setup Setup, prompts []string, responses []llm.Response) {
 	t.Helper()
-	c := &Case{ID: id, Setup: setup, Prompts: prompts}
+	genFixtureCase(t, h, &Case{ID: id, Setup: setup, Prompts: prompts}, responses)
+}
+
+func genFixtureCase(t *testing.T, h *Harness, c *Case, responses []llm.Response) {
+	t.Helper()
 	c.defaults()
 
 	res, err := h.Run(context.Background(), c, scriptedProvider(responses))
 	if err != nil {
-		t.Fatalf("%s: run: %v", id, err)
+		t.Fatalf("%s: run: %v", c.ID, err)
 	}
 	defer res.Close()
 
-	dir := ReplayDir("../replay", id)
+	dir := ReplayDir("../replay", c.ID)
 	if err := RecordFixture(dir, res.Events); err != nil {
-		t.Fatalf("%s: record fixture: %v", id, err)
+		t.Fatalf("%s: record fixture: %v", c.ID, err)
 	}
 	t.Logf("wrote fixture: %s", dir)
 
 	rr, err := ReplayFixture(context.Background(), dir)
 	if err != nil {
-		t.Fatalf("%s: verify replay: %v", id, err)
+		t.Fatalf("%s: verify replay: %v", c.ID, err)
 	}
 	if !rr.Pass() {
-		t.Fatalf("%s: freshly recorded fixture diverges: %s", id, rr.Divergence)
+		t.Fatalf("%s: freshly recorded fixture diverges: %s", c.ID, rr.Divergence)
 	}
 }

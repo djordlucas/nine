@@ -9,6 +9,7 @@ import (
 
 	"nine/internal/llm"
 	"nine/internal/protocol"
+	"nine/internal/worker"
 )
 
 func TestAgentWorkerArgs(t *testing.T) {
@@ -20,7 +21,7 @@ func TestAgentWorkerArgs(t *testing.T) {
 	}
 }
 
-// TestRunAgentWorkerEndToEnd drives runAgentWorker against a minimal fake
+// TestRunAgentWorkerEndToEnd drives the worker loop against a minimal fake
 // daemon over a real unix socket: register → ok + worker_task, list_tools →
 // one tool, tool_call llm_complete → a canned llm.Response, worker_event → ok,
 // and the final worker_result is captured and asserted.
@@ -72,8 +73,13 @@ func TestRunAgentWorkerEndToEnd(t *testing.T) {
 		}
 	}()
 
-	if err := runAgentWorker(sock, "w1", "executor", ""); err != nil {
-		t.Fatalf("runAgentWorker: %v", err)
+	cl, err := protocol.Connect(sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cl.Close() //nolint:errcheck
+	if err := worker.Run(cl, "w1", "executor", ""); err != nil {
+		t.Fatalf("worker.Run: %v", err)
 	}
 	select {
 	case m := <-done:

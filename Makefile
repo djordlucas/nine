@@ -55,8 +55,10 @@ build-runner:
 	  go -C wasmrunner build -o ../$(DIST)/nine-wasm-runner .
 
 # wasip2 component artifact. TinyGo 0.45 bundles Go 1.26 and cannot compile a
-# go1.27 module, so the TinyGo build runs from a scratch copy with the go
-# directive lowered; the repo's go.mod is untouched.
+# go1.27 module (a replace-module at go 1.26 is refused by the main module's go
+# directive), so the TinyGo build runs from a scratch copy with the go
+# directive lowered; the repo's go.mod is untouched. tests/sync guards the
+# *_wasm.go filename trap.
 build-wasm:
 	@mkdir -p $(DIST)
 	GOOS=wasip1 GOARCH=wasm $(GO) build $(GOFLAGS) -o $(DIST)/agent-wasip1.wasm ./cmd/agentwasm

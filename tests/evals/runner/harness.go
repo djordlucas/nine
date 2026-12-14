@@ -303,8 +303,8 @@ func (h *Harness) start(ctx context.Context, c *Case, provider llm.Provider) (lv
 	r := &RunResult{}
 	// An invalid [agents].spawn value fails the run at load rather than
 	// silently running the goroutine path, as config.Validate does in production.
-	if v := caseString(c, "agents.spawn"); v != "" && v != "goroutine" && v != "process" {
-		return nil, fmt.Errorf("session.config agents.spawn must be \"goroutine\" or \"process\", got %q", v)
+	if v := caseString(c, "agents.spawn"); v != "" && v != "goroutine" && v != "process" && v != "wasm" {
+		return nil, fmt.Errorf("session.config agents.spawn must be \"goroutine\", \"process\" or \"wasm\", got %q", v)
 	}
 	// On any setup error, unwind whatever we already built.
 	defer func() {

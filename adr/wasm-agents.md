@@ -1,6 +1,6 @@
 # Design note — Agents and tools as Wasm modules
 
-**Status:** Implemented (2026-12-12, `feat/wasm-agents`; P1–P4 done, wasm eval arm pending full-matrix run) · **Related:** `adr/agent-processes.md`,
+**Status:** Implemented (2026-12-12, `feat/wasm-agents`; P1–P4 done; wasm eval arm green on the sub-agent matrix (23/27 live runs, delegate-approval-gate tolerated below class)) · **Related:** `adr/agent-processes.md`,
 `adr/agent-boundary.md`, `adr/modular_nine.md`, `adr/capability-grants.md`,
 `adr/coded-sub-agents.md`, `spec/contracts/agent-loop.md`, `spec/contracts/plugin.md`
 · **Amends:** nothing yet — `[agents] spawn` gains a third value when this ships

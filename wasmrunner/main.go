@@ -40,10 +40,21 @@ func main() {
 	socket := flag.String("socket", "", "daemon worker Unix socket to dial and bridge to (agent mode)")
 	listen := flag.String("listen", "", "plugin Unix socket to listen on and bridge to (wasm plugin mode, P3)")
 	oneshot := flag.Bool("oneshot", false, "run the module once with inherited stdio and exit with its code (go_run, P4)")
+	// Agent-mode identity flags, forwarded to the module as its WASI argv
+	// (the daemon spawns the runner exactly like `nine agent-worker`).
+	agentID := flag.String("agent-id", "", "agent id the module runs as (agent mode)")
+	role := flag.String("role", "", "resolved leaf role (agent mode)")
+	parent := flag.String("parent", "", "spawning session's agent id (agent mode)")
 	flag.Parse()
 	if *socket == "" && *listen == "" && !*oneshot {
 		fmt.Fprintln(os.Stderr, "nine-wasm-runner: --socket, --listen or --oneshot is required — this binary is spawned by the daemon, not run directly")
 		os.Exit(2)
+	}
+	moduleArgs := []string{"agent"}
+	for _, kv := range [][2]string{{"--agent-id", *agentID}, {"--role", *role}, {"--parent", *parent}} {
+		if kv[1] != "" {
+			moduleArgs = append(moduleArgs, kv[0], kv[1])
+		}
 	}
 	var err error
 	switch {
@@ -52,7 +63,7 @@ func main() {
 	case *listen != "":
 		err = runListen(*listen)
 	default:
-		err = run(*socket)
+		err = run(*socket, moduleArgs)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "nine-wasm-runner:", err)
@@ -75,21 +86,21 @@ func runListen(listenPath string) error {
 		return fmt.Errorf("accept: %w", err)
 	}
 	defer conn.Close()
-	return bridge(conn)
+	return bridge(conn, nil)
 }
 
-func run(socketPath string) error {
+func run(socketPath string, moduleArgs []string) error {
 	conn, err := net.Dial("unix", socketPath)
 	if err != nil {
 		return fmt.Errorf("dial daemon socket: %w", err)
 	}
 	defer conn.Close()
-	return bridge(conn)
+	return bridge(conn, moduleArgs)
 }
 
 // bridge reads the module handshake from stdin, runs the module, and pumps the
 // connection against the module's stdio FIFOs, one protocol message per line.
-func bridge(conn net.Conn) error {
+func bridge(conn net.Conn, moduleArgs []string) error {
 	// 1. Handshake: the daemon passes the module over stdin.
 	var hs handshake
 	if err := json.NewDecoder(bufio.NewReader(os.Stdin)).Decode(&hs); err != nil {
@@ -134,8 +145,9 @@ func bridge(conn net.Conn) error {
 		}
 	}()
 
+	// The agent identity flags are forwarded to the module as its WASI argv.
 	runDone := make(chan error, 1)
-	go func() { runDone <- instantiateAndRun(hs.Format, moduleBytes, inFifo, outFifo, hs.MaxMemoryMB*1024*1024) }()
+	go func() { runDone <- instantiateAndRun(hs.Format, moduleBytes, inFifo, outFifo, hs.MaxMemoryMB*1024*1024, moduleArgs) }()
 
 	go func() {
 		w := <-inW
@@ -150,16 +162,23 @@ func bridge(conn net.Conn) error {
 		return fmt.Errorf("open module stdout fifo")
 	}
 	defer r.Close()
+	// Pump module stdout to the daemon while the module runs — the protocol
+	// is request/reply, so waiting for exit would deadlock the handshake. The
+	// FIFO gives EOF once the module's writer is gone, ending the copy.
+	copyDone := make(chan struct{})
+	go func() {
+		defer close(copyDone)
+		io.Copy(conn, r)
+	}()
 	runErr := <-runDone
-	// Drain the module's stdout to the daemon after the module exits; the
-	// FIFO gives EOF once the module's writer is gone.
-	io.Copy(conn, r)
+	<-copyDone
 	return runErr
 }
 
 // instantiateAndRun runs the module under wasmtime with WASI stdio on FIFOs.
-func instantiateAndRun(format string, moduleBytes []byte, stdinPath, stdoutPath string, memLimitBytes int64) error {
-	return wasmhost.RunWithLimit(format, moduleBytes, stdinPath, stdoutPath, memLimitBytes)
+// args are forwarded as the module's WASI argv.
+func instantiateAndRun(format string, moduleBytes []byte, stdinPath, stdoutPath string, memLimitBytes int64, args []string) error {
+	return wasmhost.RunWithLimit(format, moduleBytes, stdinPath, stdoutPath, memLimitBytes, args...)
 }
 
 // runOneshot is the go_run mode (adr/wasm-agents.md §4): the daemon spawns the
