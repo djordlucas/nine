@@ -1119,6 +1119,16 @@ function MemoryEditor({ k, updatedAt, onSaved, onDelete }: { k: string; updatedA
           {dirty && <span class="muted">Unsaved changes</span>}
         </div>
         <div class={detail.actions}>
+          <button
+            type="button"
+            class={`${detail.action} ${detail.iconAction}`}
+            aria-label="Copy the value"
+            title="Copy the value"
+            disabled={value === null}
+            onClick={() => value !== null && void copyText(value)}
+          >
+            <Icon name="link" size={16} />
+          </button>
           <button type="button" class={`${detail.action} ${detail.danger}`} disabled={busy} onClick={() => onDelete(k)}>
             Delete
           </button>
