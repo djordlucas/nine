@@ -489,26 +489,32 @@ function tableHref(name: string): string {
 
 function Database({ table }: { table?: string }) {
   const [changed, setChanged] = useState(0);
+  const [filter, setFilter] = useState('');
   const { data, error } = useLive(
     async () => (await get(api.GET('/database/tables'), 'the tables')).tables,
     ['sql_write'],
     changed,
   );
+  const f = filter.trim().toLowerCase();
+  const shown = (data ?? []).filter((t) => !f || t.name.toLowerCase().includes(f));
   return (
     <Split name="tables" noun="tables" open={!!table}>
       <nav class={split.list} aria-label="Tables">
         <ListHead>
-          <p class={split.heading}>
-            <span>Tables and views</span>
-            {data && <span>{data.length}</span>}
-          </p>
+          <input class="input" type="search" aria-label="Filter tables" placeholder="Filter tables" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} />
+          {data && (
+            <span class="muted">
+              {shown.length} of {data.length}
+            </span>
+          )}
         </ListHead>
         {error && <p class="error">{error}</p>}
         {!data && !error && <Loading />}
         {data && data.length === 0 && <p class="empty">No tables yet. Processes create them; so can the SQL view.</p>}
-        {data && data.length > 0 && (
+        {data && data.length > 0 && shown.length === 0 && <p class="empty">No table matches.</p>}
+        {shown.length > 0 && (
           <ul>
-            {data.map((t) => (
+            {shown.map((t) => (
               <li key={t.name}>
                 <a href={tableHref(t.name)} class={split.row} aria-current={t.name === table ? 'page' : undefined}>
                   <span class={detail.badge}>{t.kind}</span>
