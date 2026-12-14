@@ -38,10 +38,12 @@ test('the roster filters by text and by type chip', async ({ page, request }) =>
   // A top-level goal owns a pursue process, which is what the Processes chip lists
   // (self-reflection is per-session now — no fixed global process row).
   const bearer = { Authorization: `Bearer ${process.env.NINE_E2E_TOKEN ?? 'e2e-token'}` };
-  const goalRes = await request.post('/api/v1/goals', { headers: bearer, data: { description: `roster chip ${stamp}` } });
+  const goalDesc = `roster chip ${stamp}`;
+  const goalRes = await request.post('/api/v1/goals', { headers: bearer, data: { description: goalDesc } });
   const goalID = (await goalRes.json()).goal.id as string;
   test.info().annotations.push({ type: 'cleanup', description: `goal ${goalID}` });
-  const procRow = roster(page).getByRole('link', { name: new RegExp(`goal:${goalID}`) });
+  // Process rows in the roster are named by the goal description.
+  const procRow = roster(page).getByRole('link', { name: new RegExp(goalDesc) });
   const list = roster(page);
   const alphaRow = list.getByRole('link', { name: new RegExp(alpha.name) });
   const betaRow = list.getByRole('link', { name: new RegExp(beta.name) });
