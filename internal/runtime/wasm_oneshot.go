@@ -66,7 +66,7 @@ func resolveRunnerBin() (string, func(), error) {
 			return "", noop, err
 		}
 		tmp.Close()
-		os.Chmod(tmp.Name(), 0o700) //nolint:errcheck
+		os.Chmod(tmp.Name(), 0o700) //nolint:errcheck,gosec // G302: the materialized runner binary must be executable
 		return tmp.Name(), func() { os.Remove(tmp.Name()) }, nil
 	}
 	return "", noop, fmt.Errorf("wasm-runner binary not found (set NINE_WASM_RUNNER_BIN or build with -tags wasmassets)")

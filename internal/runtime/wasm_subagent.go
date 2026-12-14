@@ -117,7 +117,7 @@ func (f *AgentBuilder) runSubAgentWasm(ctx context.Context, parentID, task, subI
 				return agent.SubAgentResult{Task: task, Err: err}, true
 			}
 			tmp.Close()
-			os.Chmod(tmp.Name(), 0o700) //nolint:errcheck
+			os.Chmod(tmp.Name(), 0o700) //nolint:errcheck,gosec // G302: the materialized runner binary must be executable
 			runnerBin = tmp.Name()
 			runnerCleanup = tmp.Name()
 		}
