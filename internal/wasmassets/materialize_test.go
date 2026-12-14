@@ -12,7 +12,7 @@ func TestCheckRunnerPerms(t *testing.T) {
 	if err := os.WriteFile(writable, []byte("x"), 0o777); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(writable, 0o777); err != nil { // umask strips write bits
+	if err := os.Chmod(writable, 0o777); err != nil { //nolint:gosec // G302: test fixture, deliberately world-writable. umask strips write bits
 		t.Fatal(err)
 	}
 	if w := CheckRunnerPerms(writable); w == "" {

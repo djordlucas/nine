@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"nine/internal/logsafe"
 )
 
 // MaterializeRunner writes the embedded wasm-runner binary into a fresh private
@@ -23,17 +25,17 @@ func MaterializeRunner() (path string, cleanup func(), err error) {
 	if err != nil {
 		return "", nil, err
 	}
-	if err := os.Chmod(dir, 0o700); err != nil {
+	if err := os.Chmod(dir, 0o700); err != nil { //nolint:gosec // G302: private dir, owner-only
 		os.RemoveAll(dir)
 		return "", nil, err
 	}
 	path = filepath.Join(dir, "nine-wasm-runner")
 	// 0500: read+execute for the owner, no write — the daemon execs this.
-	if err := os.WriteFile(path, embedded, 0o500); err != nil {
+	if err := os.WriteFile(path, embedded, 0o500); err != nil { //nolint:gosec // G302: read+execute, no write
 		os.RemoveAll(dir)
 		return "", nil, err
 	}
-	if err := os.Chmod(path, 0o500); err != nil { // WriteFile honors umask; force it
+	if err := os.Chmod(path, 0o500); err != nil { //nolint:gosec // G302: read+execute, no write. WriteFile honors umask; force it
 		os.RemoveAll(dir)
 		return "", nil, err
 	}
@@ -50,7 +52,7 @@ func CheckRunnerPerms(path string) string {
 		return ""
 	}
 	if fi.Mode().Perm()&0o022 != 0 {
-		return fmt.Sprintf("wasm-runner %s is group/world-writable (%o) — set it read-only (adr/wasm-agents.md §security)", path, fi.Mode().Perm())
+		return fmt.Sprintf("wasm-runner %s is group/world-writable (%o) — set it read-only (adr/wasm-agents.md §security)", logsafe.Value(path), fi.Mode().Perm())
 	}
 	return ""
 }

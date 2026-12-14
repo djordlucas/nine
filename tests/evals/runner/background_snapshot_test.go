@@ -42,10 +42,8 @@ func startBackgroundCfg(t *testing.T, arm string, extra map[string]any) (*live, 
 	if arm != "" {
 		cfg[ArmKey] = arm
 	}
-	if extra != nil {
-		for k, v := range extra {
-			cfg[k] = v
-		}
+	for k, v := range extra {
+		cfg[k] = v
 	}
 	if len(cfg) > 0 {
 		c.Session.Config = cfg
