@@ -6,6 +6,7 @@ import { ConversationSocket, type SocketState } from '../api/socket';
 import { answered, apply, empty, fromHistory, pendingQuestions, reconcile, sent, type Chat as ChatState, type Item } from '../chat';
 import { shortId } from '../journal';
 import { Markdown } from '../markdown';
+import { ago } from '../format';
 import styles from './Chat.module.css';
 import { Json } from '../components/Json';
 import { Icon } from '../components/Icon';
@@ -618,6 +619,11 @@ function ItemView({
         <div class={styles.userRow}>
           <div class={styles.bubble} data-pending={item.pending || undefined}>
             {item.text}
+            {item.ts && (
+              <time class={styles.ts} dateTime={item.ts} title={new Date(item.ts).toLocaleString()}>
+                {ago(item.ts)}
+              </time>
+            )}
           </div>
           <div class={styles.side}>
             <CopyMd text={item.text} what="your message" />
@@ -628,6 +634,11 @@ function ItemView({
       return (
         <div class={styles.reply}>
           <div class={styles.replyBody}>
+            {item.ts && (
+              <time class={styles.ts} dateTime={item.ts} title={new Date(item.ts).toLocaleString()}>
+                {ago(item.ts)}
+              </time>
+            )}
             <Markdown text={item.text} class={styles.md} />
             {item.streaming && <span class={styles.caret} aria-hidden="true" />}
             {item.turn !== undefined && opened.has(item.turn) && (
@@ -656,7 +667,15 @@ function ItemView({
         <details class={styles.toolBox}>
           <summary>
             <span class={styles.toolName}>{item.name}</span>
-            <span class="muted">{item.done ? 'done' : 'running…'}</span>
+            <span class="muted">
+              {item.done ? 'done' : 'running…'}
+              {item.ts && (
+                <>
+                  {' '}
+                  · <time dateTime={item.ts}>{ago(item.ts)}</time>
+                </>
+              )}
+            </span>
           </summary>
           {item.input !== undefined && item.input !== null && <Json value={item.input} class={styles.pre} />}
           {item.output !== undefined && <Json value={item.output} class={styles.pre} />}
@@ -788,6 +807,8 @@ function Composer({
   const [text, setText] = useState('');
   const [think, setThink] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attaching, setAttaching] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   // The custom caret: a hidden mirror of the textarea's text up to the
   // selection, whose marker's position the caret copies.
@@ -814,6 +835,31 @@ function Composer({
   }, [updateCaret]);
 
   const grow = () => fit(area.current, MAX_INPUT);
+  // Attach a file: upload it into the workspace and name it in the message, so
+  // the agent can read it with its file tools.
+  const attach = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setAttaching(true);
+    setError(null);
+    try {
+      for (const f of files) {
+        const path = `uploads/${Date.now()}-${f.name.replace(/[^\w.\-]+/g, '_')}`;
+        const { error: err } = await api.PUT('/workspace/file', {
+          params: { query: { path } },
+          body: f as unknown as string,
+          bodySerializer: (b: unknown) => b as BodyInit,
+          headers: { 'Content-Type': 'application/octet-stream' },
+        });
+        if (err) throw new Error(errorMessage(err, `Could not upload ${f.name}.`));
+        setText((t) => `${t}\n\nAttached file: ${path}`.trimStart());
+      }
+      requestAnimationFrame(grow);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAttaching(false);
+    }
+  };
   const submit = () => {
     const t = text.trim();
     if (!t) return;
@@ -872,6 +918,27 @@ function Composer({
         <div ref={caretEl} class={styles.caret} aria-hidden="true" />
       </div>
       <div class={styles.actions}>
+        <button
+          type="button"
+          class={styles.think}
+          disabled={attaching}
+          aria-label="Attach a file"
+          title="Attach a file: it is uploaded to the workspace and named in your message"
+          onClick={() => fileInput.current?.click()}
+        >
+          <Icon name="filePlus" size={16} /> {attaching ? 'Uploading…' : 'Attach'}
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          aria-label="Attach files"
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            void attach(e.currentTarget.files);
+            e.currentTarget.value = '';
+          }}
+        />
         {busy && (
           <button type="button" class={`button ${styles.press} ${styles.stop} ${styles.actionBtn}`} onClick={onCancel}>
             <Icon name="stop" size={16} /> Stop
