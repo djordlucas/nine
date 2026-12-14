@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
 import { api, errorMessage, get, type Schemas } from '../api/client';
 import { useLive } from '../live';
@@ -75,6 +75,7 @@ const kindOf = (e: { name: string; dir?: boolean }): Exclude<Kind, 'all'> =>
   e.dir ? 'dir' : /\.(db|sqlite3?|db3)$/i.test(e.name) ? 'db' : 'file';
 
 const isImage = (name: string) => /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(name);
+const isMarkdown = (name: string) => /\.md$/i.test(name);
 
 function Files({ dir, file }: { dir: string; file?: string }) {
   const { route } = useLocation();
@@ -84,6 +85,7 @@ function Files({ dir, file }: { dir: string; file?: string }) {
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState<Kind>('all');
   const [sort, setSort] = useState<Sort>('name');
+  const [dragging, setDragging] = useState(false);
   const reload = () => setChanged((n) => n + 1);
   const { data, error: loadError } = useLive(
     async () => get(api.GET('/workspace/files', { params: { query: { path: dir } } }), 'the directory'),
@@ -175,7 +177,22 @@ function Files({ dir, file }: { dir: string; file?: string }) {
   for (const e of all) counts[kindOf(e)]++;
 
   return (
-    <section class={styles.browser} aria-label="Files">
+    <section
+      class={`${styles.browser} ${dragging ? styles.dragging : ''}`}
+      aria-label="Files"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        void upload(e.dataTransfer?.files ?? null).then(() => reload());
+      }}
+    >
       <div class={styles.toolbar}>
         <ol class={styles.crumbs} aria-label="Directory">
           {crumbs(dir).map((c) => (
@@ -250,6 +267,12 @@ function Files({ dir, file }: { dir: string; file?: string }) {
         </label>
       </div>
 
+      {dragging && (
+        <div class={styles.dropHint} aria-hidden="true">
+          <Icon name="upload" size={28} />
+          <span>Drop files to upload into {dir === '' ? 'the workspace root' : dir}</span>
+        </div>
+      )}
       {(error || loadError) && <p class="error">{error || loadError}</p>}
       {!data && !loadError && <p class="muted">Loading…</p>}
       {data && data.entries.length === 0 && <p class="empty">This directory is empty.</p>}
@@ -283,6 +306,8 @@ interface Loaded {
   size: number;
   version?: string;
   modified: string | null;
+  /** Object URL for a binary preview (images); revoked on unmount/reload. */
+  previewUrl?: string;
 }
 
 function FileDetail(props: {
@@ -302,15 +327,23 @@ function FileDetail(props: {
     if (r.response.status === 404) return 'missing';
     if (r.data === undefined) throw new Error(errorMessage(r.error, `Could not read ${path}.`));
     const buf = r.data as unknown as ArrayBuffer;
+    const name = path.split('/').pop() ?? '';
     return {
       text: asText(buf),
       size: buf.byteLength,
       version: version(r.response.headers.get('ETag')),
       modified: r.response.headers.get('Last-Modified'),
+      previewUrl: isImage(name) ? URL.createObjectURL(new Blob([buf])) : undefined,
     };
   }, []);
+  // Revoke the preview URL when the file view changes or unmounts.
+  useEffect(() => () => {
+    if (loaded && loaded !== 'missing' && loaded.previewUrl) URL.revokeObjectURL(loaded.previewUrl);
+  }, [loaded]);
   const file = saved ?? loaded;
-  const name = path.split('/').pop();
+  const name = path.split('/').pop() ?? '';
+  const [mode, setMode] = useState<'edit' | 'preview'>('edit');
+  const canPreview = file !== null && file !== 'missing' && (file.previewUrl !== undefined || (file.text !== null && isMarkdown(name)));
   const download = `/api/v1/workspace/file?path=${encodeURIComponent(path)}&download=true`;
 
   if (loadError) return <p class="card error">{loadError}</p>;
@@ -364,7 +397,17 @@ function FileDetail(props: {
           </span>
         </div>
         <div class={detail.actions}>
-          {file.text !== null && (
+          {canPreview && file.text !== null && (
+            <div class={styles.viewToggle} role="group" aria-label="View">
+              <button type="button" class={styles.viewButton} aria-pressed={mode === 'edit'} onClick={() => setMode('edit')}>
+                Edit
+              </button>
+              <button type="button" class={styles.viewButton} aria-pressed={mode === 'preview'} onClick={() => setMode('preview')}>
+                Preview
+              </button>
+            </div>
+          )}
+          {file.text !== null && mode === 'edit' && (
             <button type="button" class={`${detail.action} ${detail.primary}`} disabled={busy || !dirty} onClick={() => void save()}>
               Save
             </button>
@@ -384,20 +427,34 @@ function FileDetail(props: {
         </p>
       )}
       {notice && <p class={detail.notice}>{notice}</p>}
-      {file.text !== null ? (
-        <Area
-          class={styles.editor}
-          aria-label={`Contents of ${name}`}
-          spellcheck={false}
-          value={draft ?? file.text}
-          onInput={(e) => setDraft(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-              e.preventDefault();
-              if (dirty && !busy) void save();
-            }
-          }}
-        />
+      {file.previewUrl ? (
+        <figure class={styles.imagePreview}>
+          <img src={file.previewUrl} alt={name} />
+          <figcaption class="muted">
+            {name} · {bytes(file.size)} — images are previewed, not edited here. Upload a new version from its directory to
+            replace it.
+          </figcaption>
+        </figure>
+      ) : file.text !== null ? (
+        mode === 'preview' ? (
+          <div class={`card ${styles.preview}`} aria-label={`Preview of ${name}`}>
+            <Markdown text={draft ?? file.text} />
+          </div>
+        ) : (
+          <Area
+            class={styles.editor}
+            aria-label={`Contents of ${name}`}
+            spellcheck={false}
+            value={draft ?? file.text}
+            onInput={(e) => setDraft(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+                e.preventDefault();
+                if (dirty && !busy) void save();
+              }
+            }}
+          />
+        )
       ) : (
         <p class="muted">
           {file.size > MAX_EDIT_BYTES ? `Over ${bytes(MAX_EDIT_BYTES)}, too large to edit here.` : 'Not a text file.'} Download it

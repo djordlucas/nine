@@ -395,3 +395,69 @@
     margin-left: 0;
   }
 }
+
+/* Iter 1: previews and drag-drop upload. */
+.viewToggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.viewButton {
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.viewButton[aria-pressed='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.imagePreview {
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+}
+
+.imagePreview img {
+  max-width: 100%;
+  max-height: 70dvh;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.preview {
+  padding: var(--space-4);
+  min-height: 50dvh;
+  overflow: auto;
+}
+
+.dragging {
+  outline: 2px dashed var(--focus);
+  outline-offset: -4px;
+}
+
+.dropHint {
+  position: sticky;
+  top: var(--space-2);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 2px dashed var(--focus);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  pointer-events: none;
+}
