@@ -24,6 +24,11 @@ import (
 // exposition arm ("" is the default).
 func startBackground(t *testing.T, arm string) (*live, *snapshotProvider) {
 	t.Helper()
+	return startBackgroundCfg(t, arm, nil)
+}
+
+func startBackgroundCfg(t *testing.T, arm string, extra map[string]any) (*live, *snapshotProvider) {
+	t.Helper()
 	p := &snapshotProvider{script: func(int, llm.Request) llm.Response { return answer("done") }}
 	h := &Harness{Embedder: keyword.New(), BaseDir: t.TempDir()}
 	c := Case{
@@ -33,8 +38,15 @@ func startBackground(t *testing.T, arm string) (*live, *snapshotProvider) {
 			"notes/plan.md": "# Plan\n\nShip the boundary.\n",
 		}},
 	}
+	cfg := map[string]any{}
 	if arm != "" {
-		c.Session.Config = map[string]any{ArmKey: arm}
+		cfg[ArmKey] = arm
+	}
+	for k, v := range extra {
+		cfg[k] = v
+	}
+	if len(cfg) > 0 {
+		c.Session.Config = cfg
 	}
 	lv, err := h.start(context.Background(), &c, p)
 	if err != nil {
@@ -138,17 +150,16 @@ func TestBackgroundSnapshots(t *testing.T) {
 	})
 
 	t.Run("self-reflection", func(t *testing.T) {
-		lv, p := startBackground(t, "")
-		// A reflection with nothing new to read is skipped, so another session
-		// runs a turn first; its digest is what the reflection is shown.
-		if _, _, err := lv.Daemon.ProcessTurn(context.Background(), "earlier-work", runtime.RoleParams{}, "hello", runtime.TurnOptions{Trigger: "user"}); err != nil {
-			t.Fatal(err)
+		// Reflection is per-agent now: a session's turn completion spawns a
+		// reflection child agent (wasm worker), throttled by daemon.self_reflection.
+		lv, p := startBackgroundCfg(t, "", map[string]any{"daemon.self_reflection": "1s"})
+		// First turn establishes the journal baseline; the second has a digest.
+		for _, msg := range []string{"hello", "more work"} {
+			if _, _, err := lv.Daemon.ProcessTurn(context.Background(), "earlier-work", runtime.RoleParams{}, msg, runtime.TurnOptions{Trigger: "user"}); err != nil {
+				t.Fatal(err)
+			}
 		}
-		if err := runtime.ReconcileSelfReflection(lv.Result.Store, time.Second); err != nil {
-			t.Fatal(err)
-		}
-		lv.Processes.Wake()
-		id := runtime.SelfReflectionAgentID
+		id := "reflect-earlier-work"
 		req := waitForCall(t, p, id, "")
 		snapshotOne(t, lv, "background-self-reflection", req, turnEvents(t, lv, id, ""))
 	})

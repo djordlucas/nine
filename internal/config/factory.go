@@ -108,6 +108,9 @@ func ApplyEnvOverrides(cfg *Config) {
 	if v := os.Getenv("NINE_EMBED_PROVIDER"); v != "" {
 		cfg.Embeddings.Provider = v
 	}
+	if v := os.Getenv("NINE_AGENTS_SPAWN"); v != "" {
+		cfg.Agents.Spawn = v
+	}
 	if v := os.Getenv("NINE_PLUGINS_BIN"); v != "" {
 		cfg.Plugins.Bin = v
 	}
@@ -448,7 +451,7 @@ func (cfg *Config) HITLTimeout() time.Duration {
 }
 
 // DefaultMaxReplyTokens is the reply cap when [llm] max_tokens is unset.
-const DefaultMaxReplyTokens = 2048
+const DefaultMaxReplyTokens = 8192
 
 // MaxReplyTokens returns the effective cap on the tokens one reply may
 // generate: [llm] max_tokens, or DefaultMaxReplyTokens when unset.

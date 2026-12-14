@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"nine/internal/agent"
 	"nine/internal/config"
@@ -112,9 +113,12 @@ type AssemblyConfig struct {
 	PlanMode           string
 	DefaultLeafRole    string
 	MaxDelegationDepth int
-	// SpawnAgentsAsProcess mirrors [agents].spawn = "process"
-	// (adr/agent-processes.md): sub-agent runs exec agent-worker children.
-	SpawnAgentsAsProcess bool
+	// WasmRunnerBin is the nine-wasm-runner binary exec'd for wasm spawns;
+	// empty means "<nine binary dir>/nine-wasm-runner". WasmAgentModule is the
+	// agent module passed to the runner; empty means
+	// "<nine binary dir>/agent-wasip1.wasm".
+	WasmRunnerBin    string
+	WasmAgentModule  string
 	// WorkerMaxMemoryMB mirrors [agents].max_memory_mb.
 	WorkerMaxMemoryMB int64
 	// WorkerBin is the nine binary exec'd for P4 worker children
@@ -122,6 +126,10 @@ type AssemblyConfig struct {
 	// SpawnAgentsAsProcess is set; empty means os.Executable(). The eval
 	// harness points it at NINE_BINARY (the test binary has no subcommands).
 	WorkerBin string
+	// SelfReflectionInterval is [daemon].self_reflection: the per-session
+	// reflection cadence. 0 means off. Reflection runs as a child agent per
+	// session (reflect_agent.go), not as one global process.
+	SelfReflectionInterval time.Duration
 	// SupervisorProcess mirrors [daemon].supervisor_process (P4): the
 	// supervisor's consumer runs as a `nine supervisor-worker` child instead
 	// of in-process.
@@ -248,8 +256,9 @@ func Assemble(c AssemblyConfig) *Assembly {
 		PlanMode:           c.PlanMode,
 		DefaultLeafRole:      c.DefaultLeafRole,
 		MaxDelegationDepth:   c.MaxDelegationDepth,
-		SpawnAgentsAsProcess: c.SpawnAgentsAsProcess,
 		WorkerMaxMemoryMB:    c.WorkerMaxMemoryMB,
+		wasmRunnerBin:        c.WasmRunnerBin,
+		wasmAgentModule:      c.WasmAgentModule,
 	})
 
 	// The daemon resolves each session's role from its plan profile and passes it
@@ -311,6 +320,12 @@ func Assemble(c AssemblyConfig) *Assembly {
 			}
 			slog.Info("supervisor paused stalled goal", "goal_id", goalID)
 			return nil
+		},
+		OnAgentCompletes: func(agentID string) {
+			if c.SelfReflectionInterval <= 0 {
+				return
+			}
+			go builder.SpawnReflection(context.Background(), agentID, c.SelfReflectionInterval)
 		},
 	})
 
@@ -384,6 +399,7 @@ func Assemble(c AssemblyConfig) *Assembly {
 		})
 	} else {
 		daemon.ConfigureMemory(c.Store)
+		builder.SetAgentMemory(func(string) *memory.Store { return c.Store })
 	}
 	daemon.ConfigurePlugins(c.Plugins)
 	core := builder.CoreDispatcher()

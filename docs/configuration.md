@@ -56,11 +56,11 @@ max_concurrent = 1
 timeout_seconds = 0
 
 # Most tokens the model may generate in one reply of an agent loop. Unset or 0
-# keeps 2048. A reply that reaches the cap ends mid-text, so raise it when the
+# keeps 8192. A reply that reaches the cap ends mid-text, so raise it when the
 # model writes long outputs (code, documents) and the provider allows it.
 # NINE_LLM_MAX_TOKENS overrides it. This is the output cap, not the context
 # window (num_ctx, context_budget).
-max_tokens = 2048
+max_tokens = 8192
 
 # API key for a remote provider (Mistral), sent as a bearer token. Ignored by
 # MLX and Ollama. NINE_LLM_API_KEY overrides it, which is how it stays out of
@@ -435,17 +435,22 @@ max_delegation_depth = 2
 
 
 [agents]
-# How a sub-agent loop is spawned: "process" (the default; one
-# `nine agent-worker` child OS process per run, supervised by the daemon) or
-# "goroutine" — the loop runs in-process in the daemon (adr/agent-processes.md).
+# Wasm is the only spawn mode (adr/wasm-agents.md): every sub-agent loop runs as
+# a Wasm module inside the wasm-runner child, a separate cgo binary (wasmtime)
+# spawned next to `nine`. ("process" and "goroutine" were removed.)
+# NINE_AGENTS_SPAWN overrides this. The runner binary and agent module are
+# resolved as NINE_WASM_RUNNER_BIN / NINE_WASM_AGENT_MODULE, else
+# nine-wasm-runner / agent-wasip1.wasm next to the nine binary, else the assets
+# embedded in a `-tags wasmassets` build; build them with `make build-wasm` and
+# the wasmrunner module.
 # A worker child is a pure loop: it opens no database and reaches memory, board,
 # events and the LLM only through the daemon's socket and REST API, so the
 # daemon stays the single store owner. At boot the daemon reaps orphaned
 # workers and requeues board tasks they had claimed.
-spawn = "process"
+spawn = "wasm"
 
-# Caps each agent-worker child's address space (RLIMIT_AS), in MiB. 0 (the
-# default) sets no cap. Only meaningful with spawn = "process".
+# Caps each wasm worker instance's linear memory in the wasm-runner (wasmtime
+# store limiter), in MiB. 0 (the default) sets no cap.
 # max_memory_mb = 0
 
 
@@ -687,7 +692,7 @@ provider = "mistral"
 model    = "mistral-small-latest" # whatever the endpoint serves; this is the default
 endpoint = ""                      # empty uses https://api.mistral.ai/v1
 api_key  = ""                      # or NINE_LLM_API_KEY
-max_tokens = 8192                  # hosted models write long replies; the default is 2048
+max_tokens = 16384                 # hosted models write long replies; the default is 8192
 ```
 
 `api_key` is sent as a bearer token. `num_ctx` and `thinking` are Ollama's and

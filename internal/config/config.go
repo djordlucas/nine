@@ -543,13 +543,10 @@ type DaemonConfig struct {
 	SocketPath         string `toml:"socket_path"`
 	TaskTimeoutSeconds int    `toml:"task_timeout_seconds"` // default 1800 (30 min)
 
-	// SelfReflection controls the dedicated self-reflection session: a Go
-	// duration for its cadence, or "off" to remove it. Empty uses the default.
-	//
-	// Removal is subtractive, not merely "do not create": an existing session is
-	// deactivated so the resume pass stops reviving it. Otherwise turning
-	// reflection off would only ever take effect on a machine that had never
-	// run it.
+	// SelfReflection is the per-session reflection cadence: a Go duration, or
+	// "off" to disable. Empty uses the default. Reflection runs as a child
+	// agent per session (internal/runtime/reflect_agent.go), not as a global
+	// process; a legacy global process from an older version is stopped on boot.
 	SelfReflection string `toml:"self_reflection"`
 
 	// Runtime overrides where the daemon reports itself as running, which reaches
@@ -736,21 +733,23 @@ func (c *Config) GenesisReady() error {
 	return fmt.Errorf("genesis is suspended with the model-authored tool tier it wrote through (adr/modular_nine.md §9.10)")
 }
 
-// AgentsConfig is the `[agents]` table (adr/agent-processes.md).
+// AgentsConfig is the `[agents]` table (adr/wasm-agents.md).
 type AgentsConfig struct {
-	// Spawn is how sub-agent loops are spawned: "process" (the default; one
-	// `nine agent-worker` child OS process per run, supervised by the daemon)
-	// or "goroutine" (the loop runs in-process).
+	// Spawn is how sub-agent loops are spawned. Wasm-only by architecture
+	// decision: "" and "wasm" are the only accepted values — the loop always
+	// runs as a Wasm module inside the wasm-runner child (adr/wasm-agents.md).
 	Spawn string `toml:"spawn"`
-	// MaxMemoryMB caps each agent-worker child's address space via
-	// RLIMIT_AS (adr/agent-processes.md, Limits: resource caps). 0 (the
-	// default) sets no cap. Only meaningful with spawn = "process".
+	// MaxMemoryMB caps each wasm worker instance's linear memory in the
+	// wasm-runner (wasmtime store limiter). 0 (the default) sets no cap.
 	MaxMemoryMB int `toml:"max_memory_mb"`
 }
 
-// SpawnProcess reports whether [agents].spawn resolves to "process" — the
-// default when unset; only an explicit "goroutine" opts back into in-process.
-func (a AgentsConfig) SpawnProcess() bool { return a.Spawn != "goroutine" }
+// Spawn mode for [agents].spawn: wasm is the only mode.
+const SpawnWasmMode = "wasm"
+
+// SpawnWasm reports whether [agents].spawn resolves to "wasm" — always true;
+// the process and goroutine spawn modes were removed (adr/wasm-agents.md).
+func (a AgentsConfig) SpawnWasm() bool { return true }
 
 // NotificationsConfig is the `[notifications]` table: where the human-facing
 // feed (`nine notifications`, user_notifications) is also pushed. Empty (the
@@ -1178,9 +1177,9 @@ func warnUndecoded(path string, md toml.MetaData) {
 // §3); it is the natural home for future cross-field checks.
 func (cfg *Config) Validate() error {
 	switch cfg.Agents.Spawn {
-	case "", "goroutine", "process":
+	case "", SpawnWasmMode:
 	default:
-		return fmt.Errorf("[agents].spawn must be \"goroutine\" or \"process\", got %q", cfg.Agents.Spawn)
+		return fmt.Errorf("[agents].spawn must be \"wasm\" (the only supported mode), got %q", cfg.Agents.Spawn)
 	}
 	if cfg.Agents.MaxMemoryMB < 0 {
 		return fmt.Errorf("[agents].max_memory_mb must be >= 0, got %d", cfg.Agents.MaxMemoryMB)

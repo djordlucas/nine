@@ -31,6 +31,8 @@ func TestSessionRoleComesFromItsOwningProcess(t *testing.T) {
 	if _, err := d.SpawnStandingSession(ctx, "plain", "", false, time.Hour, "", config.BudgetConfig{}); err != nil {
 		t.Fatal(err)
 	}
+	// Reflection is no longer a process-owned session (per-agent child agent,
+	// reflect_agent.go), so reconcile creates nothing here.
 	if err := ReconcileSelfReflection(store, time.Hour); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +44,6 @@ func TestSessionRoleComesFromItsOwningProcess(t *testing.T) {
 		{"tidy", RoleParams{Role: PursueRole, OwnsGoal: true, Process: true}},
 		{"sec-watch", RoleParams{Role: "monitor", OwnsGoal: true, Delegates: true, Process: true}},
 		{"plain", RoleParams{Role: PursueRole, OwnsGoal: true, Process: true}},
-		{SelfReflectionAgentID, RoleParams{Role: ReflectionRole, Process: true}},
 	}
 	for _, tc := range cases {
 		got, ok := d.processRole(tc.session)

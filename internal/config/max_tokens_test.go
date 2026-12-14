@@ -8,7 +8,7 @@ import (
 	"nine/internal/config"
 )
 
-// TestMaxReplyTokens covers [llm] max_tokens: unset keeps the 2048 default,
+// TestMaxReplyTokens covers [llm] max_tokens: unset keeps the 8192 default,
 // the file sets it, and NINE_LLM_MAX_TOKENS overrides the file when it is a
 // positive integer.
 func TestMaxReplyTokens(t *testing.T) {

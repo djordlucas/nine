@@ -130,6 +130,24 @@ func (s *Store) LastEventSeq(agentID string) (int64, error) {
 	return seq.Int64, nil
 }
 
+// SessionAgents returns the distinct agent ids present in the journal, sorted.
+func (s *Store) SessionAgents() ([]string, error) {
+	rows, err := s.db.Query(`SELECT DISTINCT agent_id FROM session_events ORDER BY agent_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var agents []string
+	for rows.Next() {
+		var a string
+		if err := rows.Scan(&a); err != nil {
+			return nil, err
+		}
+		agents = append(agents, a)
+	}
+	return agents, rows.Err()
+}
+
 // SessionEventsByAgent returns every journaled event for agentID in causal
 // (seq) order. It is the read path behind observational replay (adr/event-log.md
 // §3, §10).

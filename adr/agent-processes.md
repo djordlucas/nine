@@ -1,6 +1,6 @@
 # Design note — Agents as OS processes
 
-**Status:** Accepted — P1–P4 implemented behind config flags in PR #358; the default flipped to `"process"` after the P1 eval passed the Q2 criterion · **Related:** `adr/agent-boundary.md`, `adr/orchestrator-board.md`,
+**Status:** Superseded for sub-agent spawning — the `"process"` and `"goroutine"` modes were removed on 2026-12-14; wasm is the only `[agents] spawn` mode now (adr/wasm-agents.md). The P4 supervisor/indexer worker children and the worker wire protocol remain. Originally: Accepted — P1–P4 implemented behind config flags in PR #358; the default flipped to `"process"` after the P1 eval passed the Q2 criterion · **Related:** `adr/agent-boundary.md`, `adr/orchestrator-board.md`,
 `adr/process-sessions.md`, `adr/modular_nine.md`, `adr/plugin-http-transport-design.md`,
 `docs/glossary.md`, `docs/api.md` · **Amends:** nothing in default behavior until a phase
 ships — see §7

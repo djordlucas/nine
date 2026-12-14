@@ -84,6 +84,23 @@ func (m *Manager) loadUserPlugins(dir string) {
 		// alone. The manifest's transport selects the wire: socket HTTP by
 		// default, stdio when declared (R-PLUG.1, adr/modular_nine.md §9.6).
 		extra := m.envFor(d.Name)
+
+		// Wasm-artifact plugins (adr/wasm-agents.md P3) are hosted by the
+		// wasm-runner, not exec'd, so there is no binary to probe; the MCP
+		// handshake at start validates the module instead.
+		if d.WasmPath != "" {
+			p, err := m.StartWasm(d.Name, d.WasmPath, d.Format, extra...)
+			if err != nil {
+				st.Err = err.Error()
+				slog.Error("skipping user plugin: wasm start failed", "name", d.Name, "path", d.WasmPath, "err", err)
+				status = append(status, st)
+				continue
+			}
+			p.User = true
+			status = append(status, UserPluginStatus{Name: d.Name, Manifest: d.ManifestPath})
+			continue
+		}
+
 		probeEnv := append(append([]string{}, m.env...), extra...)
 		desc, err := ProbeTransport(d.BinaryPath, d.Transport, probeEnv...)
 		if err != nil {

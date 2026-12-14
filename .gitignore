@@ -20,4 +20,5 @@ memory.db-wal
 .env
 
 # temp stuff
-/tmp
+/tmp/internal/wasmassets/assets/
+/internal/wasmassets/assets/*

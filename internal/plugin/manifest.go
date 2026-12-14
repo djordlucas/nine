@@ -20,6 +20,13 @@ type Manifest struct {
 	// Entrypoint is the path to the plugin binary, resolved relative to the
 	// manifest file's directory (e.g. "./weather").
 	Entrypoint string `toml:"entrypoint"`
+	// Wasm is the path to a Wasm plugin module (wasip1 core module or wasip2
+	// component), resolved like entrypoint; the wasm-runner hosts it instead of
+	// spawning a process (adr/wasm-agents.md, P3). Exactly one of entrypoint
+	// and wasm must be set. Format is the module kind: "wasip1" (default) or
+	// "wasip2".
+	Wasm   string `toml:"wasm,omitempty"`
+	Format string `toml:"format,omitempty"`
 	// Transport is how the plugin speaks MCP: "http" (the default) serves
 	// streamable HTTP on the socket the daemon allocates (NINE_PLUGIN_SOCKET),
 	// concurrent; "stdio" speaks MCP over its stdin/stdout pipes, serial.
@@ -43,8 +50,18 @@ func LoadManifest(path string) (Manifest, error) {
 	if m.Name == "" {
 		return Manifest{}, fmt.Errorf("manifest missing required field: name")
 	}
-	if m.Entrypoint == "" {
-		return Manifest{}, fmt.Errorf("manifest missing required field: entrypoint")
+	if (m.Entrypoint == "") == (m.Wasm == "") {
+		return Manifest{}, fmt.Errorf("manifest must declare exactly one of entrypoint (native binary) or wasm (Wasm module)")
+	}
+	switch m.Format {
+	case "", "wasip1":
+		m.Format = "wasip1"
+	case "wasip2":
+	default:
+		return Manifest{}, fmt.Errorf("manifest format %q is not one of \"wasip1\", \"wasip2\"", m.Format)
+	}
+	if m.Wasm != "" && m.Format == "wasip2" && filepath.Ext(m.Wasm) != ".wasm" {
+		return Manifest{}, fmt.Errorf("manifest wasm %q should end in .wasm", m.Wasm)
 	}
 	switch m.Transport {
 	case "", TransportHTTP:
@@ -63,6 +80,8 @@ type discovered struct {
 	Name         string
 	ManifestPath string
 	BinaryPath   string
+	WasmPath     string // set for wasm-artifact manifests (P3)
+	Format       string // "wasip1" | "wasip2"
 	Transport    string
 	Err          error
 }
@@ -99,16 +118,30 @@ func discoverPlugins(dir string) []discovered {
 		if m.Name != "" {
 			d.Name = m.Name
 		}
-		bin := m.Entrypoint
-		if !filepath.IsAbs(bin) {
-			bin = filepath.Join(dir, bin)
+		d.Format = m.Format
+		if m.Wasm != "" {
+			wasm := m.Wasm
+			if !filepath.IsAbs(wasm) {
+				wasm = filepath.Join(dir, wasm)
+			}
+			d.WasmPath = wasm
+			if info, err := os.Stat(wasm); err != nil {
+				d.Err = fmt.Errorf("wasm artifact %q not found: %w", m.Wasm, err)
+			} else if info.IsDir() {
+				d.Err = fmt.Errorf("wasm artifact %q is a directory, not a module", m.Wasm)
+			}
+		} else {
+			bin := m.Entrypoint
+			if !filepath.IsAbs(bin) {
+				bin = filepath.Join(dir, bin)
+			}
+			d.BinaryPath = bin
+			if info, err := os.Stat(bin); err != nil {
+				d.Err = fmt.Errorf("entrypoint %q not found: %w", m.Entrypoint, err)
+			} else if info.IsDir() {
+				d.Err = fmt.Errorf("entrypoint %q is a directory, not an executable", m.Entrypoint)
+			}
 		}
-		if info, err := os.Stat(bin); err != nil {
-			d.Err = fmt.Errorf("entrypoint %q not found: %w", m.Entrypoint, err)
-		} else if info.IsDir() {
-			d.Err = fmt.Errorf("entrypoint %q is a directory, not an executable", m.Entrypoint)
-		}
-		d.BinaryPath = bin
 		d.Transport = m.Transport
 		out = append(out, d)
 	}

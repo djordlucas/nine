@@ -3,12 +3,8 @@ package runtime_test
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -17,10 +13,8 @@ import (
 	ninectx "nine/internal/context"
 	"nine/internal/embed"
 	"nine/internal/llm"
-	"nine/internal/llm/ollama"
 	"nine/internal/memory"
 	"nine/internal/memory/memtest"
-	"nine/internal/plugin"
 	"nine/internal/protocol"
 	"nine/internal/runtime"
 )
@@ -36,10 +30,6 @@ func newWireTestStore(t *testing.T) *memory.Store {
 }
 
 // ---- mock helpers ----
-
-// subAgentTestPrompt is a minimal sub-agent persona for manually-built test
-// loops (the shipped persona now lives in the executor role skill).
-const subAgentTestPrompt = "You are Nine operating in sub-agent mode. Complete the finite task and confirm."
 
 // mockEmbedder returns a fixed vector for any text.
 func mockEmbedder(vec []float32) embed.Embedder {
@@ -295,40 +285,6 @@ func TestSkillHook(t *testing.T) {
 	}
 }
 
-// ---- sub-agent runner ----
-
-func TestSpawnSubAgent(t *testing.T) {
-	provider := llm.ProviderFunc(func(_ context.Context, _ llm.Request) (llm.Response, error) {
-		return llm.Response{Text: "task done successfully", StopReason: "end_turn"}, nil
-	})
-	factory := func(_ string, _ string, _ bool) *agent.Loop {
-		return agent.NewLoop(agent.Config{
-			SystemCore: subAgentTestPrompt,
-			Priority:   llm.PriorityBackground,
-		}, ninectx.New(ninectx.Config{Budget: 100_000}), llm.NewQueue(provider, 1), agent.New())
-	}
-
-	notif := runtime.NewInMemoryNotifStore()
-	const spawnerID = "conv-123"
-
-	ctx := context.Background()
-	runtime.SpawnSubAgent(ctx, "task-1", "count to 10", factory("task-1", "executor", false), notif, spawnerID)
-
-	// Wait for the notification to arrive.
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		ns, _ := notif.Fetch(spawnerID)
-		if len(ns) > 0 {
-			if !strings.Contains(ns[0], "task done") {
-				t.Errorf("notification = %q, want to contain 'task done'", ns[0])
-			}
-			return
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	t.Error("timeout: no notification received from task")
-}
-
 // ---- integration tests ----
 
 // TestMemoryEmbedQueryIntegration wires the real memory tools to a deterministic
@@ -373,96 +329,6 @@ func TestMemoryEmbedQueryIntegration(t *testing.T) {
 // TestBackgroundTaskIntegration runs a real sub-agent against a live local
 // model. Set NINE_LIVE_MODEL to an Ollama tag (e.g. qwen3.5:4b) to run it, and
 // NINE_LLM_ENDPOINT if Ollama is not at localhost:11434.
-func TestBackgroundTaskIntegration(t *testing.T) {
-	model := os.Getenv("NINE_LIVE_MODEL")
-	if model == "" {
-		t.Skip("NINE_LIVE_MODEL not set")
-	}
-
-	root := wireModuleRoot(t)
-	tmpDir, err := os.MkdirTemp("", "nine-task-integ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(tmpDir)
-
-	// Build shell and files plugins.
-	for _, name := range []string{"shell", "files"} {
-		bin := filepath.Join(tmpDir, name)
-		cmd := exec.Command("go", "build", "-mod=vendor", "-o", bin, "./plugins/"+name)
-		cmd.Dir = root
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("build %s: %v\n%s", name, err, out)
-		}
-	}
-
-	mgr := plugin.NewManager("")
-	shellPlug, err := mgr.Start(filepath.Join(tmpDir, "shell"))
-	if err != nil {
-		t.Fatalf("start shell: %v", err)
-	}
-	t.Cleanup(func() { mgr.Stop(shellPlug) })
-
-	filesPlug, err := mgr.Start(filepath.Join(tmpDir, "files"))
-	if err != nil {
-		t.Fatalf("start files: %v", err)
-	}
-	t.Cleanup(func() { mgr.Stop(filesPlug) })
-
-	var tools []ninectx.ToolWithVector
-	for _, p := range []*plugin.Plugin{shellPlug, filesPlug} {
-		for _, td := range p.Tools {
-			tools = append(tools, ninectx.ToolWithVector{
-				Tool: llm.ToolDef{Name: td.Name, Description: td.Description, InputSchema: td.InputSchema},
-			})
-		}
-	}
-
-	provider := ollama.New(model, os.Getenv("NINE_LLM_ENDPOINT"), 0, false, 0)
-	queue := llm.NewQueue(provider, 1)
-	builder := ninectx.New(ninectx.Config{Budget: 8000, ToolTopN: 10})
-
-	taskFactory := func(_ string) *agent.Loop {
-		d := agent.New()
-		d.RegisterPlugin(mgr, shellPlug)
-		d.RegisterPlugin(mgr, filesPlug)
-		return agent.NewLoop(agent.Config{
-			SystemCore: subAgentTestPrompt,
-			Priority:   llm.PriorityBackground,
-			Tools:      tools,
-			MaxTokens:  1024,
-		}, builder, queue, d)
-	}
-
-	notif := runtime.NewInMemoryNotifStore()
-	outFile := filepath.Join(tmpDir, "wordcount.txt")
-	description := "Write the text 'hello from nine task' to the file " + outFile
-
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-
-	runtime.SpawnSubAgent(ctx, "task-integ-1", description, taskFactory("task-integ-1"), notif, "conv-spawner")
-
-	// Wait for notification.
-	deadline := time.Now().Add(55 * time.Second)
-	for time.Now().Before(deadline) {
-		ns, _ := notif.Fetch("conv-spawner")
-		if len(ns) > 0 {
-			t.Logf("notification: %s", ns[0])
-			break
-		}
-		time.Sleep(500 * time.Millisecond)
-	}
-
-	content, err := os.ReadFile(outFile)
-	if err != nil {
-		t.Fatalf("output file not created: %v", err)
-	}
-	if !strings.Contains(string(content), "hello from nine task") {
-		t.Errorf("file content = %q", content)
-	}
-}
-
 // ---- helpers ----
 
 func tmpSock(t *testing.T) string {
@@ -487,91 +353,3 @@ func waitForSock(t *testing.T, sock string) {
 	t.Fatal("daemon socket never appeared: " + sock)
 }
 
-func wireModuleRoot(t *testing.T) string {
-	t.Helper()
-	dir, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			t.Fatal("go.mod not found")
-		}
-		dir = parent
-	}
-}
-
-// ---- RunSubAgentSync ----
-
-func newSubAgentLoop(provider llm.Provider) *agent.Loop {
-	return agent.NewLoop(agent.Config{
-		SystemCore: subAgentTestPrompt,
-		Priority:   llm.PriorityBackground,
-	}, ninectx.New(ninectx.Config{Budget: 100_000}), llm.NewQueue(provider, 1), agent.New())
-}
-
-func TestRunSubAgentSync(t *testing.T) {
-	const want = "sub-agent answer"
-	provider := llm.ProviderFunc(func(_ context.Context, _ llm.Request) (llm.Response, error) {
-		return llm.Response{Text: want, StopReason: "end_turn"}, nil
-	})
-
-	result, err := runtime.RunSubAgentSync(context.Background(), "sub-1", "do something", newSubAgentLoop(provider), nil, nil)
-	if err != nil {
-		t.Fatalf("RunSubAgentSync: %v", err)
-	}
-	if result != want {
-		t.Errorf("result = %q, want %q", result, want)
-	}
-}
-
-func TestRunSubAgentSyncContextCancellation(t *testing.T) {
-	// Provider blocks until context is cancelled.
-	provider := llm.ProviderFunc(func(ctx context.Context, _ llm.Request) (llm.Response, error) {
-		<-ctx.Done()
-		return llm.Response{}, ctx.Err()
-	})
-
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	defer cancel()
-
-	_, err := runtime.RunSubAgentSync(ctx, "sub-cancel", "blocked task", newSubAgentLoop(provider), nil, nil)
-	if err == nil {
-		t.Fatal("expected error on context cancellation, got nil")
-	}
-}
-
-func TestRunSubAgentSyncConcurrent(t *testing.T) {
-	const n = 3
-	var wg sync.WaitGroup
-	results := make([]string, n)
-	errs := make([]error, n)
-
-	for i := 0; i < n; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			answer := fmt.Sprintf("result-%d", i)
-			provider := llm.ProviderFunc(func(_ context.Context, _ llm.Request) (llm.Response, error) {
-				return llm.Response{Text: answer, StopReason: "end_turn"}, nil
-			})
-			results[i], errs[i] = runtime.RunSubAgentSync(
-				context.Background(), fmt.Sprintf("sub-%d", i), "task", newSubAgentLoop(provider), nil, nil)
-		}(i)
-	}
-	wg.Wait()
-
-	for i := 0; i < n; i++ {
-		if errs[i] != nil {
-			t.Errorf("sub-agent %d error: %v", i, errs[i])
-		}
-		want := fmt.Sprintf("result-%d", i)
-		if results[i] != want {
-			t.Errorf("sub-agent %d result = %q, want %q", i, results[i], want)
-		}
-	}
-}

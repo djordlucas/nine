@@ -50,10 +50,13 @@ Nine starts it, it is not called.
 | Process | Runs | Each tick |
 |---|---|---|
 | `pursue` | every [goal session](goal-sessions.md) and [standing agent](predefined-agents.md) | asks the session to assess and act on its goal, or for a recurring goal to do one run; a piped report is put to the session as it is |
-| `reflect` | self-reflection, or beside a standing agent | hands the session a digest of what the journal recorded since the last reflection, and asks it to update its self-model; a tick with nothing new is skipped |
+| `reflect` | (legacy global process — stopped on boot) | — |
 
-The reflection digest is read from the journal, leaving out the reflecting
-session's own events: each other session's turns and the tokens its model calls
+Self-reflection is per agent now, not a global process: after a session's turns,
+a reflection **child agent** (a Wasm worker under the `reflection` role) is
+spawned with a digest of that session's own journal slice since its last
+reflection, throttled by `[daemon] self_reflection`. A slice with nothing new
+costs nothing. The digest is read from the session's own journal events:
 used, turns that failed and why, tool calls that failed, turns stopped for
 repeating a call, and processes and goals that changed. When no other session
 ran a turn and nothing changed, the tick runs no turn and costs nothing; the

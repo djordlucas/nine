@@ -84,7 +84,7 @@ Key consequences of this shape:
 - **The LLM is behind a queue.** No agent ever calls the provider directly; the
   queue is the single choke point for concurrency and prioritization.
 - **Sub-agents are processes by default.** A sub-agent fan-out runs each child
-  as a supervised `nine agent-worker` OS process that reaches state and tools
+  as a supervised Wasm module in the wasm-runner child that reaches state and tools
   only through the daemon's socket and REST API — the daemon stays the single
   store owner; `[agents].spawn = "goroutine"` runs the fan-out as goroutines
   in the daemon instead (§4).
@@ -229,7 +229,7 @@ runs this set of goroutines:
    │  Supervisor.Run()   — single event-handling goroutine     │  (1)
    └──────────────────────────────────────────────────────────┘
 
-   sub-agents: each run_agents fan-out spawns one `nine agent-worker` child
+   sub-agents: each run_agents fan-out spawns one Wasm worker in the wasm-runner child
    process per task (the default, [agents].spawn = "process"); the daemon
    supervises each (startup, result, crash). With spawn = "goroutine" the
    same fan-out spawns one goroutine per child task instead, each running a
@@ -779,9 +779,10 @@ each one.
    driven by:    │ a person                               │  attach-on-demand
                  └────────────────────────────────────────┘
 
-                 ┌──────── self-reflection session ───────┐
-   session:      │ "self-reflection"  (fixed)             │  reflect, every
-   process:      │ reflect, role reflection               │  [daemon] self_reflection
+                 ┌──────── per-session reflection ────────┐
+   child agent:  │ "reflect-<session>", role reflection   │  spawned after a
+   (wasm worker) │ digest of the session's own journal    │  session's turns,
+                 │                                        │  every [daemon] self_reflection
                  └────────────────────────────────────────┘
 
                  ┌──────── goal session ──────────────────┐

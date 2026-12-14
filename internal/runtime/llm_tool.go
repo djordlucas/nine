@@ -22,7 +22,7 @@ type llmCompleteArgs struct {
 	Think     *bool         `json:"think,omitempty"`
 }
 
-// llmCompleteToolName is the one daemon-side LLM entry point for agent-worker
+// llmCompleteToolName is the one daemon-side LLM entry point for wasm workers
 // child processes. The daemon refuses it on connections that have not
 // registered as a worker (see handlePluginCall/handleToolCall).
 const llmCompleteToolName = "llm_complete"

@@ -551,18 +551,34 @@ func TestAgentsConfigValidation(t *testing.T) {
 	if err := cfg.Validate(); err != nil {
 		t.Fatalf("default agents config invalid: %v", err)
 	}
-	cfg.Agents.Spawn = "process"
+	cfg.Agents.Spawn = "wasm"
 	cfg.Agents.MaxMemoryMB = 512
 	if err := cfg.Validate(); err != nil {
 		t.Fatalf("valid agents config rejected: %v", err)
+	}
+	if !cfg.Agents.SpawnWasm() {
+		t.Fatal("wasm is the only spawn mode now")
+	}
+	cfg.Agents.Spawn = "process"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("spawn=process accepted (wasm-only now)")
 	}
 	cfg.Agents.Spawn = "sidecar"
 	if err := cfg.Validate(); err == nil {
 		t.Fatal("bad spawn accepted")
 	}
-	cfg.Agents.Spawn = "process"
+	cfg.Agents.Spawn = "wasm"
 	cfg.Agents.MaxMemoryMB = -1
 	if err := cfg.Validate(); err == nil {
 		t.Fatal("negative max_memory_mb accepted")
+	}
+}
+
+func TestSpawnModeEnvOverrides(t *testing.T) {
+	t.Setenv("NINE_AGENTS_SPAWN", "wasm")
+	cfg := &config.Config{}
+	config.ApplyEnvOverrides(cfg)
+	if !cfg.Agents.SpawnWasm() {
+		t.Fatal("wasm is the only spawn mode now")
 	}
 }

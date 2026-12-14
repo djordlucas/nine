@@ -224,7 +224,7 @@ type Daemon struct {
 
 	subs []*subscribe.Subscription // optional journal subscribers (adr/reactive-events.md)
 
-	// Agent-worker channel (adr/agent-processes.md): spawned `nine agent-worker`
+	// Worker channel (adr/wasm-agents.md): spawned wasm workers in the
 	// children register on their connection; workerConnAgent binds each
 	// connection to the agent id it registered and workerRoles records the role
 	// the binding was made with (the scope a minted worker token gets).

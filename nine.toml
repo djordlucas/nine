@@ -39,9 +39,9 @@ endpoint       = ""
 # HTTP timeout for a single model call. 0 uses the adapter default (300s);
 # a negative value removes the timeout, leaving only turn cancellation.
 # timeout_seconds = 0
-# Most tokens one reply may generate; unset keeps 2048. Raise it for a model
-# that writes long code or documents. NINE_LLM_MAX_TOKENS overrides it.
-# max_tokens = 2048
+# Most tokens one reply may generate; unset keeps 8192. Raise it further for a
+# model that writes long code or documents. NINE_LLM_MAX_TOKENS overrides it.
+# max_tokens = 8192
 # Keep at 1 for local models to prevent contention.
 max_concurrent = 1
 # Requested context window; also sets the per-turn context budget.
@@ -125,6 +125,13 @@ bin = "./dist/bin"
 # url  = "https://mcp.example.com/rpc"
 # [mcp.server.headers]
 # Authorization = "Bearer ..."
+#
+# The Go toolset for the gated go_run tool (adr/wasm-agents.md P4) — compiles
+# model-written Go to Wasm in this plugin's own process, so the toolchain
+# never enters the Nine image:
+# [[mcp.server]]
+# name = "go-toolset"
+# command = "gotoolset"
 
 [memory]
 # SQLite database file holding all durable state. Created on first run, along

@@ -9,7 +9,6 @@ import (
 	"net"
 	"os"
 	"os/exec"
-	"syscall"
 	"time"
 )
 
@@ -45,7 +44,7 @@ func EnsureDaemon(sock, binary string) (*os.Process, error) {
 	//
 	// Setsid puts it in a new session, so closing the terminal does not send it
 	// SIGHUP.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	detachSession(cmd)
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
@@ -79,7 +78,9 @@ func NewScanner(r io.Reader) *bufio.Scanner {
 
 // Client is a connection to a running daemon.
 type Client struct {
-	conn    net.Conn
+	conn    net.Conn // nil for ConnectIO
+	r       io.Reader
+	w       io.Writer
 	scanner *bufio.Scanner
 	enc     *json.Encoder
 }
@@ -92,13 +93,32 @@ func Connect(socketPath string) (*Client, error) {
 	}
 	return &Client{
 		conn:    conn,
+		r:       conn,
+		w:       conn,
 		scanner: NewScanner(conn),
 		enc:     json.NewEncoder(conn),
 	}, nil
 }
 
+// ConnectIO speaks the daemon protocol over any reader/writer pair — a wasm
+// module's stdio, bridged to the daemon socket by the wasm-runner
+// (adr/wasm-agents.md), has no sockets of its own.
+func ConnectIO(r io.Reader, w io.Writer) *Client {
+	return &Client{
+		r:       r,
+		w:       w,
+		scanner: NewScanner(r),
+		enc:     json.NewEncoder(w),
+	}
+}
+
 // Close closes the connection.
-func (c *Client) Close() error { return c.conn.Close() }
+func (c *Client) Close() error {
+	if c.conn != nil {
+		return c.conn.Close()
+	}
+	return nil
+}
 
 // NewConversation asks the daemon to create a new, non-interactive
 // conversation and returns its ID.

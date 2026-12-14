@@ -149,13 +149,14 @@ See [Processes](processes.md).
 one owning process, which sets its role, and may have others attached, whose
 turns run there under that role. See [Processes](processes.md).
 
-**Self-reflection session (`reflect` process)** — A single fixed session (agent
-ID `self-reflection`) driven by the shipped `reflect` process on the
-`[daemon] self_reflection` cadence (2 minutes by default, `"off"` to stop it),
-asking the model to update `self/capabilities` and `self/learned` via
-`memory_set`. Each turn is recorded by the journal under its own `agent_id`,
-read back with `nine reflections [agent-id]` (or `/reflections`). `reflect` can
-also attach to a standing agent's session. See [Processes](processes.md).
+**Self-reflection (per-agent child agent)** — After a session's turns, Nine spawns
+a reflection child agent (a Wasm worker, role `reflection`, agent ID
+`reflect-<session>`) throttled by the `[daemon] self_reflection` cadence
+(2 minutes by default, `"off"` to stop it). The child gets a digest of that
+session's own journal slice and updates `self/capabilities` / `self/learned` via
+`memory_set`. Each reflection is recorded by the journal under its own
+`agent_id`, read back with `nine reflections [agent-id]` (or `/reflections`).
+See [Processes](processes.md).
 
 **Pursue session (`pursue` process)** — The session of a top-level goal
 (`agentID == goalID`), driven by the shipped `pursue` process bound to the goal:

@@ -18,6 +18,25 @@ import (
 	"nine/internal/protocol"
 )
 
+// newTestDaemon starts a real daemon on a temp unix socket for worker-protocol
+// tests (shared with the wasm worker path — both speak the same wire protocol).
+func newTestDaemon(t *testing.T) *Daemon {
+	t.Helper()
+	sock := filepath.Join(t.TempDir(), "d.sock")
+	d := New(sock, nil, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go d.Start(ctx) //nolint:errcheck
+	for range 100 {
+		if protocol.CanConnect(sock) {
+			return d
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("daemon did not start listening")
+	return nil
+}
+
 // A registered worker's tool calls must dispatch through its per-child
 // role-scoped dispatcher, not the operator core dispatcher
 // (adr/agent-processes.md, review finding 2).

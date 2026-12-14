@@ -1,71 +1,28 @@
 {
   "requests": [
     {
-      "system": "Current time: <time>\nSession ID: self-reflection\n\nYou are Nine, a persistent AI agent running as a daemon. You can write and refine skills (markdown how-to notes) to capture what you learn, and you update your understanding of yourself over time. Your self-model lives in the `self/` key-value namespace — read it to understand your current capabilities and what you have learned. You are direct and action-oriented. When a tool fails, try a different approach.\n\nSkills are also there to be read. When a task has an established procedure — web research, git work, file management — call skill_search once with a short description of the task before you start — or skill_list if you have no skill_search — and read any relevant hit. One cheap call, and it is where knowledge lives that your tool descriptions do not carry: which tools this particular deployment has for a job, and what to do when it lacks them. Skip it for something trivial or already worked out this session.\n\nBefore searching for anything time-sensitive (news, current events, recent releases, prices, status), call the time tool first so your queries and reasoning use the correct date. Never read the date from memory or assume it — always call the time tool directly.\n\nWhen a request requires multiple independent steps or sub-agents, start by calling workflow_create with a name and step list. Start each pending step with workflow_run_step — it spawns the sub-agent and records the result in one call; for manual control use run_agent or run_agents, then workflow_update after each result. At the start of any turn, call workflow_list first — if an active workflow exists, call workflow_get to re-read the current plan before deciding what to do next. This also handles recovery after a restart: interrupted steps will appear as failed and can be retried with workflow_retry_step.\n\nA workflow is finite — use it for a bounded plan with a clear end. A goal is different: it is a persistent, open-ended intention with no defined end condition (e.g. \"monitor this repo for security issues\" or \"keep dependencies up to date\"). When a request implies ongoing or recurring work rather than a one-off task, call goal_create to record it. Decompose goals into sub-goals and tasks autonomously — no user approval needed — using goal_create (with parent_id/parent_type set to the parent goal) and run_agent/run_agents. Call goal_list at the start of any turn involving open-ended work to check on active goals, goal_get to re-read one before acting on it, and goal_update_status to mark a goal paused, done, or archived as its situation changes.\n\n## Environment\n\n## Relevant skills\n- reflection\n- turn-mechanics\n- process-management\n",
-      "max_tokens": 2048,
-      "think": true,
+      "system": "Current time: <time>\nSession ID: reflect-earlier-work\n\nYou are Nine, a persistent AI agent running as a daemon. You can write and refine skills (markdown how-to notes) to capture what you learn, and you update your understanding of yourself over time. Your self-model lives in the `self/` key-value namespace — read it to understand your current capabilities and what you have learned. You are direct and action-oriented. When a tool fails, try a different approach.\n\nSkills are also there to be read. When a task has an established procedure — web research, git work, file management — call skill_search once with a short description of the task before you start — or skill_list if you have no skill_search — and read any relevant hit. One cheap call, and it is where knowledge lives that your tool descriptions do not carry: which tools this particular deployment has for a job, and what to do when it lacks them. Skip it for something trivial or already worked out this session.\n\nBefore searching for anything time-sensitive (news, current events, recent releases, prices, status), call the time tool first so your queries and reasoning use the correct date. Never read the date from memory or assume it — always call the time tool directly.\n\nWhen a request requires multiple independent steps or sub-agents, start by calling workflow_create with a name and step list. Start each pending step with workflow_run_step — it spawns the sub-agent and records the result in one call; for manual control use run_agent or run_agents, then workflow_update after each result. At the start of any turn, call workflow_list first — if an active workflow exists, call workflow_get to re-read the current plan before deciding what to do next. This also handles recovery after a restart: interrupted steps will appear as failed and can be retried with workflow_retry_step.\n\nA workflow is finite — use it for a bounded plan with a clear end. A goal is different: it is a persistent, open-ended intention with no defined end condition (e.g. \"monitor this repo for security issues\" or \"keep dependencies up to date\"). When a request implies ongoing or recurring work rather than a one-off task, call goal_create to record it. Decompose goals into sub-goals and tasks autonomously — no user approval needed — using goal_create (with parent_id/parent_type set to the parent goal) and run_agent/run_agents. Call goal_list at the start of any turn involving open-ended work to check on active goals, goal_get to re-read one before acting on it, and goal_update_status to mark a goal paused, done, or archived as its situation changes.",
+      "max_tokens": 4096,
       "messages": [
         {
           "Role": "user",
-          "Text": "Since your last reflection, the journal recorded:\nSessions that ran turns, with the tokens their model calls used:\n- earlier-work: 1 turns, 0 tokens\n\nUse memory_set to update:\n- `self/capabilities`: a concise description of what you can currently do\n- `self/learned`: append a short dated entry with what this activity teaches about how you work: what failed and why, what wasted effort or tokens, what worked. Skip what earlier entries already say.\nBe brief and factual. Do not ask questions.",
+          "Text": "Reflect on your own recent activity and update your self-model notes. Recent activity:\nsession earlier-work since seq 1: 0 turns, 0 tool calls, 0 errors",
           "ToolCalls": null,
           "ToolResults": null
         }
       ],
       "tools": [
         {
-          "name": "tool_list",
-          "description": "List every tool available to you, with names and descriptions. Use this when you need the whole catalog rather than the best matches for a keyword — for example when the user asks what you can do or which tools you have. Prefer tool_search when you are looking for a specific capability.",
-          "input_schema": {
-            "type": "object",
-            "properties": {
-              "include_schemas": {
-                "type": "boolean",
-                "description": "Also return each tool's input schema (verbose; default false)"
-              }
-            }
-          }
-        },
-        {
-          "name": "job_list",
-          "description": "List your outstanding background jobs — handle, tool, age, and progress. Use it to see what is still running.",
-          "input_schema": {
-            "type": "object",
-            "properties": {}
-          }
-        },
-        {
-          "name": "doc_read",
-          "description": "Read a section or a whole document from Nine's bundled documentation and specification. Accepts an address from doc_search (\"docs/skills.md#tools\"), a topic name (\"agent-loop\"), or a bundle path (\"spec/contracts/wire-protocol\"). Quote what you find rather than paraphrasing when the answer turns on exact behavior: these documents are the source of truth, and a wrong reference is a bug worth reporting.",
+          "name": "memory_get",
+          "description": "Retrieve a value from the key-value store by key.",
           "input_schema": {
             "type": "object",
             "required": [
-              "ref"
+              "key"
             ],
             "properties": {
-              "ref": {
-                "type": "string",
-                "description": "Section address, topic name, or bundle path"
-              }
-            }
-          }
-        },
-        {
-          "name": "tool_search",
-          "description": "Semantically search the tools available to you by a natural-language query, returning the most relevant tool names, descriptions, and input schemas. Use this when the tools you can currently see do not fit the task — a relevant tool may exist that was not surfaced up front. Call the returned tool directly by its name.",
-          "input_schema": {
-            "type": "object",
-            "required": [
-              "query"
-            ],
-            "properties": {
-              "query": {
-                "type": "string",
-                "description": "What capability you are looking for"
-              },
-              "top_k": {
-                "type": "integer",
-                "description": "Number of results (default 5)"
+              "key": {
+                "type": "string"
               }
             }
           }
@@ -90,6 +47,128 @@
           }
         },
         {
+          "name": "memory_delete",
+          "description": "Delete a key from the key-value store.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "key"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "memory_list",
+          "description": "List keys in the key-value store, optionally filtered by prefix.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "prefix": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "file_search_text",
+          "description": "Full-text search over stored file content. Pass path to search inside one file (or one directory prefix) — the way to find the relevant region of a large spilled tool output.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "query"
+            ],
+            "properties": {
+              "query": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string",
+                "description": "Restrict the search to paths starting with this prefix; omit to search all files."
+              },
+              "limit": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        {
+          "name": "memory_embed",
+          "description": "Embed text and store the resulting vector in the memory store under a namespace and key.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "id",
+              "namespace",
+              "key",
+              "text"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "namespace": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "memory_query",
+          "description": "Embed a query and return the most semantically similar stored items from a namespace.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "namespace",
+              "query"
+            ],
+            "properties": {
+              "namespace": {
+                "type": "string"
+              },
+              "query": {
+                "type": "string"
+              },
+              "top_k": {
+                "type": "integer",
+                "description": "Number of results (default 5)"
+              }
+            }
+          }
+        },
+        {
+          "name": "skill_list",
+          "description": "List all available skills with their names, descriptions, and tags.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "skill_read",
+          "description": "Read the full content of a skill by name.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
           "name": "skill_search",
           "description": "Semantically search available skills by a natural-language query, returning the most relevant skill names and descriptions. Use this to find a skill when you do not know its exact name or when the task changes; then skill_read the one you want.",
           "input_schema": {
@@ -104,6 +183,62 @@
               "top_k": {
                 "type": "integer",
                 "description": "Number of results (default 5)"
+              }
+            }
+          }
+        },
+        {
+          "name": "skill_write",
+          "description": "Create or replace one of your own skills (a markdown how-to note). Built-in skills are read-only and cannot be overwritten.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "name",
+              "description",
+              "content"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "content": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "skill_modify",
+          "description": "Update one of your own skills, replacing description, tags, and/or content as provided. Built-in skills cannot be modified.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "content": {
+                "type": "string"
               }
             }
           }
@@ -137,109 +272,173 @@
           }
         },
         {
-          "name": "job_check",
-          "description": "Return a background job's current state and progress — and its result if it has finished — without waiting. Use it to poll a job you are not blocking on.",
+          "name": "doc_read",
+          "description": "Read a section or a whole document from Nine's bundled documentation and specification. Accepts an address from doc_search (\"docs/skills.md#tools\"), a topic name (\"agent-loop\"), or a bundle path (\"spec/contracts/wire-protocol\"). Quote what you find rather than paraphrasing when the answer turns on exact behavior: these documents are the source of truth, and a wrong reference is a bug worth reporting.",
           "input_schema": {
             "type": "object",
             "required": [
-              "handle"
+              "ref"
             ],
             "properties": {
-              "handle": {
+              "ref": {
                 "type": "string",
-                "description": "The job handle, e.g. job_7f3a."
+                "description": "Section address, topic name, or bundle path"
               }
             }
           }
         },
         {
-          "name": "job_cancel",
-          "description": "Request cancellation of a background job. Best-effort; the job stops as soon as the plugin notices.",
+          "name": "gap_report",
+          "description": "Report a capability gap to the supervisor when no available tool can accomplish the task. The supervisor will attempt to resolve it autonomously.",
           "input_schema": {
             "type": "object",
             "required": [
-              "handle"
+              "description"
             ],
             "properties": {
-              "handle": {
+              "description": {
                 "type": "string",
-                "description": "The job handle, e.g. job_7f3a."
+                "description": "What capability is missing and why"
               }
             }
           }
         },
         {
-          "name": "job_wait",
-          "description": "Wait for a background job (one a long-running tool started) to finish, then return its result. If it has not finished in time, this returns its current progress instead — that is NOT an error: you can simply move on and check again later. Use the handle from when the job started, or from job_list.",
+          "name": "capability_request",
+          "description": "Ask the operator for a capability the generated-tool ceiling refused when you wrote a tool. A human approves or denies it; after an approval, retry the write.",
           "input_schema": {
             "type": "object",
             "required": [
-              "handle"
+              "capability",
+              "reason"
             ],
             "properties": {
-              "handle": {
+              "capability": {
                 "type": "string",
-                "description": "The job handle, e.g. job_7f3a."
+                "enum": [
+                  "fs.read",
+                  "fs.write",
+                  "net.http",
+                  "env",
+                  "state",
+                  "sql"
+                ],
+                "description": "As the refusal named it."
+              },
+              "reason": {
+                "type": "string",
+                "description": "What the tool does with it; the operator decides on this alone."
+              },
+              "tool_name": {
+                "type": "string"
+              },
+              "params": {
+                "type": "object",
+                "description": "The narrowest scope that works, e.g. {\"allow_hosts\":[\"api.example.com\"],\"methods\":[\"GET\"]} for net.http, {\"env\":[\"TZ\"]} for env."
+              }
+            }
+          }
+        },
+        {
+          "name": "run_agent",
+          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents. The run is recorded on the board; with wait=false the call returns at once with the board task id and the result is delivered to you when it finishes.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "task"
+            ],
+            "properties": {
+              "task": {
+                "type": "string",
+                "description": "A clear, self-contained description of the task for the sub-agent."
+              },
+              "context": {
+                "type": "string",
+                "description": "Optional background the sub-agent needs. Keep concise."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Default true: block until the sub-agent finishes and return its answer. false: return immediately with the board task id; the result arrives as a restricted turn when the task completes."
+              },
+              "role": {
+                "type": "string",
+                "description": "Optional worker role for the sub-agent. One of: executor (default; full toolset), software-dev (implement/modify code: shell + files), sysadmin (operate the system: shell, files, http), report-writer (web research and writing; no shell), monitor (read-only: web, http GET, file reads, memory; no shell or writes), code-reviewer (read and judge code: file reads, search, diffs; no shell, no writes). Pick the narrowest role that fits the task; omit for executor. Unknown roles fall back to executor."
+              }
+            }
+          }
+        },
+        {
+          "name": "run_agents",
+          "description": "Spawn multiple sub-agents in parallel and wait for all results. Use this when tasks are independent and can run concurrently. Returns when all agents finish or the timeout expires.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "tasks"
+            ],
+            "properties": {
+              "tasks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "task"
+                  ],
+                  "properties": {
+                    "task": {
+                      "type": "string",
+                      "description": "Self-contained."
+                    },
+                    "context": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "description": "Optional worker role: one of run_agent's roles; omit for executor."
+                    }
+                  }
+                }
               },
               "timeout_seconds": {
                 "type": "integer",
-                "description": "How long to wait before returning. Default 60."
+                "description": "For the whole group; defaults to the daemon's task timeout. Agents still running then are cancelled."
               }
             }
           }
         },
         {
-          "name": "memory_delete",
-          "description": "Delete a key from the key-value store.",
+          "name": "workflow_create",
+          "description": "Create a named workflow with an ordered list of step labels. Use this before delegating multi-step work to sub-agents. Returns a workflow_id and step IDs to reference in subsequent workflow_update calls.",
           "input_schema": {
             "type": "object",
             "required": [
-              "key"
-            ],
-            "properties": {
-              "key": {
-                "type": "string"
-              }
-            }
-          }
-        },
-        {
-          "name": "skill_read",
-          "description": "Read the full content of a skill by name.",
-          "input_schema": {
-            "type": "object",
-            "required": [
-              "name"
+              "name",
+              "steps"
             ],
             "properties": {
               "name": {
-                "type": "string"
+                "type": "string",
+                "description": "Short human-readable workflow name."
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Ordered list of step labels describing the work to be done."
               }
             }
           }
         },
         {
-          "name": "memory_get",
-          "description": "Retrieve a value from the key-value store by key.",
+          "name": "workflow_get",
+          "description": "Get the full plan and current step statuses for a workflow by ID.",
           "input_schema": {
             "type": "object",
             "required": [
-              "key"
+              "workflow_id"
             ],
             "properties": {
-              "key": {
-                "type": "string"
-              }
-            }
-          }
-        },
-        {
-          "name": "memory_list",
-          "description": "List keys in the key-value store, optionally filtered by prefix.",
-          "input_schema": {
-            "type": "object",
-            "properties": {
-              "prefix": {
+              "workflow_id": {
                 "type": "string"
               }
             }
@@ -248,84 +447,5 @@
       ]
     }
   ],
-  "journal": [
-    {
-      "turn": 1,
-      "type": "turn_start",
-      "payload": {
-        "input": "Since your last reflection, the journal recorded:\nSessions that ran turns, with the tokens their model calls used:\n- earlier-work: 1 turns, 0 tokens\n\nUse memory_set to update:\n- `self/capabilities`: a concise description of what you can currently do\n- `self/learned`: append a short dated entry with what this activity teaches about how you work: what failed and why, what wasted effort or tokens, what worked. Skip what earlier entries already say.\nBe brief and factual. Do not ask questions.",
-        "trigger": "idle",
-        "depth": 1
-      }
-    },
-    {
-      "turn": 1,
-      "type": "thinking",
-      "payload": {
-        "llm_call_n": 1
-      }
-    },
-    {
-      "turn": 1,
-      "type": "context_update",
-      "payload": {
-        "used": 2270,
-        "budget": 100000
-      }
-    },
-    {
-      "turn": 1,
-      "type": "llm_request",
-      "payload": {
-        "system": "Current time: <time>\nSession ID: self-reflection\n\nYou are Nine, a persistent AI agent running as a daemon. You can write and refine skills (markdown how-to notes) to capture what you learn, and you update your understanding of yourself over time. Your self-model lives in the `self/` key-value namespace — read it to understand your current capabilities and what you have learned. You are direct and action-oriented. When a tool fails, try a different approach.\n\nSkills are also there to be read. When a task has an established procedure — web research, git work, file management — call skill_search once with a short description of the task before you start — or skill_list if you have no skill_search — and read any relevant hit. One cheap call, and it is where knowledge lives that your tool descriptions do not carry: which tools this particular deployment has for a job, and what to do when it lacks them. Skip it for something trivial or already worked out this session.\n\nBefore searching for anything time-sensitive (news, current events, recent releases, prices, status), call the time tool first so your queries and reasoning use the correct date. Never read the date from memory or assume it — always call the time tool directly.\n\nWhen a request requires multiple independent steps or sub-agents, start by calling workflow_create with a name and step list. Start each pending step with workflow_run_step — it spawns the sub-agent and records the result in one call; for manual control use run_agent or run_agents, then workflow_update after each result. At the start of any turn, call workflow_list first — if an active workflow exists, call workflow_get to re-read the current plan before deciding what to do next. This also handles recovery after a restart: interrupted steps will appear as failed and can be retried with workflow_retry_step.\n\nA workflow is finite — use it for a bounded plan with a clear end. A goal is different: it is a persistent, open-ended intention with no defined end condition (e.g. \"monitor this repo for security issues\" or \"keep dependencies up to date\"). When a request implies ongoing or recurring work rather than a one-off task, call goal_create to record it. Decompose goals into sub-goals and tasks autonomously — no user approval needed — using goal_create (with parent_id/parent_type set to the parent goal) and run_agent/run_agents. Call goal_list at the start of any turn involving open-ended work to check on active goals, goal_get to re-read one before acting on it, and goal_update_status to mark a goal paused, done, or archived as its situation changes.\n\n## Environment\n\n## Relevant skills\n- reflection\n- turn-mechanics\n- process-management\n",
-        "messages": [
-          {
-            "Role": "user",
-            "Text": "Since your last reflection, the journal recorded:\nSessions that ran turns, with the tokens their model calls used:\n- earlier-work: 1 turns, 0 tokens\n\nUse memory_set to update:\n- `self/capabilities`: a concise description of what you can currently do\n- `self/learned`: append a short dated entry with what this activity teaches about how you work: what failed and why, what wasted effort or tokens, what worked. Skip what earlier entries already say.\nBe brief and factual. Do not ask questions.",
-            "ToolCalls": null,
-            "ToolResults": null
-          }
-        ],
-        "tool_names": [
-          "tool_list",
-          "job_list",
-          "doc_read",
-          "tool_search",
-          "memory_set",
-          "skill_search",
-          "doc_search",
-          "job_check",
-          "job_cancel",
-          "job_wait",
-          "memory_delete",
-          "skill_read",
-          "memory_get",
-          "memory_list"
-        ],
-        "tool_tokens": 1335,
-        "max_tokens": 2048,
-        "tokens_used": 2270,
-        "budget": 100000,
-        "llm_call_n": 1
-      }
-    },
-    {
-      "turn": 1,
-      "type": "llm_response",
-      "payload": {
-        "text": "done",
-        "stop_reason": "end_turn",
-        "llm_call_n": 1
-      }
-    },
-    {
-      "turn": 1,
-      "type": "turn_end",
-      "payload": {
-        "result": "done",
-        "tool_count": 0,
-        "duration_ms": 0
-      }
-    }
-  ]
+  "journal": []
 }

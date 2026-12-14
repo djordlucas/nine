@@ -1,13 +1,16 @@
 # Design note — Agents and tools as Wasm modules
 
-**Status:** Proposed (2026-12-10) · **Related:** `adr/agent-processes.md`,
+**Status:** Implemented (2026-12-12, `feat/wasm-agents`; P1–P4 done; wasm eval arm green on the sub-agent matrix (23/27 live runs, delegate-approval-gate tolerated below class)) · **Related:** `adr/agent-processes.md`,
 `adr/agent-boundary.md`, `adr/modular_nine.md`, `adr/capability-grants.md`,
 `adr/coded-sub-agents.md`, `spec/contracts/agent-loop.md`, `spec/contracts/plugin.md`
-· **Amends:** nothing yet — `[agents] spawn` gains a third value when this ships
+· **Amends:** `[agents] spawn` — wasm is now the only value; the process and goroutine modes were removed (2026-12-14)
 
-**Proposal.** Run agent loops and tool/plugin code as **Wasm modules** — compiled with the
-**regular Go compiler** (`GOOS=wasip1 GOARCH=wasm go build` for core modules,
-`GOOS=wasip2` for components), executed by **one wasm-runner child process** that supports
+**Proposal.** Run agent loops and tool/plugin code as **Wasm modules** — wasip1 core
+modules compiled with the **regular Go compiler** (`GOOS=wasip1 GOARCH=wasm go build`),
+wasip2 components compiled with **TinyGo** (`tinygo build -target=wasip2`; stock Go has no
+wasip2 target; measured 2026-12-12: the spike module instantiates+runs in ~70 ms wasip1 /
+~30 ms wasip2 cold under wasmtime on an M-series Mac) — executed by **one wasm-runner
+child process** that supports
 **both modes** and is **never the daemon process**. The daemon stays native and remains the
 single owner of the SQLite store, the LLM queue and the socket surface. Concretely, four
 additions:
@@ -50,8 +53,8 @@ the child process behind the same protocol.
 ## 2. The shape
 
 The agent module is Nine's own code — `internal/agent` + context builder — compiled to
-Wasm as a build artifact (`dist/agent.wasm`, produced by `GOOS=wasip1 GOARCH=wasm go
-build` — or `GOOS=wasip2` for a component — in `make build`). Storage: the module is
+Wasm as a build artifact (`dist/agent-wasip1.wasm` via `GOOS=wasip1 GOARCH=wasm go build`,
+`dist/agent-wasip2.wasm` via TinyGo — both in `make build-wasm`). Storage: the module is
 **embedded in the `nine` binary via `go:embed`** (the same mechanism as the runner
 binary), so agent-loop Wasm ships with the release and needs no store, registry or
 filesystem lookup: the daemon passes the embedded module bytes to the runner over the
@@ -107,11 +110,11 @@ the embedded bytes, which are always available.
 ## 3. wasmtime in the one runner, regular Go compiler
 
 - **wasmtime** is the runtime because it executes **both wasm modes** — wasip1 core modules
-  and wasip2 components (`GOOS=wasip2`, available since Go 1.24; the repo pins 1.27.4).
-  Its Go bindings are cgo, so it is linked into the **runner binary only** — the one cgo
-  artifact, built separately and embedded into `nine` as a data asset. The daemon and
-  the Nine image stay pure Go (`modernc.org/sqlite` for exactly the same reason: nothing
-  native in the binary).
+  and wasip2 components (verified in the P1 spike: a TinyGo `-target=wasip2` component runs
+  under wasmtime). Its Go bindings are cgo, so it is linked into the **runner binary only** —
+  the one cgo artifact, built separately and embedded into `nine` as a data asset. The
+  daemon and the Nine image stay pure Go (`modernc.org/sqlite` for exactly the same reason:
+  nothing native in the binary).
 - **WASI 0.3 is not a target yet**: async I/O and threads are still unstable, so the runner
   pins to the stable 0.2 surface. When 0.3 stabilizes, wasmtime adds its host functions to
   the same runner — the single-runner design needs no change, and the per-instance
@@ -119,11 +122,15 @@ the embedded bytes, which are always available.
 - **wazero is not used**: it implements wasip1 only and upstream defers the component model,
   so it cannot host wasip2 artifacts — and one runner, not a shim plus a service, is the
   shape (see §5).
-- **Regular `go` compiler over TinyGo**: the agent package tree (`internal/agent`, the
-  context builder, the protocol types) is large and reflect/`encoding/json`-heavy;
-  TinyGo compatibility there is a risk to verify, not assume. Module size matters less
-  here than in a browser, because modules execute on the host. TinyGo stays on the table
-  later for plugin modules where binary size is user-visible.
+- **Build compilers, per mode**: the regular `go` compiler builds the **wasip1** core
+  module (`GOOS=wasip1 GOARCH=wasm go build` — proven in the P1 spike). It has **no wasip2
+  target** (the stock toolchain has never shipped one; `GOOS=wasip2` is rejected by
+  go1.27.4), so **wasip2 components are built with TinyGo** (`tinygo build -target=wasip2
+  -wit-package … -wit-world …`, also proven in the spike; the WIT world lives in
+  `cmd/agentwasm/wit/agent.wit`). TinyGo 0.45 bundles Go 1.26, so its builds run against a
+  `go.mod` at 1.26 — in production that means the toolset plugin container, not the repo's
+  go1.27 directive. TinyGo also builds smaller wasip1 modules (6.4 MB vs 9.1 MB for the
+  spike entrypoint), so it stays the candidate for size-sensitive plugin modules too.
 
 ## 4. Model-written Go code (`go_run`)
 
@@ -160,6 +167,7 @@ alternative if modules grow large.
 | TinyGo-compiled modules | Deferred: compatibility risk on the agent tree; revisit for size-sensitive plugin modules |
 | Per-agent shim child (wazero) plus a separate runner service | Rejected: one runner hosting both wasm modes is simpler to secure, evaluate and deploy, and confines the cgo runtime to a single embedded artifact |
 | wazero everywhere (wasip1 only) | Rejected: wazero has no component-model support, so wasip2 artifacts cannot run |
+| wazy (pure-Go runtime, both modes) | Evaluated in the P1 spike (2026-12-12): runs our TinyGo wasip1 core module and wasip2 component, zero deps / no cgo — a viable runner that would drop the cgo-artifact constraint. Deferred: younger project, component support less mature than wasmtime's. wasmtime stays the runner |
 | `nine wasm-runner` self-exec subcommand (like `nine mcp serve`) | Rejected: it would link wasmtime/cgo into the `nine` binary; the runner stays a separate artifact embedded as data and spawned as a child |
 | Status quo (`spawn = "process"`) | Stays the default until the wasm mode passes the same eval gate the process mode passed (adr/agent-processes.md P1/Q2); not replaced by this note |
 | `spawn = "goroutine"` | Weakest isolation; remains for in-process debugging |
@@ -168,19 +176,25 @@ alternative if modules grow large.
 
 ## 6. Phasing
 
-1. **P1 — spike:** prove `internal/agent` + context builder compile under both
-   `GOOS=wasip1 GOARCH=wasm go build` and `GOOS=wasip2` (known risk: reflect-heavy
-   deps in the tree) and run under wasmtime in the runner; measure module size and the
-   per-RPC overhead of the daemon↔runner↔stdio path against `"process"` on the same turns.
-2. **P2 — `spawn = "wasm"`:** the wasm-runner (always spawned locally from the embedded
-   built binary), the config value, its env override, and an `NINE_` switch to keep the
-   runner from starting at all; parity with `"process"` in the eval harness (the P1/Q2
-   gate from `adr/agent-processes.md`); `docs/` + `spec/contracts/config.md` updated when
-   it ships (spawn mode is a config contract).
-3. **P3 — Wasm plugin tier:** the plugin manifest gains a `wasm` artifact type (wasip1 or
-   wasip2), executed by the same single local runner.
-4. **P4 — model-written Go:** the Go toolset MCP plugin (separate hardened container) plus
-   the gated `go_run` tool; execution happens in the runner, never in the daemon process.
+1. **P1 — spike (done 2026-12-12, `feat/wasm-agents`):** `internal/agent` + context
+   builder compile under `GOOS=wasip1 GOARCH=wasm go build` and under TinyGo
+   `-target=wasip1`/`-target=wasip2`; the spike entrypoint (`cmd/agentwasm`) runs under
+   wasmtime in both modes and under wazy. Remaining P1 item: measure per-RPC overhead of
+   the daemon↔runner↔stdio path against `"process"` on the same turns.
+2. **P2 — `spawn = "wasm"` (done 2026-12-12):** the wasm-runner (`wasmrunner/`, own
+   module, links libwasmtime via the C API; hosts wasip1 `_start` and wasip2
+   `wasi:cli/run@0.2.12#run`, bridges daemon-socket↔module stdio over FIFOs), the config
+   value + `NINE_AGENTS_SPAWN` override + `NINE_WASM_RUNNER=off` switch, `[agents]
+   max_memory_mb` mapped to the instance linear-memory cap (`wasmtime_store_limiter`),
+   embedding via the `wasmassets` build tag (`make build-wasmassets`), eval arm
+   `NINE_EVAL_AGENTS_SPAWN=wasm`. `docs/` + `spec/contracts/config.md` updated.
+3. **P3 — Wasm plugin tier (done 2026-12-12):** manifest `wasm` + `format` fields
+   (exactly one of entrypoint/wasm), runner `--listen` mode bridges the plugin socket
+   to the module's stdio, `Manager.StartWasm`, `spec/contracts/plugin.md` updated.
+4. **P4 — model-written Go (done 2026-12-12):** `cmd/gotoolset` MCP stdio plugin serving
+   `compile_go` (source in, base64 wasm out; `go` for wasip1, TinyGo for wasip2), the
+   role-gated `go_run` tool, runner `--oneshot` mode for execution with inherited stdio.
+   Verified live end-to-end: MCP compile_go → runner oneshot → program stdout.
 
 ## 7. Evals and UI coverage
 

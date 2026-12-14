@@ -2,7 +2,7 @@
   "requests": [
     {
       "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
-      "max_tokens": 2048,
+      "max_tokens": 8192,
       "think": true,
       "messages": [
         {
@@ -1101,7 +1101,7 @@
     },
     {
       "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
-      "max_tokens": 2048,
+      "max_tokens": 8192,
       "think": false,
       "messages": [
         {
@@ -2336,7 +2336,7 @@
           "process_stop"
         ],
         "tool_tokens": 7006,
-        "max_tokens": 2048,
+        "max_tokens": 8192,
         "tokens_used": 7218,
         "budget": 100000,
         "llm_call_n": 1
@@ -2489,7 +2489,7 @@
           "process_stop"
         ],
         "tool_tokens": 7006,
-        "max_tokens": 2048,
+        "max_tokens": 8192,
         "tokens_used": 7312,
         "budget": 100000,
         "llm_call_n": 2
