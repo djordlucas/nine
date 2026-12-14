@@ -308,6 +308,8 @@ interface Loaded {
   modified: string | null;
   /** Object URL for a binary preview (images); revoked on unmount/reload. */
   previewUrl?: string;
+  /** True when only the head of the file was decoded (too large to edit). */
+  truncated?: boolean;
 }
 
 function FileDetail(props: {
@@ -328,8 +330,11 @@ function FileDetail(props: {
     if (r.data === undefined) throw new Error(errorMessage(r.error, `Could not read ${path}.`));
     const buf = r.data as unknown as ArrayBuffer;
     const name = path.split('/').pop() ?? '';
+    // Over the edit cap, still decode the head so the file can be read.
+    const head = buf.byteLength > MAX_EDIT_BYTES ? buf.slice(0, MAX_EDIT_BYTES) : buf;
     return {
-      text: asText(buf),
+      text: asText(head),
+      truncated: buf.byteLength > MAX_EDIT_BYTES,
       size: buf.byteLength,
       version: version(r.response.headers.get('ETag')),
       modified: r.response.headers.get('Last-Modified'),
@@ -350,7 +355,7 @@ function FileDetail(props: {
   if (file === 'missing') return <p class="empty">No file {path}.</p>;
   if (file === null) return <p class="card muted">Loading…</p>;
 
-  const dirty = draft !== null && draft !== file.text;
+  const dirty = !file.truncated && draft !== null && draft !== file.text;
   const save = async () => {
     if (draft === null) return;
     setBusy(true);
@@ -407,7 +412,7 @@ function FileDetail(props: {
               </button>
             </div>
           )}
-          {file.text !== null && mode === 'edit' && (
+          {file.text !== null && !file.truncated && mode === 'edit' && (
             <button type="button" class={`${detail.action} ${detail.primary}`} disabled={busy || !dirty} onClick={() => void save()}>
               Save
             </button>
@@ -436,7 +441,15 @@ function FileDetail(props: {
           </figcaption>
         </figure>
       ) : file.text !== null ? (
-        mode === 'preview' ? (
+        file.truncated ? (
+          <div class={`card ${styles.preview}`} aria-label={`First part of ${name}`}>
+            <p class="muted">
+              Showing the first {bytes(MAX_EDIT_BYTES)} of {bytes(file.size)} — too large to edit here. Download it to see the
+              rest.
+            </p>
+            <pre class={styles.headPreview}>{file.text}</pre>
+          </div>
+        ) : mode === 'preview' ? (
           <div class={`card ${styles.preview}`} aria-label={`Preview of ${name}`}>
             <Markdown text={draft ?? file.text} />
           </div>

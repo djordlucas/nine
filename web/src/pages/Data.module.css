@@ -461,3 +461,17 @@
   font-weight: 600;
   pointer-events: none;
 }
+
+.headPreview {
+  overflow: auto;
+  max-height: 60dvh;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
