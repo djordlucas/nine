@@ -231,8 +231,18 @@ function AgentsView({ id }: { id?: string }) {
                   </span>
                   <span class={styles.meta}>
                     {a.status === 'staged' && <span className={`${detail.badge} ${detail.failing}`}>staged</span>}
-                    {[a.definition.role, `${(a.definition.skills ?? []).length} skills`, `v${a.version}`].filter(Boolean).join(' · ')}
+                    {[a.definition.role, `v${a.version}`].filter(Boolean).join(' · ')}
                   </span>
+                  {(a.definition.skills ?? []).length > 0 && (
+                    <span class={styles.skillChips}>
+                      {(a.definition.skills ?? []).slice(0, 4).map((s) => (
+                        <span key={s} class={styles.skillChip} title={s}>
+                          {s}
+                        </span>
+                      ))}
+                      {(a.definition.skills ?? []).length > 4 && <span class={styles.skillChip}>+{(a.definition.skills ?? []).length - 4}</span>}
+                    </span>
+                  )}
                 </a>
               </li>
             ))}
@@ -733,16 +743,28 @@ function RoleForm({ name, roles, toolNames, onSaved, onDelete }: { name: string;
 
 // --- Skills ---
 
+const skillSources = [
+  { value: 'all', label: 'All' },
+  { value: 'builtin', label: 'Builtin' },
+  { value: 'user', label: 'User' },
+  { value: 'agent', label: 'Agent-written' },
+] as const;
+
 function SkillsView({ name }: { name?: string }) {
   const { route } = useLocation();
   const [reloads, setReloads] = useState(0);
   const [filter, setFilter] = useState('');
+  const [source, setSource] = useState<(typeof skillSources)[number]['value']>('all');
   const { data, error } = useLive(async () => {
     const list = (await get(api.GET('/skills', { params: { query: { limit: 1000 } } }), 'skills')).data ?? [];
     return [...list].sort((a, b) => a.name.localeCompare(b.name));
   }, [], reloads);
   const f = filter.trim().toLowerCase();
-  const shown = (data ?? []).filter((s) => !f || `${s.name} ${s.description ?? ''} ${(s.tags ?? []).join(' ')}`.toLowerCase().includes(f));
+  const shown = (data ?? []).filter(
+    (s) =>
+      (source === 'all' || s.source === source) &&
+      (!f || `${s.name} ${s.description ?? ''} ${(s.tags ?? []).join(' ')}`.toLowerCase().includes(f)),
+  );
 
   const remove = async (skillName: string) => {
     if (!(await ask({ title: `Delete skill ${skillName}?`, message: 'The skill is removed from the store.', confirm: 'Delete', danger: true }))) return;
@@ -762,10 +784,23 @@ function SkillsView({ name }: { name?: string }) {
           </a>
           {data && (
             <span class="muted">
-              {data.length} skill{data.length === 1 ? '' : 's'}
+              {shown.length} of {data.length} skill{data.length === 1 ? '' : 's'}
             </span>
           )}
         </ListHead>
+        <div class={styles.sourceFilters} role="group" aria-label="Filter by source">
+          {skillSources.map((s) => (
+            <button
+              key={s.value}
+              type="button"
+              class={styles.sourceChip}
+              aria-pressed={source === s.value}
+              onClick={() => setSource(s.value)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
         {error && <p class="error">{error}</p>}
         {!data && !error && <p class="muted">Loading…</p>}
         {data && shown.length === 0 && <p class="empty">No skill matches.</p>}
@@ -781,6 +816,15 @@ function SkillsView({ name }: { name?: string }) {
                     <span class={detail.badge}>{s.source}</span>
                     {s.description}
                   </span>
+                  {(s.tags ?? []).length > 0 && (
+                    <span class={styles.skillChips}>
+                      {(s.tags ?? []).map((t) => (
+                        <span key={t} class={styles.skillChip}>
+                          {t}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </a>
               </li>
             ))}
