@@ -62,7 +62,7 @@
 }
 
 .railLink[aria-current='page'] {
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
   color: var(--accent);
   font-weight: 600;
 }
@@ -413,6 +413,11 @@
     justify-content: center;
     padding: 0;
     border-radius: var(--radius);
+  }
+
+  .railLink[aria-current='page'] {
+    box-shadow: inset 3px 0 0 var(--accent);
+    border-radius: 0 var(--radius) var(--radius) 0;
   }
 
   .railLink span:not(.badge) {
