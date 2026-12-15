@@ -13,6 +13,7 @@ import { Icon } from '../components/Icon';
 import { fit } from '../components/Area';
 import { ask } from '../components/Confirm';
 import { Loading } from '../components/Loading';
+import { ErrorBox } from '../components/ErrorBox';
 import { copyText } from '../clipboard';
 import { TurnDetail } from '../components/TurnDetail';
 import detail from '../components/Detail.module.css';
@@ -390,7 +391,7 @@ export function Chat({ id, onRenamed, readOnly }: { id: string; onRenamed?: () =
 
       {panel && <ContextPanel id={id} />}
       </div>
-      {loadError && <p class="error">{loadError}</p>}
+      {loadError && <ErrorBox message={loadError} onRetry={() => void loadRef.current()} />}
 
       <ol class={styles.timeline} aria-label="Messages" ref={listRef}>
         {historyTotal > loadedCount && (
