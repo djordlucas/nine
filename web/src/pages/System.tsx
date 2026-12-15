@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
 import { api, errorMessage, get, type Schemas } from '../api/client';
 import { attentionEvents, loadAttention } from '../inbox';
+import { num } from '../format';
 import { useLive } from '../live';
 import { Markdown } from '../markdown';
 import { docLink, topicPath, type DocKind } from '../system';
@@ -183,7 +184,7 @@ function Overview() {
             <dt>Store</dt>
             <dd>
               <a href="/journal">
-                {data.memory?.events_count ?? 0} events · {data.memory?.memories_count ?? 0} memory · {data.memory?.workflows_count ?? 0} workflows
+                {num(data.memory?.events_count)} events · {num(data.memory?.memories_count)} memory · {num(data.memory?.workflows_count)} workflows
               </a>
             </dd>
           </dl>
@@ -290,7 +291,7 @@ function SessionsView({ id }: { id?: string }) {
                   <span class={detail.badge}>{s.status}</span>
                   <span class={split.name}>{s.name || s.id}</span>
                   <span class={split.meta}>
-                    {[age(s.age_seconds), `${s.events ?? 0} events`, s.attached ? 'attached' : '', s.protected ? 'kept' : '']
+                    {[age(s.age_seconds), `${num(s.events)} events`, s.attached ? 'attached' : '', s.protected ? 'kept' : '']
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
@@ -322,7 +323,7 @@ function SessionDetail(props: { id: string; session?: Session; loaded: boolean; 
   const remove = async () => {
     const ok = await ask({
       title: `Delete ${s.name || s.id}?`,
-      message: `Its transcript, its ${s.events ?? 0} journal events, its notifications, tool state and jobs go. This cannot be undone. Ending a session instead keeps all of it.`,
+      message: `Its transcript, its ${num(s.events)} journal events, its notifications, tool state and jobs go. This cannot be undone. Ending a session instead keeps all of it.`,
       confirm: 'Delete',
       danger: true,
     });
@@ -367,7 +368,7 @@ function SessionDetail(props: { id: string; session?: Session; loaded: boolean; 
         <dt>Last active</dt>
         <dd>{age(s.age_seconds)}</dd>
         <dt>Journal</dt>
-        <dd>{s.events ?? 0} events</dd>
+        <dd>{num(s.events)} events</dd>
         <dt>Attached</dt>
         <dd>{s.attached ? 'yes' : 'no'}</dd>
         <dt>Retention</dt>

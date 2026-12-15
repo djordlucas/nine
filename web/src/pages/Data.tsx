@@ -4,7 +4,7 @@ import { api, errorMessage, get, type Schemas } from '../api/client';
 import { useLive } from '../live';
 import { asText, cell, crumbs, dirHref, fieldValue, fileHref, join, MAX_EDIT_BYTES, parent, version } from '../data';
 import { bytes } from '../system';
-import { ago } from '../format';
+import { ago, num } from '../format';
 import type { IconName } from '../sections';
 import { Toggle } from '../components/Toggle';
 import { Area } from '../components/Area';
@@ -527,7 +527,7 @@ function Database({ table }: { table?: string }) {
                   <span class={detail.badge}>{t.kind}</span>
                   <span class={split.name}>{t.name}</span>
                   <span class={split.meta}>
-                    {t.rows} rows · {t.columns.length} columns
+                    {num(t.rows)} rows · {num(t.columns.length)} columns
                   </span>
                 </a>
               </li>
