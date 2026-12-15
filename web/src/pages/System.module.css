@@ -5,7 +5,8 @@
   align-items: start;
 }
 
-/* The at-a-glance tiles span the full width above the cards. */
+/* The at-a-glance strip spans the full width above the cards: one surface,
+   cells divided by hairlines, big tabular numbers over uppercase labels. */
 .stats {
   grid-column: 1 / -1;
   list-style: none;
@@ -13,18 +14,36 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
 }
 
 .stat {
   display: grid;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
+  gap: 2px;
+  padding: var(--space-4) var(--space-5);
+  border-left: 1px solid var(--border);
+}
+
+.stat:first-child {
+  border-left: none;
 }
 
 .statValue {
-  font-size: var(--text-xl, 1.25rem);
-  font-weight: 650;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat .muted {
+  font-size: var(--text-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
 }
 
 /* The strip pointing at the Inbox when something waits there. */
