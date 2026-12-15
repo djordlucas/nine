@@ -389,12 +389,16 @@
     overflow-x: hidden;
   }
 
-  /* Only the mark shows in the narrow rail. */
+  /* Only the mark shows in the narrow rail; the word stays in the
+     accessibility tree (and the tooltip), just visually hidden. */
   .brand {
-    font-size: 0;
     gap: 0;
     height: 40px;
     margin: 0 0 var(--space-4);
+  }
+
+  .brand {
+    font-size: 0;
   }
 
   .brand::before {
@@ -421,7 +425,12 @@
   }
 
   .railLink span:not(.badge) {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 
   .railLink .badge {
