@@ -133,19 +133,15 @@ Each tile links to its section.
 
 | Section | Covers |
 |---|---|
-| Dashboard | the above |
-| Conversations | list, create, delete; chat over the WebSocket, with streamed tool calls, queued turns, stop, `ask_human` answers and `force_think`; history, context, trace and replay per turn |
-| Processes | the roster, one process with its session, budget and health; start, stop, send |
-| Goals and workflows | list, create and delete goals; list workflows, stop or fail one |
-| Tools | the roster, provenance and deps; show, call, versions, restore, delete, reload |
-| Inbox | notifications; capability requests (approve, deny, revoke) |
-| Data | the workspace's files and the database, to read and edit (§10) |
-| Journal | the live event stream, filtered by type, agent and session |
-| System | status, plugins (reload), skills, sessions, reflections, docs and spec topics, backup, and the CLI-only operations from §4 |
+| Agents | the roster of conversations, sub-agents, processes and goals, filtered by text and type chips; the chosen one's activity — chat over the WebSocket with streamed tool calls, timestamps, file attachments, `ask_human` answers and `force_think`, plus its context and per-turn trace — beside its detail |
+| Builder | agents (create, edit, run, export/import, approve, delete), goals (list, create, status, delete), roles, skills, key-value memory, plugins and the tool roster with provenance, direct call, versions and reload |
+| Inbox | capability requests (approve, deny) and questions, with a summary strip and relative expiry; notifications grouped by day with a filter and unseen marker; capabilities in force (revoke) |
+| Data | the workspace's files (browse, search, upload, preview, edit, download) and the database tables and rows, to read and edit (§10) |
+| Journal | the live event stream, filtered by kind, session and free text, pausable |
+| System | at-a-glance status tiles and backup, config, sessions, reflections, docs and spec topics, and the CLI-only operations from §4 |
 
-Desktop has a left rail and, in Conversations, a list beside the chat. Under 768px wide,
-a bottom tab bar holds Dashboard, Conversations, Processes and Inbox, plus a "More" sheet
-for the rest. Lists become full-screen views that push detail views. Pending approvals
+Desktop has a left rail; every section is a list beside its detail. Under 768px wide,
+a bottom tab bar holds every section. Pending approvals and unanswered questions
 badge the Inbox tab in both layouts.
 
 ---

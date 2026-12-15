@@ -4,19 +4,22 @@
   height: 100%;
 }
 
-/* The top bar: brand, then the sections in a row, controls at the right. */
+/* The top bar: brand, then the sections in a row, controls at the right.
+   Translucent and blurred, so content scrolling under it stays readable. */
 .rail {
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
 }
 
-/* The name as a word, not a mark, with this instance's name beside it. */
+/* The name as a word with an accent mark, plus this instance's name. */
 .brand {
   display: flex;
   flex: none;
@@ -26,9 +29,18 @@
   margin: 0 var(--space-3) 0 0;
   color: var(--text);
   font-weight: 700;
-  font-size: 19px;
-  letter-spacing: -0.03em;
+  font-size: 18px;
+  letter-spacing: -0.02em;
   text-decoration: none;
+}
+
+.brand::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 5px;
+  background: var(--accent);
+  box-shadow: var(--shadow-accent);
 }
 
 .railLink {
@@ -36,9 +48,9 @@
   flex: none;
   align-items: center;
   gap: var(--space-2);
-  min-height: 36px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius);
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
   color: var(--text-2);
   text-decoration: none;
   white-space: nowrap;
@@ -50,7 +62,7 @@
 }
 
 .railLink[aria-current='page'] {
-  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
   color: var(--accent);
   font-weight: 600;
 }
@@ -67,10 +79,10 @@
 }
 
 .control {
-  min-height: 32px;
+  min-height: 34px;
   padding: 0 var(--space-3);
   border: none;
-  border-radius: var(--radius);
+  border-radius: var(--radius-full);
   background: none;
   color: var(--text-2);
   text-align: left;
@@ -203,8 +215,11 @@
     display: flex;
     min-height: var(--tabbar);
     padding-bottom: env(safe-area-inset-bottom);
-    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(14px) saturate(1.4);
     border-top: 1px solid var(--border);
+    box-shadow: 0 -8px 24px -16px rgb(23 25 35 / 0.25);
   }
 
   /* Every section is a tab: they share the bar equally and shrink their
@@ -261,15 +276,16 @@
   }
 }
 
-/* The Inbox's count of what waits for the operator. */
+/* The Inbox's count of what waits for the operator: a danger pill, since it
+   asks for a decision. */
 .badge {
   min-width: 18px;
   padding: 0 5px;
   border-radius: var(--radius-full);
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--danger);
+  color: #ffffff;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 18px;
   text-align: center;
 }
@@ -278,10 +294,10 @@
   margin-left: auto;
 }
 
-/* The waiting count keeps its accent fill on the softer selected link. */
+/* The waiting count keeps its danger fill on the softer selected link. */
 [aria-current='page'] > .badge {
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--danger);
+  color: #ffffff;
 }
 
 @media (max-width: 767px) {
@@ -329,5 +345,132 @@
 @media (max-width: 359px) {
   .tabLabel {
     display: none;
+  }
+}
+
+/* Hidden until focused: the first Tab from the top lands here and moves
+   focus to the page's content. */
+.skipLink {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 100;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--ink-text);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skipLink:focus-visible {
+  transform: none;
+}
+
+/* Desktop: a slim icon rail, 64px wide — the mark at the top, section icons
+   as rounded squares (label in the tooltip), controls at the bottom. The
+   phone keeps the top header and bottom tab bar. */
+@media (min-width: 768px) {
+  .shell {
+    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .rail {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    height: 100%;
+    padding: var(--space-4) 0;
+    border-bottom: none;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  /* Only the mark shows in the narrow rail; the word stays in the
+     accessibility tree (and the tooltip), just visually hidden. */
+  .brand {
+    gap: 0;
+    height: 40px;
+    margin: 0 0 var(--space-4);
+  }
+
+  .brand {
+    font-size: 0;
+  }
+
+  .brand::before {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+
+  .brand .instance {
+    display: none;
+  }
+
+  .railLink {
+    width: 42px;
+    min-height: 42px;
+    justify-content: center;
+    padding: 0;
+    border-radius: var(--radius);
+  }
+
+  .railLink[aria-current='page'] {
+    box-shadow: inset 3px 0 0 var(--accent);
+    border-radius: 0 var(--radius) var(--radius) 0;
+  }
+
+  .railLink span:not(.badge) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .railLink .badge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    margin-left: 0;
+  }
+
+  .railLink {
+    position: relative;
+  }
+
+  .railFoot {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: 0;
+    margin-top: auto;
+    padding: var(--space-3) 0 0;
+    border-left: none;
+    border-top: 1px solid var(--border);
+    width: 100%;
+  }
+
+  .railFoot .control {
+    width: 42px;
+    min-height: 42px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .main {
+    max-width: 1080px;
+    padding: 0 var(--space-5);
+  }
+
+  .header {
+    padding: var(--space-5) 0 var(--space-4);
+    border-bottom: 1px solid var(--border);
+    margin-bottom: var(--space-4);
   }
 }

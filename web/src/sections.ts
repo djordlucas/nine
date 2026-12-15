@@ -42,7 +42,8 @@ export type IconName =
   | 'inbox'
   | 'journal'
   | 'data'
-  | 'system';
+  | 'system'
+  | 'close';
 
 export const sections: Section[] = [
   { path: '/conversations', label: 'Agents', icon: 'chat' },

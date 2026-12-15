@@ -10,6 +10,11 @@ export function ago(iso: string | undefined, now = Date.now()): string {
   return `${Math.floor(s / 86400)} d ago`;
 }
 
+/** A count with its thousands separator, so big numbers stay readable. */
+export function num(n: number | undefined): string {
+  return (n ?? 0).toLocaleString();
+}
+
 /** A duration in milliseconds, briefly. */
 export function duration(ms: number | undefined): string {
   if (ms === undefined || !Number.isFinite(ms)) return '';

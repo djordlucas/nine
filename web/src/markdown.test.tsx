@@ -13,7 +13,9 @@ describe('markdown', () => {
     expect(out).toContain('<code>code</code>');
     expect(out).toContain('<li><span>a</span></li>');
     expect(out).toContain('<ol>');
-    expect(out).toContain('<pre data-lang="js"><code>let x = 1;</code></pre>');
+    expect(out).toContain('<pre data-lang="js">');
+    expect(out).toContain('aria-label="Copy the code (js)"');
+    expect(out).toContain('<code>let x = 1;</code>');
     expect(out).toContain('<blockquote>');
   });
 

@@ -50,11 +50,11 @@ test('the roster filters by text and by type chip', async ({ page }) => {
   // The type chips swap conversations for processes and back. (Reflection is
   // per-session child agents now, so a fresh instance has no fixed process
   // row to wait on — the swap itself is what this asserts.)
-  await page.getByRole('button', { name: 'Processes', exact: true }).click();
+  await page.getByRole('button', { name: /^Processes/ }).click();
   await expect(alphaRow).toHaveCount(0);
-  await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+  await page.getByRole('button', { name: /^Conversations/ }).click();
   await expect(alphaRow).toBeVisible();
-  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await page.getByRole('button', { name: /^All/ }).click();
   await expect(alphaRow).toBeVisible();
 });
 

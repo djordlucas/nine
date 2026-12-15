@@ -6,6 +6,7 @@ import { copyText } from '../clipboard';
 import { useLive } from '../live';
 import { bytes } from '../system';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
 import { Area } from '../components/Area';
 import { Toggle } from '../components/Toggle';
 import { Icon } from '../components/Icon';
@@ -26,6 +27,7 @@ type MemoryEntry = Schemas['MemoryListResponse']['entries'][number];
 
 const views = [
   { path: '/builder/agents', label: 'Agents' },
+  { path: '/builder/goals', label: 'Goals' },
   { path: '/builder/roles', label: 'Roles' },
   { path: '/builder/skills', label: 'Skills' },
   { path: '/builder/data', label: 'Data' },
@@ -54,6 +56,7 @@ export function Builder() {
         ))}
       </nav>
       {view === '/builder/agents' && <AgentsView id={param(params.id as string | undefined)} />}
+      {view === '/builder/goals' && <GoalsView />}
       {view === '/builder/roles' && <RolesView name={param(params.name as string | undefined)} />}
       {view === '/builder/skills' && <SkillsView name={param(params.name as string | undefined)} />}
       {view === '/builder/data' && <DataView memoryKey={query.key ?? (path === '/builder/data/new' ? 'new' : undefined)} />}
@@ -215,7 +218,7 @@ function AgentsView({ id }: { id?: string }) {
           </p>
         )}
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && shown.length === 0 && <p class="empty">{data.agents.length === 0 ? 'No agents yet. Create one, or import a bundle.' : 'No agent matches.'}</p>}
         {shown.length > 0 && (
           <ul>
@@ -229,8 +232,18 @@ function AgentsView({ id }: { id?: string }) {
                   </span>
                   <span class={styles.meta}>
                     {a.status === 'staged' && <span className={`${detail.badge} ${detail.failing}`}>staged</span>}
-                    {[a.definition.role, `${(a.definition.skills ?? []).length} skills`, `v${a.version}`].filter(Boolean).join(' · ')}
+                    {[a.definition.role, `v${a.version}`].filter(Boolean).join(' · ')}
                   </span>
+                  {(a.definition.skills ?? []).length > 0 && (
+                    <span class={styles.skillChips}>
+                      {(a.definition.skills ?? []).slice(0, 4).map((s) => (
+                        <span key={s} class={styles.skillChip} title={s}>
+                          {s}
+                        </span>
+                      ))}
+                      {(a.definition.skills ?? []).length > 4 && <span class={styles.skillChip}>+{(a.definition.skills ?? []).length - 4}</span>}
+                    </span>
+                  )}
                 </a>
               </li>
             ))}
@@ -540,7 +553,7 @@ function RolesView({ name }: { name?: string }) {
           )}
         </ListHead>
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && shown.length === 0 && <p class="empty">{data.roles.length === 0 ? 'No roles.' : 'No role matches.'}</p>}
         {shown.length > 0 && (
           <ul>
@@ -731,16 +744,28 @@ function RoleForm({ name, roles, toolNames, onSaved, onDelete }: { name: string;
 
 // --- Skills ---
 
+const skillSources = [
+  { value: 'all', label: 'All' },
+  { value: 'builtin', label: 'Builtin' },
+  { value: 'user', label: 'User' },
+  { value: 'agent', label: 'Agent-written' },
+] as const;
+
 function SkillsView({ name }: { name?: string }) {
   const { route } = useLocation();
   const [reloads, setReloads] = useState(0);
   const [filter, setFilter] = useState('');
+  const [source, setSource] = useState<(typeof skillSources)[number]['value']>('all');
   const { data, error } = useLive(async () => {
     const list = (await get(api.GET('/skills', { params: { query: { limit: 1000 } } }), 'skills')).data ?? [];
     return [...list].sort((a, b) => a.name.localeCompare(b.name));
   }, [], reloads);
   const f = filter.trim().toLowerCase();
-  const shown = (data ?? []).filter((s) => !f || `${s.name} ${s.description ?? ''} ${(s.tags ?? []).join(' ')}`.toLowerCase().includes(f));
+  const shown = (data ?? []).filter(
+    (s) =>
+      (source === 'all' || s.source === source) &&
+      (!f || `${s.name} ${s.description ?? ''} ${(s.tags ?? []).join(' ')}`.toLowerCase().includes(f)),
+  );
 
   const remove = async (skillName: string) => {
     if (!(await ask({ title: `Delete skill ${skillName}?`, message: 'The skill is removed from the store.', confirm: 'Delete', danger: true }))) return;
@@ -760,12 +785,25 @@ function SkillsView({ name }: { name?: string }) {
           </a>
           {data && (
             <span class="muted">
-              {data.length} skill{data.length === 1 ? '' : 's'}
+              {shown.length} of {data.length} skill{data.length === 1 ? '' : 's'}
             </span>
           )}
         </ListHead>
+        <div class={styles.sourceFilters} role="group" aria-label="Filter by source">
+          {skillSources.map((s) => (
+            <button
+              key={s.value}
+              type="button"
+              class={styles.sourceChip}
+              aria-pressed={source === s.value}
+              onClick={() => setSource(s.value)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && shown.length === 0 && <p class="empty">No skill matches.</p>}
         {shown.length > 0 && (
           <ul>
@@ -779,6 +817,15 @@ function SkillsView({ name }: { name?: string }) {
                     <span class={detail.badge}>{s.source}</span>
                     {s.description}
                   </span>
+                  {(s.tags ?? []).length > 0 && (
+                    <span class={styles.skillChips}>
+                      {(s.tags ?? []).map((t) => (
+                        <span key={t} class={styles.skillChip}>
+                          {t}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </a>
               </li>
             ))}
@@ -964,7 +1011,7 @@ function DataView({ memoryKey }: { memoryKey?: string }) {
           )}
         </ListHead>
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && shown.length === 0 && <p class="empty">{data.length ? 'No key matches.' : 'Nothing in memory yet.'}</p>}
         {shown.length > 0 && (
           <ul>
@@ -1057,7 +1104,7 @@ function MemoryEditor({ k, updatedAt, onSaved, onDelete }: { k: string; updatedA
   const dirty = value !== null && savedRef.current !== null && value !== savedRef.current;
 
   if (loadError) return <p class="card error">{loadError}</p>;
-  if (value === null) return <p class="card muted">Loading…</p>;
+  if (value === null) return <Loading />;
   return (
     <article class={`card ${detail.detail}`}>
       <header class={detail.head}>
@@ -1072,6 +1119,16 @@ function MemoryEditor({ k, updatedAt, onSaved, onDelete }: { k: string; updatedA
           {dirty && <span class="muted">Unsaved changes</span>}
         </div>
         <div class={detail.actions}>
+          <button
+            type="button"
+            class={`${detail.action} ${detail.iconAction}`}
+            aria-label="Copy the value"
+            title="Copy the value"
+            disabled={value === null}
+            onClick={() => value !== null && void copyText(value)}
+          >
+            <Icon name="link" size={16} />
+          </button>
           <button type="button" class={`${detail.action} ${detail.danger}`} disabled={busy} onClick={() => onDelete(k)}>
             Delete
           </button>
@@ -1155,5 +1212,125 @@ function NewKey({ onCreated }: { onCreated: (key: string) => void }) {
         </div>
       </form>
     </article>
+  );
+}
+
+// Goals
+
+type GoalInfo = Schemas['GoalInfo'];
+
+const GOAL_STATUSES = ['active', 'paused', 'done', 'archived'] as const;
+
+/**
+ * Goals (adr/goal-sessions.md): what the daemon is working toward. A top-level
+ * goal gets its own session and pursue process (visible on the Agents page);
+ * here the operator creates them, sets their cadence, and retires them.
+ */
+function GoalsView() {
+  const [changed, setChanged] = useState(0);
+  const [description, setDescription] = useState('');
+  const [schedule, setSchedule] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { data, error: loadError } = useLive(
+    async () => (await get(api.GET('/goals', { params: { query: { limit: 200 } } }), 'goals')).data ?? [],
+    ['goal_created', 'goal_updated', 'goal_deleted', 'goal_status'],
+    `${changed}`,
+  );
+  const goals = [...(data ?? [])].sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''));
+
+  const create = async (e: Event) => {
+    e.preventDefault();
+    const d = description.trim();
+    if (!d) return;
+    setBusy(true);
+    setError(null);
+    const { error: err } = await api.POST('/goals', {
+      body: { description: d, ...(schedule.trim() ? { schedule: schedule.trim() } : {}) },
+    });
+    setBusy(false);
+    if (err) {
+      setError(errorMessage(err, 'Could not create the goal.'));
+      return;
+    }
+    setDescription('');
+    setSchedule('');
+    setChanged((n) => n + 1);
+  };
+  const setStatus = async (g: GoalInfo, status: (typeof GOAL_STATUSES)[number]) => {
+    setBusy(true);
+    const { error: err } = await api.POST('/goals/{id}/status', { params: { path: { id: g.id! } }, body: { status } });
+    setBusy(false);
+    if (err) setError(errorMessage(err, 'Could not change the goal status.'));
+    else setChanged((n) => n + 1);
+  };
+  const remove = async (g: GoalInfo) => {
+    if (!(await ask({ title: 'Delete this goal?', message: g.description ?? '', confirm: 'Delete', danger: true }))) return;
+    setBusy(true);
+    const { error: err } = await api.DELETE('/goals/{id}', { params: { path: { id: g.id! } } });
+    setBusy(false);
+    if (err) setError(errorMessage(err, 'Could not delete the goal.'));
+    else setChanged((n) => n + 1);
+  };
+
+  return (
+    <section class={`card ${styles.goals}`} aria-labelledby="goals-h">
+      <h2 id="goals-h" class={styles.title}>
+        Goals
+      </h2>
+      <p class="muted">
+        What Nine is working toward. A goal gets its own agent session (see it on the Agents page); a schedule makes it
+        recurring — a duration like <code>24h</code> or <code>90m</code>, or a cron expression like <code>0 8 * * *</code>.
+      </p>
+      <form class={styles.goalForm} onSubmit={(e) => void create(e)} aria-label="New goal">
+        <input
+          class="input"
+          type="text"
+          aria-label="Goal description"
+          placeholder="e.g. Keep the runbooks up to date"
+          value={description}
+          onInput={(e) => setDescription((e.target as HTMLInputElement).value)}
+        />
+        <input
+          class="input"
+          type="text"
+          aria-label="Schedule (optional)"
+          placeholder="Schedule, optional: 24h or 0 8 * * *"
+          value={schedule}
+          onInput={(e) => setSchedule((e.target as HTMLInputElement).value)}
+        />
+        <button type="submit" class={`${detail.action} ${detail.primary}`} disabled={busy || !description.trim()}>
+          Add goal
+        </button>
+      </form>
+      {error && <p class="error">{error}</p>}
+      {loadError && <p class="error">{loadError}</p>}
+      {!data && !loadError && <Loading />}
+      {data && goals.length === 0 && <p class="empty">No goals yet. Add one above.</p>}
+      {goals.length > 0 && (
+        <ul class={styles.goalList}>
+          {goals.map((g) => (
+            <li key={g.id} class={styles.goalRow}>
+              <div class={styles.goalMain}>
+                <span class={`${styles.goalStatus} ${styles[`status_${g.status ?? 'active'}`] ?? ''}`}>{g.status ?? 'active'}</span>
+                <span class={styles.goalDesc}>{g.description}</span>
+                {g.schedule && <span class="muted">every {g.schedule}</span>}
+                {g.updated_at && <span class="muted">{ago(g.updated_at)}</span>}
+              </div>
+              <div class={detail.actions}>
+                {GOAL_STATUSES.filter((s) => s !== g.status).map((s) => (
+                  <button key={s} type="button" class={`${detail.action} ${detail.secondary}`} disabled={busy} onClick={() => void setStatus(g, s)}>
+                    {s === 'done' ? 'Mark done' : s === 'archived' ? 'Archive' : s === 'paused' ? 'Pause' : 'Resume'}
+                  </button>
+                ))}
+                <button type="button" class={`${detail.action} ${detail.iconAction} ${detail.danger}`} disabled={busy} aria-label="Delete goal" title="Delete goal" onClick={() => void remove(g)}>
+                  <Icon name="trash" size={16} />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

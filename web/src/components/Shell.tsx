@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { sections, sectionFor } from '../sections';
 import { api, authRequired, get, signOut } from '../api/client';
@@ -21,8 +22,20 @@ export function Shell({ children }: { children: ComponentChildren }) {
   const waiting = useWaiting();
   const instance = useInstanceName();
 
+  const content = useRef<HTMLElement>(null);
+  // The tab's title names the section, so an open Nine tab is identifiable.
+  useEffect(() => {
+    document.title = current ? `${current.label} · Nine` : 'Nine';
+    // Keyboard focus follows the navigation, so Tab starts in the new page
+    // instead of on the link that was just clicked.
+    content.current?.focus({ preventScroll: true });
+  }, [current]);
+
   return (
     <div class={styles.shell}>
+      <a class={styles.skipLink} href="#content">
+        Skip to content
+      </a>
       <nav class={styles.rail} aria-label="Sections">
         <a class={styles.brand} href="/">
           Nine
@@ -70,7 +83,9 @@ export function Shell({ children }: { children: ComponentChildren }) {
             <Controls />
           </div>
         </header>
-        <main class={styles.content}>{children}</main>
+        <main class={styles.content} id="content" tabIndex={-1} ref={content}>
+          {children}
+        </main>
       </div>
 
       <nav class={styles.tabs} aria-label="Sections">

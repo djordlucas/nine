@@ -1,31 +1,32 @@
 /* Design tokens (adr/web-ui.md §7). Components use these, never raw values.
-   Dark mode follows the system unless data-theme on <html> overrides it.
-   v2: Inter Variable, hairline borders, layered shadows, ink primary actions
-   with the accent reserved for interactive highlights. */
+   v5: dark-first console — Nine defaults to a near-black cockpit with a blue
+   accent; light is the override (data-theme='light', or system on a light OS).
+   Sans throughout, tight headings, hairline borders, flat elevated cards.
+   The variable names are the contract; only the values changed. */
 :root {
-  --bg: #f6f7f8;
-  --surface: #ffffff;
-  --surface-2: #eef0f3;
-  --border: #e4e6ea;
+  --bg: #0a0c11;
+  --surface: #12151d;
+  --surface-2: #1a1f2b;
+  --border: #242c3d;
   --edge: var(--border);
-  /* The primary call to action is ink, not accent: serious and quiet. */
-  --ink: #101319;
-  --ink-text: #ffffff;
-  --text: #101319;
-  --text-2: #5c6370;
-  --accent: #4f46e5;
+  --ink: #e8ebf3;
+  --ink-text: #0a0c11;
+  --text: #e8ebf3;
+  --text-2: #8b93a7;
+  --accent: #5b8cff;
+  --accent-strong: #3d6fe8;
   --accent-text: #ffffff;
-  --ok: #178a4e;
-  --warn: #b45309;
-  --danger: #dc2626;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --danger: #f87171;
   --focus: var(--accent);
-  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
-  --syntax-key: #7a3fd1;
-  --syntax-string: #17803d;
-  --syntax-number: #b35900;
-  --syntax-literal: #c0266d;
-  --syntax-keyword: #4f46e5;
-  --syntax-comment: #8a8f9c;
+  --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent);
+  --syntax-key: #c4b5fd;
+  --syntax-string: #86efac;
+  --syntax-number: #fcd34d;
+  --syntax-literal: #f9a8d4;
+  --syntax-keyword: #93c5fd;
+  --syntax-comment: #64748b;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -35,14 +36,16 @@
   --space-6: 32px;
 
   --radius: 8px;
-  --radius-lg: 14px;
+  --radius-lg: 12px;
   --radius-full: 999px;
-  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.05);
-  --shadow-md: 0 1px 2px rgb(16 24 40 / 0.04), 0 8px 24px -8px rgb(16 24 40 / 0.1);
-  --shadow-lg: 0 2px 4px rgb(16 24 40 / 0.05), 0 16px 40px -12px rgb(16 24 40 / 0.18);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.55);
+  --shadow-lg: 0 4px 8px rgb(0 0 0 / 0.45), 0 24px 48px -16px rgb(0 0 0 / 0.65);
+  --shadow-accent: 0 1px 2px rgb(61 111 232 / 0.4), 0 6px 16px -6px rgb(91 140 255 / 0.45);
   --touch: 44px;
 
   --font: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font);
   --mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
   --text-2xs: 11px;
   --text-xs: 12px;
@@ -53,67 +56,72 @@
   --text-2xl: 24px;
 
   --tabbar: 60px;
+  color-scheme: dark;
+}
+
+/* Light is the override: chosen explicitly, or system on a light OS. */
+:root[data-theme='light'] {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-2: #eceff5;
+  --border: #e2e7f0;
+  --edge: var(--border);
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 14px -8px rgb(15 23 42 / 0.1);
+  --shadow-md: 0 1px 2px rgb(15 23 42 / 0.06), 0 12px 32px -12px rgb(15 23 42 / 0.16);
+  --shadow-lg: 0 2px 6px rgb(15 23 42 / 0.07), 0 24px 48px -16px rgb(15 23 42 / 0.22);
+  --shadow-accent: 0 1px 2px rgb(37 99 235 / 0.3), 0 6px 16px -6px rgb(37 99 235 / 0.4);
+  --ink: #0f172a;
+  --ink-text: #ffffff;
+  --text: #0f172a;
+  --text-2: #5b6577;
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-text: #ffffff;
+  --ok: #059669;
+  --warn: #b45309;
+  --danger: #dc2626;
+  --focus: var(--accent);
+  --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+  --syntax-key: #7c3aed;
+  --syntax-string: #15803d;
+  --syntax-number: #b45309;
+  --syntax-literal: #be185d;
+  --syntax-keyword: #2563eb;
+  --syntax-comment: #94a3b8;
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #0b0c0f;
-    --surface: #14161b;
-    --surface-2: #1d2026;
-    --border: #262a32;
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    --bg: #f4f6fa;
+    --surface: #ffffff;
+    --surface-2: #eceff5;
+    --border: #e2e7f0;
     --edge: var(--border);
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.5);
-    --shadow-md: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px -8px rgb(0 0 0 / 0.6);
-    --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.5), 0 16px 40px -12px rgb(0 0 0 / 0.7);
-    --ink: #eceef2;
-    --ink-text: #0e0f14;
-    --text: #e8eaee;
-    --text-2: #9aa1ad;
-    --accent: #818cf8;
-    --accent-text: #0e0f14;
-    --ok: #3ecf8e;
-    --warn: #f5b544;
-    --danger: #f26d6d;
+    --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 14px -8px rgb(15 23 42 / 0.1);
+    --shadow-md: 0 1px 2px rgb(15 23 42 / 0.06), 0 12px 32px -12px rgb(15 23 42 / 0.16);
+    --shadow-lg: 0 2px 6px rgb(15 23 42 / 0.07), 0 24px 48px -16px rgb(15 23 42 / 0.22);
+    --shadow-accent: 0 1px 2px rgb(37 99 235 / 0.3), 0 6px 16px -6px rgb(37 99 235 / 0.4);
+    --ink: #0f172a;
+    --ink-text: #ffffff;
+    --text: #0f172a;
+    --text-2: #5b6577;
+    --accent: #2563eb;
+    --accent-strong: #1d4ed8;
+    --accent-text: #ffffff;
+    --ok: #059669;
+    --warn: #b45309;
+    --danger: #dc2626;
     --focus: var(--accent);
-    --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
-    --syntax-key: #c3a6ff;
-    --syntax-string: #7fd8a0;
-    --syntax-number: #f2b35e;
-    --syntax-literal: #f58fc0;
-    --syntax-keyword: #8fadff;
-    --syntax-comment: #7d8494;
-    color-scheme: dark;
+    --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+    --syntax-key: #7c3aed;
+    --syntax-string: #15803d;
+    --syntax-number: #b45309;
+    --syntax-literal: #be185d;
+    --syntax-keyword: #2563eb;
+    --syntax-comment: #94a3b8;
+    color-scheme: light;
   }
-}
-
-:root[data-theme='dark'] {
-  --bg: #0b0c0f;
-  --surface: #14161b;
-  --surface-2: #1d2026;
-  --border: #262a32;
-  --edge: var(--border);
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.5);
-  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px -8px rgb(0 0 0 / 0.6);
-  --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.5), 0 16px 40px -12px rgb(0 0 0 / 0.7);
-  --ink: #eceef2;
-  --ink-text: #0e0f14;
-  --text: #e8eaee;
-  --text-2: #9aa1ad;
-  --accent: #818cf8;
-  --accent-text: #0e0f14;
-  --ok: #3ecf8e;
-  --warn: #f5b544;
-  --danger: #f26d6d;
-  --focus: var(--accent);
-  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
-  --syntax-key: #c3a6ff;
-  --syntax-string: #7fd8a0;
-  --syntax-number: #f2b35e;
-  --syntax-literal: #f58fc0;
-  --syntax-keyword: #8fadff;
-  --syntax-comment: #7d8494;
-  color-scheme: dark;
 }
 
 *,
@@ -157,10 +165,12 @@ body {
 
 a {
   color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 button,
@@ -174,30 +184,35 @@ select {
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+  border-radius: var(--radius);
+  box-shadow: var(--ring);
 }
 
 /* One motion rule for every interactive element; reduced motion opts out. */
 @media (prefers-reduced-motion: no-preference) {
+  body,
   a,
   button,
   input,
   select,
   textarea,
-  summary {
+  summary,
+  .card {
     transition:
-      background-color 0.15s ease,
-      border-color 0.15s ease,
-      color 0.15s ease,
-      box-shadow 0.15s ease,
-      transform 0.15s ease,
-      opacity 0.15s ease;
+      background-color 0.16s ease,
+      border-color 0.16s ease,
+      color 0.16s ease,
+      box-shadow 0.16s ease,
+      transform 0.16s ease,
+      opacity 0.16s ease,
+      filter 0.16s ease;
   }
 }
 
 h1,
 h2,
 h3 {
-  line-height: 1.25;
+  line-height: 1.2;
   letter-spacing: -0.02em;
   font-weight: 650;
   margin: 0;
@@ -221,16 +236,15 @@ samp {
   padding: var(--space-4);
 }
 
-/* On a desktop a card sits a step above the tinted page. */
+/* On a desktop a card sits a step above the page. */
 @media (min-width: 768px) {
   .card {
     box-shadow: var(--shadow-sm);
   }
 }
 
-/* The primary button is ink: near-black on a light page, near-white on a
-   dark one. The accent is for links, active states and focus. inline-flex so
-   an <a> styled as a button renders exactly like a <button>. */
+/* The primary call to action is the accent, flat with a soft glow.
+   inline-flex so an <a> styled as a button renders exactly like a <button>. */
 .button {
   display: inline-flex;
   align-items: center;
@@ -240,8 +254,9 @@ samp {
   padding: 0 var(--space-4);
   border: 1px solid transparent;
   border-radius: var(--radius);
-  background: var(--ink);
-  color: var(--ink-text);
+  background: var(--accent);
+  box-shadow: var(--shadow-accent);
+  color: var(--accent-text);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -250,11 +265,13 @@ samp {
 /* The compact button of a list's head row (Run agent, New agent): the
    height of the filter beside it, on a phone too. */
 .buttonCompact {
-  min-height: 32px;
+  min-height: 34px;
+  padding: 0 var(--space-3);
 }
 
 .button:hover:not(:disabled) {
-  opacity: 0.88;
+  background: var(--accent-strong);
+  filter: none;
 }
 
 .button:active:not(:disabled) {
@@ -264,19 +281,22 @@ samp {
 .button:disabled {
   opacity: 0.5;
   cursor: default;
+  box-shadow: none;
 }
 
 /* The button's quieter kinds: secondary is a filled field with an edge,
-   ghost is bare until hovered, danger is an outlined warning that fills on
-   hover. Only the primary call to action is solid ink. */
+   ghost is bare until hovered, danger is a soft warning tint that fills on
+   hover. Only the primary call to action carries the accent. */
 .buttonSecondary {
-  background: var(--surface);
+  background: var(--surface-2);
   border-color: var(--edge);
   color: var(--text);
+  box-shadow: none;
 }
 
 .buttonSecondary:hover:not(:disabled) {
-  background: var(--surface-2);
+  background: var(--border);
+  filter: none;
   opacity: 1;
 }
 
@@ -284,44 +304,53 @@ samp {
   background: none;
   border-color: transparent;
   color: var(--text-2);
+  box-shadow: none;
 }
 
 .buttonGhost:hover:not(:disabled) {
   background: var(--surface-2);
   color: var(--text);
+  filter: none;
   opacity: 1;
 }
 
 .buttonDanger {
-  background: none;
-  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
   color: var(--danger);
+  box-shadow: none;
 }
 
 .buttonDanger:hover:not(:disabled) {
   background: var(--danger);
+  border-color: var(--danger);
   color: #ffffff;
+  filter: none;
   opacity: 1;
 }
 
+/* Fields are filled, not outlined: a quiet block that takes the accent ring
+   on focus. */
 .input {
   min-height: var(--touch);
   width: 100%;
   padding: 0 var(--space-3);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--surface-2);
 }
 
 .input::placeholder {
   color: var(--text-2);
-  opacity: 0.65;
+  opacity: 0.7;
 }
 
 /* A field takes the accent border and a soft ring when focused. */
 .input:focus {
+  background: var(--surface);
   border-color: var(--accent);
   box-shadow: var(--ring);
+  outline: none;
 }
 
 /* A pointer needs less than a finger: on a desktop, fields and buttons are the
@@ -329,7 +358,7 @@ samp {
 @media (min-width: 768px) {
   .input,
   .button {
-    min-height: 32px;
+    min-height: 34px;
   }
 }
 
@@ -337,12 +366,12 @@ samp {
    that holds the place of what will be there, its line centered. */
 .empty {
   margin: 0;
-  padding: var(--space-5);
-  min-height: 160px;
+  padding: var(--space-6);
+  min-height: 180px;
   display: grid;
   place-content: center;
   text-align: center;
-  border: 1px dashed var(--border);
+  border: 1.5px dashed var(--border);
   border-radius: var(--radius-lg);
   color: var(--text-2);
   font-size: var(--text-sm);
@@ -358,4 +387,9 @@ samp {
 
 .standalone {
   margin: var(--space-4);
+}
+
+/* The main landmark takes focus from the skip link without showing a ring. */
+main:focus {
+  outline: none;
 }

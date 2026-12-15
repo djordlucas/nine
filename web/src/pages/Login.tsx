@@ -1,10 +1,12 @@
 import { useState } from 'preact/hooks';
 import { signIn } from '../api/client';
+import { Icon } from '../components/Icon';
 import styles from './Login.module.css';
 
 /** Exchanges the API token for a session cookie (adr/web-ui.md §3). */
 export function Login() {
   const [token, setToken] = useState('');
+  const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -34,15 +36,28 @@ export function Login() {
         <label class={styles.label} for="token">
           API token
         </label>
-        <input
-          id="token"
-          class="input"
-          type="password"
-          autoComplete="current-password"
-          value={token}
-          onInput={(e) => setToken(e.currentTarget.value)}
-          required
-        />
+        <div class={styles.tokenField}>
+          <input
+            id="token"
+            class="input"
+            type={(show ? 'text' : 'password') as 'password'}
+            autoComplete="current-password"
+            autoFocus
+            value={token}
+            onInput={(e) => setToken(e.currentTarget.value)}
+            required
+          />
+          <button
+            type="button"
+            class={styles.showToggle}
+            aria-pressed={show}
+            aria-label={show ? 'Hide the token' : 'Show the token'}
+            title={show ? 'Hide the token' : 'Show the token'}
+            onClick={() => setShow((v) => !v)}
+          >
+            <Icon name="inspect" size={16} />
+          </button>
+        </div>
         {error && (
           <p class="error" role="alert">
             {error}

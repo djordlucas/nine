@@ -6,11 +6,14 @@ import { ConversationSocket, type SocketState } from '../api/socket';
 import { answered, apply, empty, fromHistory, pendingQuestions, reconcile, sent, type Chat as ChatState, type Item } from '../chat';
 import { shortId } from '../journal';
 import { Markdown } from '../markdown';
+import { ago } from '../format';
 import styles from './Chat.module.css';
 import { Json } from '../components/Json';
 import { Icon } from '../components/Icon';
 import { fit } from '../components/Area';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
+import { ErrorBox } from '../components/ErrorBox';
 import { copyText } from '../clipboard';
 import { TurnDetail } from '../components/TurnDetail';
 import detail from '../components/Detail.module.css';
@@ -286,6 +289,10 @@ export function Chat({ id, onRenamed, readOnly }: { id: string; onRenamed?: () =
   }
 
   const title = info?.name || shortId(id);
+  // A conversation's tab carries its name, not just the section's.
+  useEffect(() => {
+    document.title = `${title} · Nine`;
+  }, [title]);
   return (
     <div class={styles.chat}>
       <div class={styles.headWrap}>
@@ -303,7 +310,8 @@ export function Chat({ id, onRenamed, readOnly }: { id: string; onRenamed?: () =
               }}
             />
           )}
-          <span class="muted">
+          <span class={styles.sockState} data-state={reaped ? 'done' : sock} role="status">
+            <span class={styles.sockDot} aria-hidden="true" />
             {[info?.role, reaped ? 'finished' : sock === 'open' ? '' : sock === 'connecting' ? 'connecting…' : 'reconnecting…'].filter(Boolean).join(' · ')}
           </span>
         </div>
@@ -384,7 +392,7 @@ export function Chat({ id, onRenamed, readOnly }: { id: string; onRenamed?: () =
 
       {panel && <ContextPanel id={id} />}
       </div>
-      {loadError && <p class="error">{loadError}</p>}
+      {loadError && <ErrorBox message={loadError} onRetry={() => void loadRef.current()} />}
 
       <ol class={styles.timeline} aria-label="Messages" ref={listRef}>
         {historyTotal > loadedCount && (
@@ -414,7 +422,7 @@ export function Chat({ id, onRenamed, readOnly }: { id: string; onRenamed?: () =
         ))}
         {chat.busy && !chat.items.some((i) => i.kind === 'reply' && i.streaming) && (
           <li class={styles.working} aria-live="polite">
-            <span class={styles.spinner} aria-hidden="true" />
+            <span class={styles.thinkDots} aria-hidden="true"><i /><i /><i /></span>
             {chat.stage ? `${chat.stage}…` : 'Working…'}
           </li>
         )}
@@ -616,8 +624,18 @@ function ItemView({
     case 'user':
       return (
         <div class={styles.userRow}>
-          <div class={styles.bubble} data-pending={item.pending || undefined}>
-            {item.text}
+          <div class={styles.userMain}>
+            <div class={styles.replyMeta}>
+              <strong>You</strong>
+              {item.ts && (
+                <time class={styles.ts} dateTime={item.ts} title={new Date(item.ts).toLocaleString()}>
+                  {ago(item.ts)}
+                </time>
+              )}
+            </div>
+            <div class={styles.bubble} data-pending={item.pending || undefined}>
+              {item.text}
+            </div>
           </div>
           <div class={styles.side}>
             <CopyMd text={item.text} what="your message" />
@@ -627,7 +645,18 @@ function ItemView({
     case 'reply':
       return (
         <div class={styles.reply}>
+          <span class={styles.avatar} aria-hidden="true">
+            9
+          </span>
           <div class={styles.replyBody}>
+            <div class={styles.replyMeta}>
+              <strong>Nine</strong>
+              {item.ts && (
+                <time class={styles.ts} dateTime={item.ts} title={new Date(item.ts).toLocaleString()}>
+                  {ago(item.ts)}
+                </time>
+              )}
+            </div>
             <Markdown text={item.text} class={styles.md} />
             {item.streaming && <span class={styles.caret} aria-hidden="true" />}
             {item.turn !== undefined && opened.has(item.turn) && (
@@ -655,8 +684,17 @@ function ItemView({
       return (
         <details class={styles.toolBox}>
           <summary>
+            <span class={styles.toolDot} data-done={item.done ? 'true' : undefined} aria-hidden="true" />
             <span class={styles.toolName}>{item.name}</span>
-            <span class="muted">{item.done ? 'done' : 'running…'}</span>
+            <span class="muted">
+              {item.done ? 'done' : 'running…'}
+              {item.ts && (
+                <>
+                  {' '}
+                  · <time dateTime={item.ts}>{ago(item.ts)}</time>
+                </>
+              )}
+            </span>
           </summary>
           {item.input !== undefined && item.input !== null && <Json value={item.input} class={styles.pre} />}
           {item.output !== undefined && <Json value={item.output} class={styles.pre} />}
@@ -696,7 +734,8 @@ function ItemView({
       return (
         <details class={styles.thinkingBox} open={!item.done}>
           <summary>
-            {item.done ? 'Reasoning' : 'Reasoning…'}
+            <span class={styles.thinkLabel}>Reasoning</span>
+            {!item.done && <span class={styles.thinkDots} aria-hidden="true"><i /><i /><i /></span>}
             {item.step > 0 && <span class="muted"> · call {item.step}</span>}
           </summary>
           <p class={styles.thinkingText}>{item.text}</p>
@@ -788,6 +827,13 @@ function Composer({
   const [text, setText] = useState('');
   const [think, setThink] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attaching, setAttaching] = useState(false);
+  // Uploaded files wait here as chips until the message is sent; each can be
+  // removed before sending.
+  const [attachments, setAttachments] = useState<string[]>([]);
+  // Dropping files anywhere on the composer attaches them, like the Data page.
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   // The custom caret: a hidden mirror of the textarea's text up to the
   // selection, whose marker's position the caret copies.
@@ -814,8 +860,34 @@ function Composer({
   }, [updateCaret]);
 
   const grow = () => fit(area.current, MAX_INPUT);
+  // Attach a file: upload it into the workspace and name it in the message, so
+  // the agent can read it with its file tools.
+  const attach = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setAttaching(true);
+    setError(null);
+    try {
+      for (const f of files) {
+        const path = `uploads/${Date.now()}-${f.name.replace(/[^\w.\-]+/g, '_')}`;
+        const { error: err } = await api.PUT('/workspace/file', {
+          params: { query: { path } },
+          body: f as unknown as string,
+          bodySerializer: (b: unknown) => b as BodyInit,
+          headers: { 'Content-Type': 'application/octet-stream' },
+        });
+        if (err) throw new Error(errorMessage(err, `Could not upload ${f.name}.`));
+        setAttachments((a) => [...a, path]);
+      }
+      requestAnimationFrame(grow);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAttaching(false);
+    }
+  };
   const submit = () => {
-    const t = text.trim();
+    // The message is the text plus one line per attached file.
+    const t = [text.trim(), ...attachments.map((p) => `Attached file: ${p}`)].filter(Boolean).join('\n\n');
     if (!t) return;
     if (!onSend(t, think)) {
       setError('Not connected yet; try again in a moment.');
@@ -823,19 +895,51 @@ function Composer({
     }
     setError(null);
     setText('');
+    setAttachments([]);
     setThink(false);
     requestAnimationFrame(grow);
   };
 
   return (
     <form
-      class={styles.composer}
+      class={`${styles.composer} ${dragging ? styles.dragging : ''}`}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        void attach(e.dataTransfer?.files ?? null);
+      }}
     >
       {error && <p class="error">{error}</p>}
+      {attachments.length > 0 && (
+        <ul class={styles.attachChips} aria-label="Attached files">
+          {attachments.map((p) => (
+            <li key={p} class={styles.attachChip}>
+              <Icon name="file" size={14} />
+              <span class={styles.attachName}>{p}</span>
+              <button
+                type="button"
+                class={styles.attachRemove}
+                aria-label={`Remove ${p}`}
+                title="Remove this attachment"
+                onClick={() => setAttachments((a) => a.filter((x) => x !== p))}
+              >
+                <Icon name="close" size={12} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <div class={styles.msgRow}>
         <textarea
           ref={area}
@@ -870,29 +974,50 @@ function Composer({
           <span ref={marker} />
         </div>
         <div ref={caretEl} class={styles.caret} aria-hidden="true" />
-      </div>
-      <div class={styles.actions}>
-        {busy && (
-          <button type="button" class={`button ${styles.press} ${styles.stop} ${styles.actionBtn}`} onClick={onCancel}>
-            <Icon name="stop" size={16} /> Stop
+        <div class={styles.actions}>
+          <button
+            type="button"
+            class={styles.think}
+            disabled={attaching}
+            aria-label="Attach a file"
+            title="Attach a file: it is uploaded to the workspace and named in your message"
+            onClick={() => fileInput.current?.click()}
+          >
+            <Icon name="filePlus" size={16} /> {attaching ? 'Uploading…' : 'Attach'}
           </button>
-        )}
-        <button type="submit" class={`button ${styles.actionBtn}`} disabled={!text.trim()}>
-          <Icon name="send" size={16} /> Send
-        </button>
-        <button
-          type="button"
-          class={styles.think}
-          aria-pressed={think}
-          aria-label="Think"
-          title={think ? 'Think: on for the next message' : 'Think: reason before answering the next message'}
-          onClick={() => setThink(!think)}
-        >
-          Think
-        </button>
-        {planMode && <PlanButton id={id} mode={planMode} onChange={onPlanMode} onError={setError} />}
-        {trailing && <div class={styles.session}>{trailing}</div>}
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            aria-label="Attach files"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              void attach(e.currentTarget.files);
+              e.currentTarget.value = '';
+            }}
+          />
+          {busy && (
+            <button type="button" class={`button ${styles.press} ${styles.stop} ${styles.actionBtn}`} onClick={onCancel}>
+              <Icon name="stop" size={16} /> Stop
+            </button>
+          )}
+          <button
+            type="button"
+            class={styles.think}
+            aria-pressed={think}
+            aria-label="Think"
+            title={think ? 'Think: on for the next message' : 'Think: reason before answering the next message'}
+            onClick={() => setThink(!think)}
+          >
+            Think
+          </button>
+          {planMode && <PlanButton id={id} mode={planMode} onChange={onPlanMode} onError={setError} />}
+          <button type="submit" class={`button ${styles.actionBtn} ${styles.send}`} disabled={!text.trim() && attachments.length === 0}>
+            <Icon name="send" size={16} /> Send
+          </button>
+        </div>
       </div>
+      {trailing && <div class={styles.session}>{trailing}</div>}
     </form>
   );
 }
@@ -963,7 +1088,10 @@ function SessionBar(props: { model: string; provider: string; context?: { used: 
           class={share >= 0.9 ? styles.ctxWarn : styles.ctx}
           title={`The latest model call used ${context.used} of ${context.budget} context tokens${share >= 0.9 ? '; past 90% the daemon trims older context' : ''}`}
         >
-          {share >= 0.9 && '⚠ '}ctx {tokens(context.used)} / {tokens(context.budget)}
+          ctx {tokens(context.used)} / {tokens(context.budget)}
+          <span class={styles.ctxBar} aria-hidden="true">
+            <span class={styles.ctxFill} style={{ width: `${Math.min(100, share * 100)}%` }} data-warn={share >= 0.9 || undefined} />
+          </span>
         </span>
       ) : (
         <span class={styles.ctx} title="Context use shows once the session is loaded">
@@ -992,7 +1120,7 @@ function ContextPanel({ id }: { id: string }) {
   return (
     <section class={`card ${styles.context}`} aria-label="Context">
       {error && <p class="error">{error}</p>}
-      {!report && !error && <p class="muted">Loading…</p>}
+      {!report && !error && <Loading />}
       {report && (
         <>
           <p>

@@ -7,10 +7,10 @@ import type { Schemas } from './api/client';
  */
 
 export type Item =
-  | { kind: 'user'; text: string; turn?: number; pending?: boolean }
-  | { kind: 'tool'; name: string; input?: unknown; output?: string; done: boolean }
-  | { kind: 'agent'; id: string; task?: string; role?: string; status?: string }
-  | { kind: 'reply'; text: string; turn?: number; streaming: boolean }
+  | { kind: 'user'; text: string; turn?: number; pending?: boolean; ts?: string }
+  | { kind: 'tool'; name: string; input?: unknown; output?: string; done: boolean; ts?: string }
+  | { kind: 'agent'; id: string; task?: string; role?: string; status?: string; ts?: string }
+  | { kind: 'reply'; text: string; turn?: number; streaming: boolean; ts?: string }
   | { kind: 'question'; id: string; question: string; options: string[]; origin?: string; answered?: string }
   | { kind: 'notice'; text: string }
   /** A workflow the agent runs, shown as a tool-call box: its steps and their statuses. */
@@ -136,14 +136,14 @@ export function fromHistory(entries: Schemas['HistoryEntry'][]): Item[] {
   for (const e of entries) {
     switch (e.type) {
       case 'user_turn':
-        items.push({ kind: 'user', text: e.text ?? '', turn: e.turn_number });
+        items.push({ kind: 'user', text: e.text ?? '', turn: e.turn_number, ts: e.timestamp });
         break;
       case 'response':
-        items.push({ kind: 'reply', text: e.text ?? '', turn: e.turn_number, streaming: false });
+        items.push({ kind: 'reply', text: e.text ?? '', turn: e.turn_number, streaming: false, ts: e.timestamp });
         break;
       case 'tool_start':
         if (!applyWorkflowTool(items, e.tool_name ?? '', e.tool_input)) {
-          items.push({ kind: 'tool', name: e.tool_name ?? '', input: e.tool_input, done: false });
+          items.push({ kind: 'tool', name: e.tool_name ?? '', input: e.tool_input, done: false, ts: e.timestamp });
         }
         break;
       case 'tool_end': {
@@ -151,12 +151,12 @@ export function fromHistory(entries: Schemas['HistoryEntry'][]): Item[] {
         if (!applyWorkflowTool(items, name, e.tool_input, e.tool_output, true)) {
           const open = lastOpenTool(items, name);
           if (open) Object.assign(open, { output: e.tool_output, done: true });
-          else items.push({ kind: 'tool', name, input: e.tool_input, output: e.tool_output, done: true });
+          else items.push({ kind: 'tool', name, input: e.tool_input, output: e.tool_output, done: true, ts: e.timestamp });
         }
         break;
       }
       case 'sub_agent_start':
-        items.push({ kind: 'agent', id: e.sub_agent_id ?? '', task: e.text, role: e.role });
+        items.push({ kind: 'agent', id: e.sub_agent_id ?? '', task: e.text, role: e.role, ts: e.timestamp });
         break;
       case 'turn_error':
         items.push(errorItem(e.text ?? ''));
@@ -196,6 +196,9 @@ export type WsEvent = { type: string } & Record<string, unknown>;
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0);
+
+/** A WebSocket event's timestamp as ISO, when it carries one (unix millis). */
+const tsOf = (ev: WsEvent): string | undefined => (typeof ev.ts === 'number' && ev.ts > 0 ? new Date(ev.ts).toISOString() : undefined);
 
 /** The timeline after one WebSocket event, with what the turn is doing and how full its context is. */
 export function apply(chat: Chat, ev: WsEvent): Chat {
@@ -245,7 +248,7 @@ function applyItems(chat: Chat, ev: WsEvent): Chat {
     case 'tool_start':
       endThinking(items);
       if (!applyWorkflowTool(items, str(ev.tool_name), ev.tool_input)) {
-        items.push({ kind: 'tool', name: str(ev.tool_name), input: ev.tool_input, done: false });
+        items.push({ kind: 'tool', name: str(ev.tool_name), input: ev.tool_input, done: false, ts: tsOf(ev) });
       }
       return { items, busy: true };
     case 'tool_end': {
@@ -253,12 +256,12 @@ function applyItems(chat: Chat, ev: WsEvent): Chat {
       if (!applyWorkflowTool(items, name, ev.tool_input, ev.tool_output, true)) {
         const open = lastOpenTool(items, name);
         if (open) items[items.indexOf(open)] = { ...open, output: str(ev.tool_output), done: true };
-        else items.push({ kind: 'tool', name, output: str(ev.tool_output), done: true });
+        else items.push({ kind: 'tool', name, output: str(ev.tool_output), done: true, ts: tsOf(ev) });
       }
       return { items, busy: true };
     }
     case 'sub_agent_start':
-      items.push({ kind: 'agent', id: str(ev.sub_agent_id), task: str(ev.task) || undefined, role: str(ev.role) || undefined });
+      items.push({ kind: 'agent', id: str(ev.sub_agent_id), task: str(ev.task) || undefined, role: str(ev.role) || undefined, ts: tsOf(ev) });
       return { items, busy: true };
     case 'sub_agent_end': {
       const i = items.findLastIndex((x) => x.kind === 'agent' && x.id === ev.sub_agent_id);
@@ -275,7 +278,7 @@ function applyItems(chat: Chat, ev: WsEvent): Chat {
     case 'response': {
       endThinking(items);
       const r = streamingReply(items);
-      const reply: Item = { kind: 'reply', text: str(ev.text), streaming: false };
+      const reply: Item = { kind: 'reply', text: str(ev.text), streaming: false, ts: tsOf(ev) };
       if (r) items[items.length - 1] = reply;
       else items.push(reply);
       return { items, busy: chat.busy };
@@ -328,7 +331,7 @@ function settle(items: Item[]): Item[] {
 
 /** The timeline with the operator's message added as it is sent. */
 export function sent(chat: Chat, text: string): Chat {
-  return { ...chat, items: [...chat.items, { kind: 'user', text, pending: true }], busy: true };
+  return { ...chat, items: [...chat.items, { kind: 'user', text, pending: true, ts: new Date().toISOString() }], busy: true };
 }
 
 /** The timeline with a question marked answered. */

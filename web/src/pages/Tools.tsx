@@ -7,6 +7,7 @@ import { argsTemplate, groupTools, kindLabels, parseArgs, type Tool } from '../t
 import { Toggle } from '../components/Toggle';
 import { Area } from '../components/Area';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
 import { ListHead, Split } from '../components/Split';
 import { Blank } from '../components/Blank';
 import split from '../components/Split.module.css';
@@ -84,7 +85,7 @@ function ToolList(props: { tools: Tool[] | null; error: string | null; current?:
         </p>
       )}
       {props.error && <p class="error">{props.error}</p>}
-      {!props.tools && !props.error && <p class="muted">Loading…</p>}
+      {!props.tools && !props.error && <Loading />}
       {props.tools && groups.length === 0 && <p class="empty">No tool matches.</p>}
       {groups.map(([kind, tools]) => (
         <div key={kind} class={styles.group}>
@@ -130,7 +131,7 @@ function ToolDetail({ name, onChanged }: { name: string; onChanged: () => void }
 
   if (error) return <p class="card error">{error}</p>;
   if (t === null) return <p class="empty">No tool {name}. It may have been deleted.</p>;
-  if (!t) return <p class="card muted">Loading…</p>;
+  if (!t) return <Loading />;
   // The shell plugin executes arbitrary commands, so the UI never offers a
   // direct call for its tools — agents call them with approval, and the
   // operator runs commands from the CLI on the host.
@@ -424,7 +425,7 @@ export function PluginsView() {
         </p>
       )}
       {error && <p class="error">{error}</p>}
-      {!data && !error && <p class="muted">Loading…</p>}
+      {!data && !error && <Loading />}
       {data && data.length === 0 && <p class="empty">No plugins.</p>}
       {data && data.length > 0 && (
         <ul class={styles.plugins}>

@@ -1,10 +1,14 @@
 import { useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
 import { api, errorMessage, get, type Schemas } from '../api/client';
+import { attentionEvents, loadAttention } from '../inbox';
+import { num } from '../format';
 import { useLive } from '../live';
 import { Markdown } from '../markdown';
 import { docLink, topicPath, type DocKind } from '../system';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
+import { ErrorBox } from '../components/ErrorBox';
 import { copyText } from '../clipboard';
 import { Blank } from '../components/Blank';
 import { ListHead, Split } from '../components/Split';
@@ -90,22 +94,52 @@ function ConfigView() {
         the file and restarting Nine.
       </p>
       {error && <p class="error">{error}</p>}
-      {!data && !error && <p class="muted">Loading…</p>}
+      {!data && !error && <Loading />}
       {data && <Toml text={data} class={styles.toml} />}
     </section>
   );
 }
 
 function Overview() {
-  const { data, error } = useLive(async () => get(api.GET('/status'), 'the daemon status'), ['process_*', 'standing_*']);
+  const [retries, setRetries] = useState(0);
+  const { data, error } = useLive(async () => get(api.GET('/status'), 'the daemon status'), ['process_*', 'standing_*'], retries);
+  const { data: attention } = useLive(loadAttention, attentionEvents);
+  const waiting = attention ? attention.requests.length + attention.questions.length : 0;
+  const stats = data
+    ? [
+        { label: 'Uptime', value: data.uptime ?? '—' },
+        { label: 'Active sessions', value: String(data.active_sessions ?? 0), href: '/system/sessions' },
+        { label: 'Tools', value: String(data.tools?.length ?? 0), href: '/builder/tools' },
+        { label: 'Events kept', value: String(data.memory?.events_count ?? 0), href: '/journal' },
+      ]
+    : [];
   return (
     <div class={styles.overview}>
+      {stats.length > 0 && (
+        <ul class={styles.stats} aria-label="At a glance">
+          {stats.map((s) => (
+            <li key={s.label} class={`card ${styles.stat}`}>
+              <span class={styles.statValue}>{s.href ? <a href={s.href}>{s.value}</a> : s.value}</span>
+              <span class="muted">{s.label}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {waiting > 0 && (
+        <p class={`card ${styles.needsYou}`} role="status">
+          <Icon name="inbox" size={16} />
+          <span>
+            <strong>{waiting}</strong> thing{waiting === 1 ? '' : 's'} need{waiting === 1 ? 's' : ''} you in the{' '}
+            <a href="/inbox">Inbox</a>.
+          </span>
+        </p>
+      )}
       <section class={`card ${detail.detail}`} aria-labelledby="daemon-h">
         <h2 id="daemon-h" class={styles.title}>
           Daemon
         </h2>
-        {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {error && <ErrorBox message={error} onRetry={() => setRetries((n) => n + 1)} />}
+        {!data && !error && <Loading />}
         {data && (
           <dl class={detail.facts}>
             <dt>Status</dt>
@@ -150,7 +184,7 @@ function Overview() {
             <dt>Store</dt>
             <dd>
               <a href="/journal">
-                {data.memory?.events_count ?? 0} events · {data.memory?.memories_count ?? 0} memory · {data.memory?.workflows_count ?? 0} workflows
+                {num(data.memory?.events_count)} events · {num(data.memory?.memories_count)} memory · {num(data.memory?.workflows_count)} workflows
               </a>
             </dd>
           </dl>
@@ -247,7 +281,7 @@ function SessionsView({ id }: { id?: string }) {
           )}
         </ListHead>
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && shown.length === 0 && <p class="empty">No session matches.</p>}
         {shown.length > 0 && (
           <ul>
@@ -257,7 +291,7 @@ function SessionsView({ id }: { id?: string }) {
                   <span class={detail.badge}>{s.status}</span>
                   <span class={split.name}>{s.name || s.id}</span>
                   <span class={split.meta}>
-                    {[age(s.age_seconds), `${s.events ?? 0} events`, s.attached ? 'attached' : '', s.protected ? 'kept' : '']
+                    {[age(s.age_seconds), `${num(s.events)} events`, s.attached ? 'attached' : '', s.protected ? 'kept' : '']
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
@@ -289,7 +323,7 @@ function SessionDetail(props: { id: string; session?: Session; loaded: boolean; 
   const remove = async () => {
     const ok = await ask({
       title: `Delete ${s.name || s.id}?`,
-      message: `Its transcript, its ${s.events ?? 0} journal events, its notifications, tool state and jobs go. This cannot be undone. Ending a session instead keeps all of it.`,
+      message: `Its transcript, its ${num(s.events)} journal events, its notifications, tool state and jobs go. This cannot be undone. Ending a session instead keeps all of it.`,
       confirm: 'Delete',
       danger: true,
     });
@@ -334,7 +368,7 @@ function SessionDetail(props: { id: string; session?: Session; loaded: boolean; 
         <dt>Last active</dt>
         <dd>{age(s.age_seconds)}</dd>
         <dt>Journal</dt>
-        <dd>{s.events ?? 0} events</dd>
+        <dd>{num(s.events)} events</dd>
         <dt>Attached</dt>
         <dd>{s.attached ? 'yes' : 'no'}</dd>
         <dt>Retention</dt>
@@ -397,7 +431,7 @@ function Reflections() {
         </button>
       </form>
       {error && <p class="error">{error}</p>}
-      {!data && !error && <p class="muted">Loading…</p>}
+      {!data && !error && <Loading />}
       {data && data.items.length === 0 && <p class="empty">No reflections for {data.agent} yet.</p>}
       {data && data.items.length > 0 && (
         <ol class={styles.reflections}>
@@ -444,7 +478,7 @@ function DocsView({ kind, topic }: { kind: DocKind; topic?: string }) {
           )}
         </ListHead>
         {error && <p class="error">{error}</p>}
-        {!topics && !error && <p class="muted">Loading…</p>}
+        {!topics && !error && <Loading />}
         {topics && list.length === 0 && <p class="empty">No topic matches.</p>}
         {list.length > 0 && (
           <ul>
@@ -481,7 +515,7 @@ function Topic({ kind, topic, topics }: { kind: DocKind; topic: string; topics: 
   }, []);
   if (error) return <p class="card error">{error}</p>;
   if (data === null) return <p class="empty">No topic {topic}.</p>;
-  if (data === undefined) return <p class="card muted">Loading…</p>;
+  if (data === undefined) return <Loading />;
   return (
     <article class={`card ${styles.doc}`}>
       <a class={detail.back} href={`/system/${kind}`} aria-label="All topics">

@@ -11,6 +11,8 @@ import { actionsFor, byAttention, processState, type Process } from '../processe
 import { attentionEvents, loadAttention } from '../inbox';
 import { copyText } from '../clipboard';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
+import { ErrorBox } from '../components/ErrorBox';
 import { Blank } from '../components/Blank';
 import { Chat } from './Chat';
 import { ListHead, Split } from '../components/Split';
@@ -114,7 +116,7 @@ function ConversationPanel({
 }: {
   info: { id?: string; name?: string; role?: string; status?: string; plan_mode?: string; age_seconds?: number; events_count?: number } | null | undefined;
 }) {
-  if (!info) return <p class="muted">Loading…</p>;
+  if (!info) return <Loading />;
   return (
     <div class={detail.detail}>
       {info.plan_mode && info.plan_mode !== 'off' && (
@@ -243,6 +245,12 @@ function useSubAgents(board: { claimed_by?: string; posted_by?: string; source?:
   }, [board, events]);
 }
 
+/** Whether a picker entry matches the filter, by name or role/description. */
+function matchesPick(filter: string, name: string | undefined, extra?: string): boolean {
+  const f = filter.trim().toLowerCase();
+  return !f || `${name ?? ''} ${extra ?? ''}`.toLowerCase().includes(f);
+}
+
 function Roster({
   current,
   currentIsProcess,
@@ -258,7 +266,9 @@ function Roster({
 }) {
   const { route } = useLocation();
   const [created, setCreated] = useState(0);
+  const [retries, setRetries] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [pickFilter, setPickFilter] = useState('');
   const [error, setError] = useState<string | null>(null);
   // The role a new agent runs as (adr/orchestrator-board.md §2.5); default
   // orchestrator. Chosen in the pop-up the Run agent button opens.
@@ -270,14 +280,17 @@ function Roster({
   const picker = useRef<HTMLDialogElement>(null);
   // Row-level tools: a text filter, type chips, and per-row actions.
   const [filter, setFilter] = useState('');
-  const [chip, setChip] = useState<'all' | 'conversation' | 'process' | 'goal'>('all');
+  const [chip, setChip] = useState<'all' | 'conversation' | 'process' | 'goal' | 'attention'>('all');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const renameDialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = picker.current;
     if (!d) return;
-    if (picking && !d.open) d.showModal();
+    if (picking && !d.open) {
+      setPickFilter('');
+      d.showModal();
+    }
     else if (!picking && d.open) d.close();
   }, [picking]);
   useEffect(() => {
@@ -303,7 +316,7 @@ function Roster({
       );
     },
     ['turn_start', 'turn_end', 'session_created'],
-    `${created}:${reloadKey}`,
+    `${created}:${reloadKey}:${retries}`,
   );
   const procs = useLive(
     async () => {
@@ -314,6 +327,7 @@ function Roster({
       return { list: byAttention(list.data ?? []), max: status.max_running };
     },
     processEvents,
+    `procs:${retries}`,
   );
   // A goal is its pursue process: the goal attaches to that process's row.
   const goals = useLive(
@@ -435,6 +449,7 @@ function Roster({
   const textOk = (r: Row) => !f || r.name.toLowerCase().includes(f) || r.meta.toLowerCase().includes(f) || r.id.toLowerCase().includes(f);
   const chipOk = (r: Row) =>
     chip === 'all' ||
+    (chip === 'attention' && (!!r.questions || !!r.caps)) ||
     (chip === 'conversation' && (r.type === 'conversation' || r.type === 'sub-agent')) ||
     (chip === 'process' && r.type === 'process') ||
     (chip === 'goal' && r.type === 'goal');
@@ -498,8 +513,17 @@ function Roster({
     };
   });
 
+  const chipCounts = rows.reduce((m, r) => {
+    m.set('all', (m.get('all') ?? 0) + 1);
+    if (r.questions || r.caps) m.set('attention', (m.get('attention') ?? 0) + 1);
+    if (r.type === 'conversation' || r.type === 'sub-agent') m.set('conversation', (m.get('conversation') ?? 0) + 1);
+    if (r.type === 'process') m.set('process', (m.get('process') ?? 0) + 1);
+    if (r.type === 'goal') m.set('goal', (m.get('goal') ?? 0) + 1);
+    return m;
+  }, new Map<string, number>());
   const chips: [typeof chip, string][] = [
     ['all', 'All'],
+    ['attention', 'Needs you'],
     ['conversation', 'Conversations'],
     ['process', 'Processes'],
     ['goal', 'Goals'],
@@ -526,13 +550,14 @@ function Roster({
         {chips.map(([v, label]) => (
           <button key={v} type="button" class={styles.chip} aria-pressed={chip === v} onClick={() => setChip(v)}>
             {label}
+            <span class={styles.chipCount}>{chipCounts.get(v) ?? 0}</span>
           </button>
         ))}
       </div>
-      {error && <p class="error">{error}</p>}
-      {loadError && <p class="error">{loadError}</p>}
-      {procs.error && <p class="error">{procs.error}</p>}
-      {!data && !procs.data && !loadError && !procs.error && <p class="muted">Loading…</p>}
+      {error && <ErrorBox message={error} />}
+      {loadError && <ErrorBox message={loadError} onRetry={() => setRetries((n) => n + 1)} />}
+      {procs.error && <ErrorBox message={procs.error} onRetry={() => setRetries((n) => n + 1)} />}
+      {!data && !procs.data && !loadError && !procs.error && <Loading />}
       {data && procs.data && rows.length === 0 && (
         <p class="empty">
           No agents yet. Start one, or <a href="/builder/agents">author one in the Builder</a>.
@@ -667,12 +692,20 @@ function Roster({
       >
         <div class={styles.dialogBox}>
           <h2 id="new-agent-title">Run agent</h2>
-          {(storedAgents ?? []).filter((a) => a.status === 'active').length > 0 && (
+          <input
+            class="input"
+            type="search"
+            aria-label="Filter agents and roles"
+            placeholder="Filter agents and roles"
+            value={pickFilter}
+            onInput={(e) => setPickFilter(e.currentTarget.value)}
+          />
+          {(storedAgents ?? []).filter((a) => a.status === 'active' && matchesPick(pickFilter, a.definition.name, a.definition.role)).length > 0 && (
             <>
               <p class="muted">Your agents, authored in the Builder.</p>
               <div class={styles.roles} role="radiogroup" aria-label="Your agents">
                 {(storedAgents ?? [])
-                  .filter((a) => a.status === 'active')
+                  .filter((a) => a.status === 'active' && matchesPick(pickFilter, a.definition.name, a.definition.role))
                   .map((a) => (
                     <button
                       key={a.id}
@@ -697,7 +730,9 @@ function Roster({
           )}
           <p class="muted">Or pick a role for an ad-hoc agent.</p>
           <div class={styles.roles} role="radiogroup" aria-label="Role">
-            {(roles ?? [{ name: 'orchestrator' }]).map((r) => (
+            {(roles ?? [{ name: 'orchestrator' }])
+              .filter((r) => matchesPick(pickFilter, r.name, r.description))
+              .map((r) => (
               <button
                 key={r.name}
                 type="button"
@@ -714,6 +749,11 @@ function Roster({
               </button>
             ))}
           </div>
+          {pickFilter.trim() !== '' &&
+            (storedAgents ?? []).filter((a) => a.status === 'active' && matchesPick(pickFilter, a.definition.name, a.definition.role)).length === 0 &&
+            (roles ?? []).filter((r) => matchesPick(pickFilter, r.name, r.description)).length === 0 && (
+              <p class="empty">No agent or role matches.</p>
+            )}
           <div class={styles.dialogActions}>
             <button type="button" class="buttonSecondary" onClick={() => setPicking(false)}>
               Cancel

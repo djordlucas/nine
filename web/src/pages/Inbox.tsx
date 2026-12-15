@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { api, errorMessage, get } from '../api/client';
 import { ago } from '../format';
@@ -5,6 +6,8 @@ import { attentionEvents, loadAttention, scopeOf, type CapabilityRequest, type G
 import { shortId } from '../journal';
 import { useLive } from '../live';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
+import { ErrorBox } from '../components/ErrorBox';
 import detail from '../components/Detail.module.css';
 import styles from './Inbox.module.css';
 import { Icon } from '../components/Icon';
@@ -15,10 +18,23 @@ import { Icon } from '../components/Icon';
  * notifications, and the capabilities in force.
  */
 export function Inbox() {
-  const { data, error } = useLive(loadAttention, attentionEvents);
+  const [retries, setRetries] = useState(0);
+  const { data, error } = useLive(loadAttention, attentionEvents, retries);
+  const reqs = data?.requests.length ?? 0;
+  const qs = data?.questions.length ?? 0;
   return (
     <div class={styles.inbox}>
-      {error && <p class="card error">{error}</p>}
+      {error && <ErrorBox message={error} onRetry={() => setRetries((n) => n + 1)} />}
+      {data && (reqs + qs) > 0 && (
+        <p class={`card ${styles.summary}`} role="status">
+          <Icon name="inbox" size={16} />
+          <span>
+            {reqs > 0 && <strong>{reqs} capability request{reqs === 1 ? '' : 's'}</strong>}
+            {reqs > 0 && qs > 0 && ' and '}
+            {qs > 0 && <strong>{qs} question{qs === 1 ? '' : 's'}</strong>} waiting for you below.
+          </span>
+        </p>
+      )}
       <Requests requests={data?.requests} />
       <Questions data={data} />
       <Notifications />
@@ -33,7 +49,7 @@ function Requests({ requests }: { requests?: CapabilityRequest[] }) {
       <h2 id="requests-h" class={styles.title}>
         Capability requests {requests && requests.length > 0 && <span class={styles.count}>{requests.length}</span>}
       </h2>
-      {!requests && <p class="muted">Loading…</p>}
+      {!requests && <Loading />}
       {requests && requests.length === 0 && <p class="empty">No request is waiting.</p>}
       {requests && requests.length > 0 && (
         <ul class={styles.items}>
@@ -101,7 +117,7 @@ function Questions({ data }: { data: Awaited<ReturnType<typeof loadAttention>> |
       <h2 id="questions-h" class={styles.title}>
         Questions {qs && qs.length > 0 && <span class={styles.count}>{qs.length}</span>}
       </h2>
-      {!qs && <p class="muted">Loading…</p>}
+      {!qs && <Loading />}
       {qs && qs.length === 0 && <p class="empty">No conversation is waiting for an answer.</p>}
       {qs && qs.length > 0 && (
         <ul class={styles.items}>
@@ -110,7 +126,10 @@ function Questions({ data }: { data: Awaited<ReturnType<typeof loadAttention>> |
               <p class={styles.what}>{q.question}</p>
               {q.options && q.options.length > 0 && <p class="muted">Options: {q.options.join(' · ')}</p>}
               <p class={`muted ${styles.meta}`}>
-                asked {ago(q.created_at)}, expires {new Date(q.expires_at).toLocaleTimeString()}
+                asked {ago(q.created_at)},{' '}
+                <span class={expiresIn(q.expires_at).urgent ? styles.expiring : undefined}>
+                  expires {expiresIn(q.expires_at).text}
+                </span>
               </p>
               <div class={detail.actions}>
                 <a class={`${detail.action} ${detail.secondary} ${styles.linkButton}`} href={`/conversations/${q.agent_id}`}>
@@ -169,24 +188,31 @@ function Notifications() {
           Unseen only
         </button>
       </div>
-      {error && <p class="error">{error}</p>}
-      {!data && !error && <p class="muted">Loading…</p>}
+      {error && <ErrorBox message={error} onRetry={() => setMarked((n) => n + 1)} />}
+      {!data && !error && <Loading />}
       {data && data.length === 0 && <p class="empty">No notifications.</p>}
       {data && data.length > 0 && shown.length === 0 && <p class="empty">No notification matches.</p>}
       {shown.length > 0 && (
         <ul class={styles.notes}>
-          {shown.map((n) => (
-            <li key={n.id} class={n.seen ? undefined : styles.unseen}>
-              <span class={styles.note}>{n.message}</span>
-              <span class={`muted ${styles.meta}`}>
-                {n.agent_id && (
-                  <>
-                    <a href={`/conversations/${n.agent_id}`}>{shortId(n.agent_id)}</a> ·{' '}
-                  </>
-                )}
-                {ago(n.created_at)}
-              </span>
-            </li>
+          {groupByDay(shown).map((g) => (
+            <Fragment key={g.key}>
+              <li class={styles.dayHeader} aria-hidden="true">
+                {g.label}
+              </li>
+              {g.items.map((n) => (
+                <li key={n.id} class={n.seen ? undefined : styles.unseen}>
+                  <span class={styles.note}>{n.message}</span>
+                  <span class={`muted ${styles.meta}`}>
+                    {n.agent_id && (
+                      <>
+                        <a href={`/conversations/${n.agent_id}`}>{shortId(n.agent_id)}</a> ·{' '}
+                      </>
+                    )}
+                    {ago(n.created_at)}
+                  </span>
+                </li>
+              ))}
+            </Fragment>
           ))}
         </ul>
       )}
@@ -221,7 +247,7 @@ function Grants({ grants }: { grants?: Grant[] }) {
       </h2>
       <p class="muted">What the tools Nine writes may use. Only grants you approved can be revoked here.</p>
       {error && <p class="error">{error}</p>}
-      {!grants && <p class="muted">Loading…</p>}
+      {!grants && <Loading />}
       {grants && grants.length === 0 && <p class="muted">None.</p>}
       {grants && grants.length > 0 && (
         <ul class={styles.notes}>
@@ -242,4 +268,52 @@ function Grants({ grants }: { grants?: Grant[] }) {
       )}
     </section>
   );
+}
+
+/**
+ * When a question expires, relative to now: "in 5 min", "in 2 h", or
+ * "expired". Urgent under ten minutes, when the asking agent is close to
+ * timing out.
+ */
+function expiresIn(iso: string | undefined, now = Date.now()): { text: string; urgent: boolean } {
+  if (!iso) return { text: 'soon', urgent: false };
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return { text: 'soon', urgent: false };
+  const s = Math.round((t - now) / 1000);
+  if (s <= 0) return { text: 'expired', urgent: true };
+  if (s < 3600) return { text: `in ${Math.max(1, Math.floor(s / 60))} min`, urgent: s < 600 };
+  return { text: `in ${Math.floor(s / 3600)} h`, urgent: false };
+}
+
+type Notification = { id?: string; message?: string; agent_id?: string; created_at?: string; seen?: boolean };
+
+type DayGroup = { key: string; label: string; items: Notification[] };
+
+/** The shown notifications in day buckets, newest day first (the list is sorted). */
+function groupByDay(list: Notification[]): DayGroup[] {
+  const groups: DayGroup[] = [];
+  for (const n of list) {
+    const d = new Date(n.created_at ?? '');
+    const key = Number.isNaN(d.getTime()) ? 'unknown' : d.toDateString();
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.items.push(n);
+    else groups.push({ key, label: dayLabel(d), items: [n] });
+  }
+  return groups;
+}
+
+/** A bucket's heading: Today, Yesterday, else the weekday and date. */
+function dayLabel(d: Date): string {
+  if (Number.isNaN(d.getTime())) return 'Unknown date';
+  const now = new Date();
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((startOf(now) - startOf(d)) / 86400000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return d.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
+  });
 }

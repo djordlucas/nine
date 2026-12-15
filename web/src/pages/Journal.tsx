@@ -37,6 +37,7 @@ export function Journal() {
   const queryAgent = typeof query.agent === 'string' ? query.agent : '';
   const [agent, setAgent] = useState(queryAgent);
   useEffect(() => setAgent(queryAgent), [queryAgent]);
+  const [text, setText] = useState('');
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState<number | null>(null);
 
@@ -69,8 +70,21 @@ export function Journal() {
 
   const shown = useMemo(() => {
     const a = agent.trim();
-    return events.filter((e) => (!kind || eventKind(e.type) === kind) && (!a || e.agent_id.startsWith(a)));
-  }, [events, kind, agent]);
+    const t = text.trim().toLowerCase();
+    return events.filter(
+      (e) =>
+        (!kind || eventKind(e.type) === kind) &&
+        (!a || e.agent_id.startsWith(a)) &&
+        (!t || e.type.toLowerCase().includes(t) || e.agent_id.toLowerCase().includes(t) || summarize(e).toLowerCase().includes(t)),
+    );
+  }, [events, kind, agent, text]);
+
+  const filtered = kind !== '' || agent.trim() !== '' || text.trim() !== '';
+  const clear = () => {
+    setKind('');
+    setAgent('');
+    setText('');
+  };
 
   return (
     <div class={styles.page}>
@@ -95,6 +109,21 @@ export function Journal() {
             onInput={(e) => setAgent((e.target as HTMLInputElement).value)}
           />
         </label>
+        <label class={styles.field}>
+          <span>Search</span>
+          <input
+            class="input"
+            type="search"
+            placeholder="text in the summary"
+            value={text}
+            onInput={(e) => setText((e.target as HTMLInputElement).value)}
+          />
+        </label>
+        {filtered && (
+          <button type="button" class="buttonSecondary" onClick={clear}>
+            Clear filters
+          </button>
+        )}
         <button
           type="button"
           class={`button ${styles.pause}`}

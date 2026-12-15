@@ -1,14 +1,16 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
 import { api, errorMessage, get, type Schemas } from '../api/client';
 import { useLive } from '../live';
 import { asText, cell, crumbs, dirHref, fieldValue, fileHref, join, MAX_EDIT_BYTES, parent, version } from '../data';
 import { bytes } from '../system';
-import { ago } from '../format';
+import { ago, num } from '../format';
 import type { IconName } from '../sections';
 import { Toggle } from '../components/Toggle';
 import { Area } from '../components/Area';
 import { ask } from '../components/Confirm';
+import { Loading } from '../components/Loading';
+import { ErrorBox } from '../components/ErrorBox';
 import { ListHead, Split } from '../components/Split';
 import split from '../components/Split.module.css';
 import detail from '../components/Detail.module.css';
@@ -75,6 +77,7 @@ const kindOf = (e: { name: string; dir?: boolean }): Exclude<Kind, 'all'> =>
   e.dir ? 'dir' : /\.(db|sqlite3?|db3)$/i.test(e.name) ? 'db' : 'file';
 
 const isImage = (name: string) => /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(name);
+const isMarkdown = (name: string) => /\.md$/i.test(name);
 
 function Files({ dir, file }: { dir: string; file?: string }) {
   const { route } = useLocation();
@@ -84,11 +87,13 @@ function Files({ dir, file }: { dir: string; file?: string }) {
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState<Kind>('all');
   const [sort, setSort] = useState<Sort>('name');
+  const [dragging, setDragging] = useState(false);
   const reload = () => setChanged((n) => n + 1);
+  const [retries, setRetries] = useState(0);
   const { data, error: loadError } = useLive(
     async () => get(api.GET('/workspace/files', { params: { query: { path: dir } } }), 'the directory'),
     [],
-    `${dir}#${changed}`,
+    `${dir}#${changed}#${retries}`,
   );
 
   const put = async (path: string, body: Blob | string, ifVersion?: string) => {
@@ -175,7 +180,22 @@ function Files({ dir, file }: { dir: string; file?: string }) {
   for (const e of all) counts[kindOf(e)]++;
 
   return (
-    <section class={styles.browser} aria-label="Files">
+    <section
+      class={`${styles.browser} ${dragging ? styles.dragging : ''}`}
+      aria-label="Files"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        void upload(e.dataTransfer?.files ?? null).then(() => reload());
+      }}
+    >
       <div class={styles.toolbar}>
         <ol class={styles.crumbs} aria-label="Directory">
           {crumbs(dir).map((c) => (
@@ -250,8 +270,14 @@ function Files({ dir, file }: { dir: string; file?: string }) {
         </label>
       </div>
 
-      {(error || loadError) && <p class="error">{error || loadError}</p>}
-      {!data && !loadError && <p class="muted">Loading…</p>}
+      {dragging && (
+        <div class={styles.dropHint} aria-hidden="true">
+          <Icon name="upload" size={28} />
+          <span>Drop files to upload into {dir === '' ? 'the workspace root' : dir}</span>
+        </div>
+      )}
+      {(error || loadError) && <ErrorBox message={error || loadError || 'Could not load this directory.'} onRetry={() => setRetries((n) => n + 1)} />}
+      {!data && !loadError && <Loading />}
       {data && data.entries.length === 0 && <p class="empty">This directory is empty.</p>}
       {data && all.length > 0 && shown.length === 0 && <p class="muted">Nothing here matches.</p>}
       {shown.length > 0 && (
@@ -283,6 +309,10 @@ interface Loaded {
   size: number;
   version?: string;
   modified: string | null;
+  /** Object URL for a binary preview (images); revoked on unmount/reload. */
+  previewUrl?: string;
+  /** True when only the head of the file was decoded (too large to edit). */
+  truncated?: boolean;
 }
 
 function FileDetail(props: {
@@ -302,22 +332,33 @@ function FileDetail(props: {
     if (r.response.status === 404) return 'missing';
     if (r.data === undefined) throw new Error(errorMessage(r.error, `Could not read ${path}.`));
     const buf = r.data as unknown as ArrayBuffer;
+    const name = path.split('/').pop() ?? '';
+    // Over the edit cap, still decode the head so the file can be read.
+    const head = buf.byteLength > MAX_EDIT_BYTES ? buf.slice(0, MAX_EDIT_BYTES) : buf;
     return {
-      text: asText(buf),
+      text: asText(head),
+      truncated: buf.byteLength > MAX_EDIT_BYTES,
       size: buf.byteLength,
       version: version(r.response.headers.get('ETag')),
       modified: r.response.headers.get('Last-Modified'),
+      previewUrl: isImage(name) ? URL.createObjectURL(new Blob([buf])) : undefined,
     };
   }, []);
+  // Revoke the preview URL when the file view changes or unmounts.
+  useEffect(() => () => {
+    if (loaded && loaded !== 'missing' && loaded.previewUrl) URL.revokeObjectURL(loaded.previewUrl);
+  }, [loaded]);
   const file = saved ?? loaded;
-  const name = path.split('/').pop();
+  const name = path.split('/').pop() ?? '';
+  const [mode, setMode] = useState<'edit' | 'preview'>('edit');
+  const canPreview = file !== null && file !== 'missing' && (file.previewUrl !== undefined || (file.text !== null && isMarkdown(name)));
   const download = `/api/v1/workspace/file?path=${encodeURIComponent(path)}&download=true`;
 
   if (loadError) return <p class="card error">{loadError}</p>;
   if (file === 'missing') return <p class="empty">No file {path}.</p>;
-  if (file === null) return <p class="card muted">Loading…</p>;
+  if (file === null) return <Loading />;
 
-  const dirty = draft !== null && draft !== file.text;
+  const dirty = !file.truncated && draft !== null && draft !== file.text;
   const save = async () => {
     if (draft === null) return;
     setBusy(true);
@@ -364,10 +405,27 @@ function FileDetail(props: {
           </span>
         </div>
         <div class={detail.actions}>
-          {file.text !== null && (
-            <button type="button" class={`${detail.action} ${detail.primary}`} disabled={busy || !dirty} onClick={() => void save()}>
-              Save
-            </button>
+          {canPreview && file.text !== null && (
+            <div class={styles.viewToggle} role="group" aria-label="View">
+              <button type="button" class={styles.viewButton} aria-pressed={mode === 'edit'} onClick={() => setMode('edit')}>
+                Edit
+              </button>
+              <button type="button" class={styles.viewButton} aria-pressed={mode === 'preview'} onClick={() => setMode('preview')}>
+                Preview
+              </button>
+            </div>
+          )}
+          {file.text !== null && !file.truncated && mode === 'edit' && (
+            <>
+              {dirty && (
+                <span class="muted" role="status">
+                  Unsaved changes
+                </span>
+              )}
+              <button type="button" class={`${detail.action} ${detail.primary}`} disabled={busy || !dirty} onClick={() => void save()} title="Save (Ctrl/⌘+S)">
+                Save
+              </button>
+            </>
           )}
           <a class={`${detail.action} ${detail.iconAction} ${styles.linkButton}`} href={download} download={name} aria-label="Download" title="Download">
             <Icon name="download" size={16} />
@@ -384,20 +442,42 @@ function FileDetail(props: {
         </p>
       )}
       {notice && <p class={detail.notice}>{notice}</p>}
-      {file.text !== null ? (
-        <Area
-          class={styles.editor}
-          aria-label={`Contents of ${name}`}
-          spellcheck={false}
-          value={draft ?? file.text}
-          onInput={(e) => setDraft(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === 's') {
-              e.preventDefault();
-              if (dirty && !busy) void save();
-            }
-          }}
-        />
+      {file.previewUrl ? (
+        <figure class={styles.imagePreview}>
+          <img src={file.previewUrl} alt={name} />
+          <figcaption class="muted">
+            {name} · {bytes(file.size)} — images are previewed, not edited here. Upload a new version from its directory to
+            replace it.
+          </figcaption>
+        </figure>
+      ) : file.text !== null ? (
+        file.truncated ? (
+          <div class={`card ${styles.preview}`} aria-label={`First part of ${name}`}>
+            <p class="muted">
+              Showing the first {bytes(MAX_EDIT_BYTES)} of {bytes(file.size)} — too large to edit here. Download it to see the
+              rest.
+            </p>
+            <pre class={styles.headPreview}>{file.text}</pre>
+          </div>
+        ) : mode === 'preview' ? (
+          <div class={`card ${styles.preview}`} aria-label={`Preview of ${name}`}>
+            <Markdown text={draft ?? file.text} />
+          </div>
+        ) : (
+          <Area
+            class={styles.editor}
+            aria-label={`Contents of ${name}`}
+            spellcheck={false}
+            value={draft ?? file.text}
+            onInput={(e) => setDraft(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+                e.preventDefault();
+                if (dirty && !busy) void save();
+              }
+            }}
+          />
+        )
       ) : (
         <p class="muted">
           {file.size > MAX_EDIT_BYTES ? `Over ${bytes(MAX_EDIT_BYTES)}, too large to edit here.` : 'Not a text file.'} Download it
@@ -416,32 +496,38 @@ function tableHref(name: string): string {
 
 function Database({ table }: { table?: string }) {
   const [changed, setChanged] = useState(0);
+  const [filter, setFilter] = useState('');
   const { data, error } = useLive(
     async () => (await get(api.GET('/database/tables'), 'the tables')).tables,
     ['sql_write'],
     changed,
   );
+  const f = filter.trim().toLowerCase();
+  const shown = (data ?? []).filter((t) => !f || t.name.toLowerCase().includes(f));
   return (
     <Split name="tables" noun="tables" open={!!table}>
       <nav class={split.list} aria-label="Tables">
         <ListHead>
-          <p class={split.heading}>
-            <span>Tables and views</span>
-            {data && <span>{data.length}</span>}
-          </p>
+          <input class="input" type="search" aria-label="Filter tables" placeholder="Filter tables" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} />
+          {data && (
+            <span class="muted">
+              {shown.length} of {data.length}
+            </span>
+          )}
         </ListHead>
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && data.length === 0 && <p class="empty">No tables yet. Processes create them; so can the SQL view.</p>}
-        {data && data.length > 0 && (
+        {data && data.length > 0 && shown.length === 0 && <p class="empty">No table matches.</p>}
+        {shown.length > 0 && (
           <ul>
-            {data.map((t) => (
+            {shown.map((t) => (
               <li key={t.name}>
                 <a href={tableHref(t.name)} class={split.row} aria-current={t.name === table ? 'page' : undefined}>
                   <span class={detail.badge}>{t.kind}</span>
                   <span class={split.name}>{t.name}</span>
                   <span class={split.meta}>
-                    {t.rows} rows · {t.columns.length} columns
+                    {num(t.rows)} rows · {num(t.columns.length)} columns
                   </span>
                 </a>
               </li>
@@ -454,7 +540,7 @@ function Database({ table }: { table?: string }) {
           data ? (
             <TableDetail key={table} table={data.find((t) => t.name === table)} name={table} onChanged={() => setChanged((n) => n + 1)} />
           ) : (
-            <p class="card muted">Loading…</p>
+            <Loading />
           )
         ) : (
           <p class="empty">
@@ -519,7 +605,7 @@ function TableDetail({ table, name, onChanged }: { table?: Table; name: string; 
       )}
       {editing && <RowForm key={editing.rowid ?? 'new'} table={table} editing={editing} onDone={done} onCancel={() => setEditing(null)} />}
       {error && <p class="error">{error}</p>}
-      {!data && !error && <p class="muted">Loading…</p>}
+      {!data && !error && <Loading />}
       {data && (
         <>
           <Grid
@@ -774,7 +860,7 @@ function SelfModel() {
         memory writes change it; it is read-only here.
       </p>
       {error && <p class="error">{error}</p>}
-      {!data && !error && <p class="muted">Loading…</p>}
+      {!data && !error && <Loading />}
       {data && data.length === 0 && <p class="empty">Nothing yet. The first start seeds an identity, and reflection adds to it.</p>}
       {data?.map((e) => (
         <section key={e.key} class={styles.selfKey} aria-label={e.key}>
@@ -811,7 +897,7 @@ function Memory({ memoryKey }: { memoryKey?: string }) {
           />
         </ListHead>
         {error && <p class="error">{error}</p>}
-        {!data && !error && <p class="muted">Loading…</p>}
+        {!data && !error && <Loading />}
         {data && shown.length === 0 && <p class="empty">{data.length ? 'No key matches.' : 'Nothing in memory yet.'}</p>}
         {shown.length > 0 && (
           <ul>
@@ -856,7 +942,7 @@ function MemoryValue({ memoryKey }: { memoryKey: string }) {
   );
   if (error) return <p class="card error">{error}</p>;
   if (data === null) return <p class="empty">No key {memoryKey}. It may have been deleted.</p>;
-  if (!data) return <p class="card muted">Loading…</p>;
+  if (!data) return <Loading />;
   return (
     <article class={`card ${detail.detail}`}>
       <header class={detail.head}>
