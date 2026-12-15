@@ -1108,14 +1108,15 @@
   right: var(--space-4);
   bottom: calc(var(--tabbar) + 96px);
   z-index: 3;
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--edge);
-  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-radius: 50%;
   background: var(--surface);
-  color: var(--text);
+  color: var(--accent);
+  box-shadow: var(--shadow-md);
   cursor: pointer;
   box-shadow: var(--shadow-md);
 }
