@@ -898,6 +898,24 @@
     flex: 1 1 100%;
     justify-content: flex-end;
   }
+
+  /* On a phone the bar's buttons are round icon buttons; the labels stay in
+     the aria-label and tooltip. */
+  .msgRow .actions .think,
+  .msgRow .actions .stop,
+  .msgRow .actions .send {
+    font-size: 0;
+    gap: 0;
+    width: 38px;
+    min-height: 38px;
+    padding: 0;
+    justify-content: center;
+    border-radius: var(--radius-full);
+  }
+
+  .msgRow .actions .send {
+    background: var(--accent);
+  }
 }
 
 /* The model's reasoning: a quiet inset panel, open while it streams, with an
