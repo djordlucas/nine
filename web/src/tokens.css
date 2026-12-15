@@ -185,6 +185,7 @@ select {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
   border-radius: var(--radius);
+  box-shadow: var(--ring);
 }
 
 /* One motion rule for every interactive element; reduced motion opts out. */
