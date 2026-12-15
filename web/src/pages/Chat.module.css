@@ -644,6 +644,12 @@
   box-shadow: var(--shadow-md);
 }
 
+/* The bar lights up when the field inside it has focus. */
+.msgRow:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--ring), var(--shadow-md);
+}
+
 /* The field inside the bar is bare; the bar is the field's chrome. */
 .msgRow .input {
   flex: 1;
