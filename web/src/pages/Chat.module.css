@@ -125,12 +125,13 @@
 .bubble {
   min-width: 0;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid transparent;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   border-radius: var(--radius-lg) var(--radius-lg) 6px var(--radius-lg);
-  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
   color: var(--text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  box-shadow: var(--shadow-sm);
 }
 
 .bubble[data-pending] {
@@ -280,6 +281,17 @@
   justify-content: flex-end;
   gap: 2px;
   max-width: min(85%, 660px);
+}
+
+.userMain {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.userMain .replyMeta {
+  padding-right: var(--space-2);
 }
 
 .copy {

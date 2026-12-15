@@ -623,13 +623,18 @@ function ItemView({
     case 'user':
       return (
         <div class={styles.userRow}>
-          <div class={styles.bubble} data-pending={item.pending || undefined}>
-            {item.text}
-            {item.ts && (
-              <time class={styles.ts} dateTime={item.ts} title={new Date(item.ts).toLocaleString()}>
-                {ago(item.ts)}
-              </time>
-            )}
+          <div class={styles.userMain}>
+            <div class={styles.replyMeta}>
+              <strong>You</strong>
+              {item.ts && (
+                <time class={styles.ts} dateTime={item.ts} title={new Date(item.ts).toLocaleString()}>
+                  {ago(item.ts)}
+                </time>
+              )}
+            </div>
+            <div class={styles.bubble} data-pending={item.pending || undefined}>
+              {item.text}
+            </div>
           </div>
           <div class={styles.side}>
             <CopyMd text={item.text} what="your message" />
