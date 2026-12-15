@@ -343,6 +343,37 @@
   cursor: pointer;
 }
 
+/* The call's state as a dot: accent while running (pulsing), ok when done. */
+.toolDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: tool-pulse 1.1s ease-in-out infinite;
+}
+
+.toolDot[data-done] {
+  background: var(--ok);
+  animation: none;
+}
+
+@keyframes tool-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolDot {
+    animation: none;
+  }
+}
+
 .toolBox .pre {
   background: var(--surface);
   border: 1px solid var(--border);

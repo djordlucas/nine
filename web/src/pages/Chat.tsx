@@ -675,6 +675,7 @@ function ItemView({
       return (
         <details class={styles.toolBox}>
           <summary>
+            <span class={styles.toolDot} data-done={item.done ? 'true' : undefined} aria-hidden="true" />
             <span class={styles.toolName}>{item.name}</span>
             <span class="muted">
               {item.done ? 'done' : 'running…'}
