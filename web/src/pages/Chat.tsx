@@ -310,7 +310,8 @@ export function Chat({ id, onRenamed, readOnly }: { id: string; onRenamed?: () =
               }}
             />
           )}
-          <span class="muted">
+          <span class={styles.sockState} data-state={reaped ? 'done' : sock} role="status">
+            <span class={styles.sockDot} aria-hidden="true" />
             {[info?.role, reaped ? 'finished' : sock === 'open' ? '' : sock === 'connecting' ? 'connecting…' : 'reconnecting…'].filter(Boolean).join(' · ')}
           </span>
         </div>
