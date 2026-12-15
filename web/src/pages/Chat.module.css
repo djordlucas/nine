@@ -370,27 +370,63 @@
   font-size: var(--text-sm);
 }
 
-/* A tool call, boxed like a message; its summary opens it. */
+/* A tool call as a slim bar: dot, mono name, status, chevron; the payload opens
+   under it, inset. */
 .toolBox {
   min-width: 0;
   max-width: 100%;
   padding: 0 var(--space-3);
-  background: color-mix(in srgb, var(--text) 4%, var(--surface));
+  background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius);
 }
 
 .toolBox[open] {
   max-width: 100%;
-  padding-bottom: var(--space-1);
+  padding-bottom: var(--space-2);
+  background: var(--surface);
 }
 
 .toolBox summary {
   display: flex;
   gap: var(--space-2);
   align-items: center;
-  min-height: 36px;
+  min-height: 38px;
   cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius);
+}
+
+.toolBox summary::-webkit-details-marker {
+  display: none;
+}
+
+.toolBox summary::after {
+  content: '';
+  margin-left: auto;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--text-2);
+  border-bottom: 1.5px solid var(--text-2);
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+
+.toolBox[open] summary::after {
+  transform: rotate(225deg);
+}
+
+.toolBox summary:hover {
+  background: var(--surface-2);
+}
+
+.toolBox[open] summary:hover {
+  background: var(--surface-2);
+}
+
+.toolName {
+  font-family: var(--mono);
+  font-size: var(--text-sm);
 }
 
 /* The call's state as a dot: accent while running (pulsing), ok when done. */
