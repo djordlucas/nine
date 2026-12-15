@@ -131,13 +131,39 @@
   white-space: nowrap;
 }
 
-/* Kinds, as on the dashboard: plain, and red for what needs attention. */
+/* The event's kind as a colored chip: attention red, llm accent, tool ok,
+   process warn, the rest quiet. */
 .type {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
   color: var(--text-2);
+  font-size: var(--text-xs);
 }
 
 .attention {
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
   color: var(--danger);
+}
+
+.llm {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  color: var(--accent);
+}
+
+.tool {
+  background: color-mix(in srgb, var(--ok) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--ok) 30%, var(--border));
+  color: var(--ok);
+}
+
+.process {
+  background: color-mix(in srgb, var(--warn) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--warn) 30%, var(--border));
+  color: var(--warn);
 }
 
 .detail {
