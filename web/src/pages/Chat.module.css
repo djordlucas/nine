@@ -121,13 +121,14 @@
   justify-content: flex-end;
 }
 
+/* The operator's message is the one solid accent block in the timeline. */
 .bubble {
   min-width: 0;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid transparent;
+  border: 1px solid var(--accent-strong);
   border-radius: var(--radius-lg) var(--radius-lg) 6px var(--radius-lg);
-  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-  color: var(--text);
+  background: var(--accent);
+  color: var(--accent-text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -222,6 +223,7 @@
   padding: var(--space-2) var(--space-3);
   background: color-mix(in srgb, var(--text) 4%, var(--surface));
   border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
   border-radius: var(--radius-lg);
 }
 
@@ -464,16 +466,16 @@
   gap: var(--space-2);
 }
 
-/* The message box and the bar under it stay at the bottom of the view. */
+/* The message box and the bar under it stay at the bottom of the view. The
+   bar itself is bare; the composer is the floating card on top of it. */
 .footer {
   position: sticky;
   bottom: 0;
   z-index: 1;
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3) 0;
-  background: var(--surface);
-  border-top: 1px solid var(--border);
+  padding: var(--space-2) 0 var(--space-3);
+  background: linear-gradient(180deg, transparent, var(--bg) 40%);
 }
 
 /* Grid items shrink with the column instead of overflowing it: the entry's
@@ -482,9 +484,16 @@
   min-width: 0;
 }
 
+/* The composer is a floating card: surface, hairline edge, soft shadow, so it
+   reads as a bar that sits over the conversation rather than a page footer. */
 .composer {
   display: grid;
   gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
 }
 
 .composer .error {
@@ -497,9 +506,9 @@
   max-height: 200px;
   /* One 22px line, centred in the 44px box: 10 + 22 + 10 + the border. */
   padding: 10px var(--space-3);
-  border: 1px solid var(--edge);
+  border: 1px solid transparent;
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--surface-2);
   resize: none;
   /* The text wraps, so the box never scrolls sideways; it scrolls down only
      past its 200px, which grow() in Chat.tsx turns on. */

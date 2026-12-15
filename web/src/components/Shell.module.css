@@ -368,3 +368,68 @@
 .skipLink:focus-visible {
   transform: none;
 }
+
+/* Desktop: a true left sidebar, full height — brand at the top, the sections
+   as a vertical list, the controls pinned at the bottom. The phone keeps the
+   top header and bottom tab bar (the max-width block above). */
+@media (min-width: 768px) {
+  .shell {
+    grid-template-columns: 236px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .rail {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    height: 100%;
+    padding: var(--space-5) var(--space-3);
+    border-bottom: none;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .brand {
+    height: 40px;
+    margin: 0 0 var(--space-4) var(--space-1);
+  }
+
+  .railLink {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius);
+  }
+
+  .railFoot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    margin-left: 0;
+    margin-top: auto;
+    padding: var(--space-3) 0 0;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+
+  .railFoot .control {
+    width: 100%;
+    min-height: 36px;
+    padding: 0 var(--space-3);
+  }
+
+  /* The wide rail has room for the controls' labels after all. */
+  .rail .control .controlText {
+    display: inline;
+  }
+
+  .main {
+    max-width: 1120px;
+    padding: 0 var(--space-6);
+  }
+
+  .header {
+    padding: var(--space-6) 0 var(--space-4);
+  }
+}

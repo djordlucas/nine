@@ -81,7 +81,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
   gap: 2px var(--space-2);
-  padding: 6px var(--space-2);
+  padding: 9px var(--space-3);
   border-radius: var(--radius);
   color: inherit;
   font-size: var(--text-sm);
@@ -95,6 +95,7 @@
 .row[aria-current='page'] {
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   color: var(--text);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 /* On the tinted selected row the secondary line stays muted. */
