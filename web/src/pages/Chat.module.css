@@ -121,14 +121,14 @@
   justify-content: flex-end;
 }
 
-/* The operator's message is the one solid accent block in the timeline. */
+/* The operator's message: a filled bubble, the one accent block in the timeline. */
 .bubble {
   min-width: 0;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--accent-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-lg) var(--radius-lg) 6px var(--radius-lg);
-  background: var(--accent);
-  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  color: var(--text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -484,16 +484,11 @@
   min-width: 0;
 }
 
-/* The composer is a floating card: surface, hairline edge, soft shadow, so it
-   reads as a bar that sits over the conversation rather than a page footer. */
+/* The composer's row is the floating bar: a pill card holding the field and
+   the actions, sitting over the conversation rather than a page footer. */
 .composer {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-2);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
 }
 
 .composer .error {
@@ -522,6 +517,60 @@
    Plan) and the session details sit on the row below it. */
 .msgRow {
   position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-md);
+}
+
+/* The field inside the bar is bare; the bar is the field's chrome. */
+.msgRow .input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+.msgRow .input:focus {
+  border-color: transparent;
+  box-shadow: none;
+  background: none;
+}
+
+/* The bar's actions sit inline at its right end. */
+.msgRow .actions {
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Send is the round accent button at the end of the bar. */
+.send {
+  border-radius: var(--radius-full);
+  min-height: 38px;
+  padding: 0 var(--space-3);
+}
+
+/* Nine's avatar beside each reply. */
+.avatar {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-top: 2px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+  font-size: 13px;
+  box-shadow: var(--shadow-accent);
 }
 
 /* The native caret is hidden; the custom one is positioned over the box from

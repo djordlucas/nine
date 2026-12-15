@@ -1,34 +1,32 @@
 /* Design tokens (adr/web-ui.md §7). Components use these, never raw values.
-   Dark mode follows the system unless data-theme on <html> overrides it.
-   v4: warm paper editorial — cream page, serif display headings (Fraunces),
-   deep green accent, tactile buttons with a bottom edge, warm shadows.
+   v5: dark-first console — Nine defaults to a near-black cockpit with a blue
+   accent; light is the override (data-theme='light', or system on a light OS).
+   Sans throughout, tight headings, hairline borders, flat elevated cards.
    The variable names are the contract; only the values changed. */
 :root {
-  --bg: #f6f1e6;
-  --surface: #fffdf6;
-  --surface-2: #efe8d7;
-  --border: #e2d9c2;
+  --bg: #0a0c11;
+  --surface: #12151d;
+  --surface-2: #1a1f2b;
+  --border: #242c3d;
   --edge: var(--border);
-  /* Ink stays for the word mark and the skip link; the call to action is the
-     accent now. */
-  --ink: #26211a;
-  --ink-text: #f6f1e6;
-  --text: #26211a;
-  --text-2: #71684f;
-  --accent: #1d6b4a;
-  --accent-strong: #14503a;
-  --accent-text: #f6f1e6;
-  --ok: #1a7f4b;
-  --warn: #9a6206;
-  --danger: #b3261e;
+  --ink: #e8ebf3;
+  --ink-text: #0a0c11;
+  --text: #e8ebf3;
+  --text-2: #8b93a7;
+  --accent: #5b8cff;
+  --accent-strong: #3d6fe8;
+  --accent-text: #ffffff;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --danger: #f87171;
   --focus: var(--accent);
-  --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
-  --syntax-key: #8a3fb8;
-  --syntax-string: #1a6e35;
-  --syntax-number: #a05204;
-  --syntax-literal: #b01e63;
-  --syntax-keyword: #1d6b4a;
-  --syntax-comment: #8d8471;
+  --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent);
+  --syntax-key: #c4b5fd;
+  --syntax-string: #86efac;
+  --syntax-number: #fcd34d;
+  --syntax-literal: #f9a8d4;
+  --syntax-keyword: #93c5fd;
+  --syntax-comment: #64748b;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -37,92 +35,93 @@
   --space-5: 24px;
   --space-6: 32px;
 
-  --radius: 10px;
-  --radius-lg: 14px;
+  --radius: 8px;
+  --radius-lg: 12px;
   --radius-full: 999px;
-  --shadow-sm: 0 1px 2px rgb(66 54 25 / 0.06), 0 4px 14px -8px rgb(66 54 25 / 0.12);
-  --shadow-md: 0 1px 2px rgb(66 54 25 / 0.07), 0 14px 34px -14px rgb(66 54 25 / 0.2);
-  --shadow-lg: 0 2px 6px rgb(66 54 25 / 0.08), 0 26px 50px -18px rgb(66 54 25 / 0.28);
-  --shadow-accent: 0 1px 2px rgb(20 80 58 / 0.35), 0 8px 18px -8px rgb(20 80 58 / 0.45);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.55);
+  --shadow-lg: 0 4px 8px rgb(0 0 0 / 0.45), 0 24px 48px -16px rgb(0 0 0 / 0.65);
+  --shadow-accent: 0 1px 2px rgb(61 111 232 / 0.4), 0 6px 16px -6px rgb(91 140 255 / 0.45);
   --touch: 44px;
 
   --font: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Fraunces Variable', 'Iowan Old Style', Palatino, Georgia, serif;
+  --font-display: var(--font);
   --mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
   --text-2xs: 11px;
   --text-xs: 12px;
   --text-sm: 13px;
   --text-md: 14px;
   --text-lg: 16px;
-  --text-xl: 21px;
-  --text-2xl: 28px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
 
-  --tabbar: 62px;
+  --tabbar: 60px;
+  color-scheme: dark;
+}
+
+/* Light is the override: chosen explicitly, or system on a light OS. */
+:root[data-theme='light'] {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-2: #eceff5;
+  --border: #e2e7f0;
+  --edge: var(--border);
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 14px -8px rgb(15 23 42 / 0.1);
+  --shadow-md: 0 1px 2px rgb(15 23 42 / 0.06), 0 12px 32px -12px rgb(15 23 42 / 0.16);
+  --shadow-lg: 0 2px 6px rgb(15 23 42 / 0.07), 0 24px 48px -16px rgb(15 23 42 / 0.22);
+  --shadow-accent: 0 1px 2px rgb(37 99 235 / 0.3), 0 6px 16px -6px rgb(37 99 235 / 0.4);
+  --ink: #0f172a;
+  --ink-text: #ffffff;
+  --text: #0f172a;
+  --text-2: #5b6577;
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-text: #ffffff;
+  --ok: #059669;
+  --warn: #b45309;
+  --danger: #dc2626;
+  --focus: var(--accent);
+  --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+  --syntax-key: #7c3aed;
+  --syntax-string: #15803d;
+  --syntax-number: #b45309;
+  --syntax-literal: #be185d;
+  --syntax-keyword: #2563eb;
+  --syntax-comment: #94a3b8;
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #14110a;
-    --surface: #1e1a11;
-    --surface-2: #2a2517;
-    --border: #3a3322;
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    --bg: #f4f6fa;
+    --surface: #ffffff;
+    --surface-2: #eceff5;
+    --border: #e2e7f0;
     --edge: var(--border);
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.45), 0 4px 14px -8px rgb(0 0 0 / 0.55);
-    --shadow-md: 0 1px 2px rgb(0 0 0 / 0.5), 0 14px 34px -14px rgb(0 0 0 / 0.65);
-    --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.55), 0 26px 50px -18px rgb(0 0 0 / 0.75);
-    --shadow-accent: 0 1px 2px rgb(124 201 162 / 0.25), 0 8px 18px -8px rgb(124 201 162 / 0.35);
-    --ink: #f2ecdc;
-    --ink-text: #14110a;
-    --text: #f2ecdc;
-    --text-2: #a89d80;
-    --accent: #7cc9a2;
-    --accent-strong: #96d9b6;
-    --accent-text: #10130c;
-    --ok: #4fbf87;
-    --warn: #e0a83f;
-    --danger: #ef7a70;
+    --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05), 0 4px 14px -8px rgb(15 23 42 / 0.1);
+    --shadow-md: 0 1px 2px rgb(15 23 42 / 0.06), 0 12px 32px -12px rgb(15 23 42 / 0.16);
+    --shadow-lg: 0 2px 6px rgb(15 23 42 / 0.07), 0 24px 48px -16px rgb(15 23 42 / 0.22);
+    --shadow-accent: 0 1px 2px rgb(37 99 235 / 0.3), 0 6px 16px -6px rgb(37 99 235 / 0.4);
+    --ink: #0f172a;
+    --ink-text: #ffffff;
+    --text: #0f172a;
+    --text-2: #5b6577;
+    --accent: #2563eb;
+    --accent-strong: #1d4ed8;
+    --accent-text: #ffffff;
+    --ok: #059669;
+    --warn: #b45309;
+    --danger: #dc2626;
     --focus: var(--accent);
-    --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent);
-    --syntax-key: #d3a6ff;
-    --syntax-string: #8fd8a8;
-    --syntax-number: #f0b96a;
-    --syntax-literal: #f492bd;
-    --syntax-keyword: #8fd0ae;
-    --syntax-comment: #8d8471;
-    color-scheme: dark;
+    --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+    --syntax-key: #7c3aed;
+    --syntax-string: #15803d;
+    --syntax-number: #b45309;
+    --syntax-literal: #be185d;
+    --syntax-keyword: #2563eb;
+    --syntax-comment: #94a3b8;
+    color-scheme: light;
   }
-}
-
-:root[data-theme='dark'] {
-  --bg: #14110a;
-  --surface: #1e1a11;
-  --surface-2: #2a2517;
-  --border: #3a3322;
-  --edge: var(--border);
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.45), 0 4px 14px -8px rgb(0 0 0 / 0.55);
-  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.5), 0 14px 34px -14px rgb(0 0 0 / 0.65);
-  --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.55), 0 26px 50px -18px rgb(0 0 0 / 0.75);
-  --shadow-accent: 0 1px 2px rgb(124 201 162 / 0.25), 0 8px 18px -8px rgb(124 201 162 / 0.35);
-  --ink: #f2ecdc;
-  --ink-text: #14110a;
-  --text: #f2ecdc;
-  --text-2: #a89d80;
-  --accent: #7cc9a2;
-  --accent-strong: #96d9b6;
-  --accent-text: #10130c;
-  --ok: #4fbf87;
-  --warn: #e0a83f;
-  --danger: #ef7a70;
-  --focus: var(--accent);
-  --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent);
-  --syntax-key: #d3a6ff;
-  --syntax-string: #8fd8a8;
-  --syntax-number: #f0b96a;
-  --syntax-literal: #f492bd;
-  --syntax-keyword: #8fd0ae;
-  --syntax-comment: #8d8471;
-  color-scheme: dark;
 }
 
 *,
@@ -171,7 +170,7 @@ a {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 button,
@@ -209,20 +208,18 @@ select {
   }
 }
 
-/* Display type for headings and the word mark; body text stays Inter. */
 h1,
 h2,
 h3 {
-  font-family: var(--font-display);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 650;
   margin: 0;
 }
 
-/* One rule for type: text is in --font, headings in --font-display; --mono is
-   only for code, JSON, TOML and identifiers. These elements would otherwise
-   take the browser's own monospace, a third face. */
+/* One rule for type: text is in --font, headings included; --mono is only
+   for code, JSON, TOML and identifiers. These elements would otherwise take
+   the browser's own monospace, a third face. */
 code,
 kbd,
 pre,
@@ -235,29 +232,27 @@ samp {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: var(--space-5);
+  padding: var(--space-4);
 }
 
-/* On a desktop a card sits a step above the tinted page. */
+/* On a desktop a card sits a step above the page. */
 @media (min-width: 768px) {
   .card {
     box-shadow: var(--shadow-sm);
   }
 }
 
-/* The primary call to action is the accent, with a darker bottom edge that
-   gives it a pressed, tactile feel. inline-flex so an <a> styled as a button
-   renders exactly like a <button>. */
+/* The primary call to action is the accent, flat with a soft glow.
+   inline-flex so an <a> styled as a button renders exactly like a <button>. */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--touch);
-  padding: 0 var(--space-5);
-  border: 1px solid var(--accent-strong);
-  border-bottom-width: 3px;
-  border-radius: var(--radius-full);
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   background: var(--accent);
   box-shadow: var(--shadow-accent);
   color: var(--accent-text);
@@ -274,35 +269,32 @@ samp {
 }
 
 .button:hover:not(:disabled) {
-  filter: brightness(1.06);
+  background: var(--accent-strong);
+  filter: none;
 }
 
 .button:active:not(:disabled) {
-  transform: translateY(2px);
-  border-bottom-width: 1px;
-  filter: brightness(0.98);
+  transform: translateY(1px);
 }
 
 .button:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: default;
   box-shadow: none;
 }
 
-/* The button's quieter kinds: secondary is a paper field with an edge,
+/* The button's quieter kinds: secondary is a filled field with an edge,
    ghost is bare until hovered, danger is a soft warning tint that fills on
    hover. Only the primary call to action carries the accent. */
 .buttonSecondary {
-  background: var(--surface);
+  background: var(--surface-2);
   border-color: var(--edge);
-  border-bottom-width: 1px;
   color: var(--text);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 .buttonSecondary:hover:not(:disabled) {
-  background: var(--surface-2);
-  border-color: color-mix(in srgb, var(--text-2) 35%, var(--border));
+  background: var(--border);
   filter: none;
   opacity: 1;
 }
@@ -322,9 +314,8 @@ samp {
 }
 
 .buttonDanger {
-  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
   border-color: color-mix(in srgb, var(--danger) 35%, transparent);
-  border-bottom-width: 1px;
   color: var(--danger);
   box-shadow: none;
 }
@@ -332,13 +323,13 @@ samp {
 .buttonDanger:hover:not(:disabled) {
   background: var(--danger);
   border-color: var(--danger);
-  color: #fffdf6;
+  color: #ffffff;
   filter: none;
   opacity: 1;
 }
 
-/* Fields are filled, not outlined: a quiet block that turns into a surface
-   with an accent ring on focus. */
+/* Fields are filled, not outlined: a quiet block that takes the accent ring
+   on focus. */
 .input {
   min-height: var(--touch);
   width: 100%;
@@ -381,7 +372,6 @@ samp {
   text-align: center;
   border: 1.5px dashed var(--border);
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--surface) 55%, transparent);
   color: var(--text-2);
   font-size: var(--text-sm);
 }

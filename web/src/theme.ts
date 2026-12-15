@@ -8,11 +8,12 @@ const KEY = 'nine.theme';
 function stored(): Theme {
   try {
     const v = localStorage.getItem(KEY);
-    if (v === 'light' || v === 'dark') return v;
+    if (v === 'light' || v === 'system') return v;
   } catch {
     // Storage can be unavailable (private mode, blocked site data).
   }
-  return 'system';
+  // Dark first: Nine is a console, and the dark theme is the default look.
+  return 'dark';
 }
 
 export const theme = signal<Theme>(stored());
@@ -30,5 +31,5 @@ effect(() => {
 });
 
 export function cycleTheme() {
-  theme.value = theme.value === 'system' ? 'light' : theme.value === 'light' ? 'dark' : 'system';
+  theme.value = theme.value === 'dark' ? 'light' : theme.value === 'light' ? 'system' : 'dark';
 }

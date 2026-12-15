@@ -639,6 +639,9 @@ function ItemView({
     case 'reply':
       return (
         <div class={styles.reply}>
+          <span class={styles.avatar} aria-hidden="true">
+            9
+          </span>
           <div class={styles.replyBody}>
             {item.ts && (
               <time class={styles.ts} dateTime={item.ts} title={new Date(item.ts).toLocaleString()}>
@@ -960,50 +963,50 @@ function Composer({
           <span ref={marker} />
         </div>
         <div ref={caretEl} class={styles.caret} aria-hidden="true" />
-      </div>
-      <div class={styles.actions}>
-        <button
-          type="button"
-          class={styles.think}
-          disabled={attaching}
-          aria-label="Attach a file"
-          title="Attach a file: it is uploaded to the workspace and named in your message"
-          onClick={() => fileInput.current?.click()}
-        >
-          <Icon name="filePlus" size={16} /> {attaching ? 'Uploading…' : 'Attach'}
-        </button>
-        <input
-          ref={fileInput}
-          type="file"
-          multiple
-          aria-label="Attach files"
-          style={{ display: 'none' }}
-          onChange={(e) => {
-            void attach(e.currentTarget.files);
-            e.currentTarget.value = '';
-          }}
-        />
-        {busy && (
-          <button type="button" class={`button ${styles.press} ${styles.stop} ${styles.actionBtn}`} onClick={onCancel}>
-            <Icon name="stop" size={16} /> Stop
+        <div class={styles.actions}>
+          <button
+            type="button"
+            class={styles.think}
+            disabled={attaching}
+            aria-label="Attach a file"
+            title="Attach a file: it is uploaded to the workspace and named in your message"
+            onClick={() => fileInput.current?.click()}
+          >
+            <Icon name="filePlus" size={16} /> {attaching ? 'Uploading…' : 'Attach'}
           </button>
-        )}
-        <button type="submit" class={`button ${styles.actionBtn}`} disabled={!text.trim() && attachments.length === 0}>
-          <Icon name="send" size={16} /> Send
-        </button>
-        <button
-          type="button"
-          class={styles.think}
-          aria-pressed={think}
-          aria-label="Think"
-          title={think ? 'Think: on for the next message' : 'Think: reason before answering the next message'}
-          onClick={() => setThink(!think)}
-        >
-          Think
-        </button>
-        {planMode && <PlanButton id={id} mode={planMode} onChange={onPlanMode} onError={setError} />}
-        {trailing && <div class={styles.session}>{trailing}</div>}
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            aria-label="Attach files"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              void attach(e.currentTarget.files);
+              e.currentTarget.value = '';
+            }}
+          />
+          {busy && (
+            <button type="button" class={`button ${styles.press} ${styles.stop} ${styles.actionBtn}`} onClick={onCancel}>
+              <Icon name="stop" size={16} /> Stop
+            </button>
+          )}
+          <button
+            type="button"
+            class={styles.think}
+            aria-pressed={think}
+            aria-label="Think"
+            title={think ? 'Think: on for the next message' : 'Think: reason before answering the next message'}
+            onClick={() => setThink(!think)}
+          >
+            Think
+          </button>
+          {planMode && <PlanButton id={id} mode={planMode} onChange={onPlanMode} onError={setError} />}
+          <button type="submit" class={`button ${styles.actionBtn} ${styles.send}`} disabled={!text.trim() && attachments.length === 0}>
+            <Icon name="send" size={16} /> Send
+          </button>
+        </div>
       </div>
+      {trailing && <div class={styles.session}>{trailing}</div>}
     </form>
   );
 }
