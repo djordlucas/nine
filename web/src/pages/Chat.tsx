@@ -734,7 +734,8 @@ function ItemView({
       return (
         <details class={styles.thinkingBox} open={!item.done}>
           <summary>
-            {item.done ? 'Reasoning' : 'Reasoning…'}
+            <span class={styles.thinkLabel}>Reasoning</span>
+            {!item.done && <span class={styles.thinkDots} aria-hidden="true"><i /><i /><i /></span>}
             {item.step > 0 && <span class="muted"> · call {item.step}</span>}
           </summary>
           <p class={styles.thinkingText}>{item.text}</p>

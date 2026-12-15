@@ -894,17 +894,73 @@
   }
 }
 
-/* The model's reasoning: a quiet box, italic and muted, open while it streams. */
+/* The model's reasoning: a quiet inset panel, open while it streams, with an
+   uppercase label and bouncing dots until the call moves on. */
 .thinkingBox {
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   padding: var(--space-2) var(--space-3);
+  background: var(--surface-2);
   color: var(--text-2);
   font-size: var(--text-sm);
 }
 
 .thinkingBox summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   cursor: pointer;
+  list-style: none;
+}
+
+.thinkingBox summary::-webkit-details-marker {
+  display: none;
+}
+
+.thinkLabel {
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.thinkDots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.thinkDots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: think-bounce 1s ease-in-out infinite;
+}
+
+.thinkDots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.thinkDots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes think-bounce {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thinkDots i {
+    animation: none;
+  }
 }
 
 .thinkingText {
