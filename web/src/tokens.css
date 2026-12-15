@@ -1,34 +1,34 @@
 /* Design tokens (adr/web-ui.md §7). Components use these, never raw values.
    Dark mode follows the system unless data-theme on <html> overrides it.
-   v3: a fresh system — indigo accent with a gradient primary action, filled
-   fields, translucent blurred chrome, soft layered shadows, roomier radii.
+   v4: warm paper editorial — cream page, serif display headings (Fraunces),
+   deep green accent, tactile buttons with a bottom edge, warm shadows.
    The variable names are the contract; only the values changed. */
 :root {
-  --bg: #f3f4fa;
-  --surface: #ffffff;
-  --surface-2: #eceef6;
-  --border: #e2e4f0;
+  --bg: #f6f1e6;
+  --surface: #fffdf6;
+  --surface-2: #efe8d7;
+  --border: #e2d9c2;
   --edge: var(--border);
   /* Ink stays for the word mark and the skip link; the call to action is the
      accent now. */
-  --ink: #16181f;
-  --ink-text: #ffffff;
-  --text: #171923;
-  --text-2: #626a7c;
-  --accent: #5b5bf0;
-  --accent-strong: #4747e8;
-  --accent-text: #ffffff;
-  --ok: #12855c;
-  --warn: #b45309;
-  --danger: #dc2626;
+  --ink: #26211a;
+  --ink-text: #f6f1e6;
+  --text: #26211a;
+  --text-2: #71684f;
+  --accent: #1d6b4a;
+  --accent-strong: #14503a;
+  --accent-text: #f6f1e6;
+  --ok: #1a7f4b;
+  --warn: #9a6206;
+  --danger: #b3261e;
   --focus: var(--accent);
-  --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
-  --syntax-key: #7a3fd1;
-  --syntax-string: #17803d;
-  --syntax-number: #b35900;
-  --syntax-literal: #c0266d;
-  --syntax-keyword: #4f46e5;
-  --syntax-comment: #8a8f9c;
+  --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
+  --syntax-key: #8a3fb8;
+  --syntax-string: #1a6e35;
+  --syntax-number: #a05204;
+  --syntax-literal: #b01e63;
+  --syntax-keyword: #1d6b4a;
+  --syntax-comment: #8d8471;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -38,23 +38,24 @@
   --space-6: 32px;
 
   --radius: 10px;
-  --radius-lg: 16px;
+  --radius-lg: 14px;
   --radius-full: 999px;
-  --shadow-sm: 0 1px 2px rgb(23 25 35 / 0.04), 0 4px 16px -8px rgb(23 25 35 / 0.08);
-  --shadow-md: 0 1px 2px rgb(23 25 35 / 0.05), 0 12px 32px -12px rgb(23 25 35 / 0.14);
-  --shadow-lg: 0 2px 6px rgb(23 25 35 / 0.06), 0 24px 48px -16px rgb(23 25 35 / 0.2);
-  --shadow-accent: 0 1px 2px rgb(91 91 240 / 0.35), 0 8px 20px -8px rgb(91 91 240 / 0.55);
+  --shadow-sm: 0 1px 2px rgb(66 54 25 / 0.06), 0 4px 14px -8px rgb(66 54 25 / 0.12);
+  --shadow-md: 0 1px 2px rgb(66 54 25 / 0.07), 0 14px 34px -14px rgb(66 54 25 / 0.2);
+  --shadow-lg: 0 2px 6px rgb(66 54 25 / 0.08), 0 26px 50px -18px rgb(66 54 25 / 0.28);
+  --shadow-accent: 0 1px 2px rgb(20 80 58 / 0.35), 0 8px 18px -8px rgb(20 80 58 / 0.45);
   --touch: 44px;
 
   --font: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fraunces Variable', 'Iowan Old Style', Palatino, Georgia, serif;
   --mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
   --text-2xs: 11px;
   --text-xs: 12px;
   --text-sm: 13px;
   --text-md: 14px;
   --text-lg: 16px;
-  --text-xl: 20px;
-  --text-2xl: 26px;
+  --text-xl: 21px;
+  --text-2xl: 28px;
 
   --tabbar: 62px;
   color-scheme: light;
@@ -62,65 +63,65 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #0c0e14;
-    --surface: #141722;
-    --surface-2: #1c2030;
-    --border: #262b3d;
+    --bg: #14110a;
+    --surface: #1e1a11;
+    --surface-2: #2a2517;
+    --border: #3a3322;
     --edge: var(--border);
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px -8px rgb(0 0 0 / 0.5);
-    --shadow-md: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -12px rgb(0 0 0 / 0.6);
-    --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.5), 0 24px 48px -16px rgb(0 0 0 / 0.7);
-    --shadow-accent: 0 1px 2px rgb(139 141 255 / 0.3), 0 8px 20px -8px rgb(139 141 255 / 0.4);
-    --ink: #eceef6;
-    --ink-text: #0c0e14;
-    --text: #e9ebf4;
-    --text-2: #9aa1b6;
-    --accent: #8b8dff;
-    --accent-strong: #a3a5ff;
-    --accent-text: #10121c;
-    --ok: #3ecf8e;
-    --warn: #f5b544;
-    --danger: #f26d6d;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.45), 0 4px 14px -8px rgb(0 0 0 / 0.55);
+    --shadow-md: 0 1px 2px rgb(0 0 0 / 0.5), 0 14px 34px -14px rgb(0 0 0 / 0.65);
+    --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.55), 0 26px 50px -18px rgb(0 0 0 / 0.75);
+    --shadow-accent: 0 1px 2px rgb(124 201 162 / 0.25), 0 8px 18px -8px rgb(124 201 162 / 0.35);
+    --ink: #f2ecdc;
+    --ink-text: #14110a;
+    --text: #f2ecdc;
+    --text-2: #a89d80;
+    --accent: #7cc9a2;
+    --accent-strong: #96d9b6;
+    --accent-text: #10130c;
+    --ok: #4fbf87;
+    --warn: #e0a83f;
+    --danger: #ef7a70;
     --focus: var(--accent);
-    --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent);
-    --syntax-key: #c3a6ff;
-    --syntax-string: #7fd8a0;
-    --syntax-number: #f2b35e;
-    --syntax-literal: #f58fc0;
-    --syntax-keyword: #8fadff;
-    --syntax-comment: #7d8494;
+    --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent);
+    --syntax-key: #d3a6ff;
+    --syntax-string: #8fd8a8;
+    --syntax-number: #f0b96a;
+    --syntax-literal: #f492bd;
+    --syntax-keyword: #8fd0ae;
+    --syntax-comment: #8d8471;
     color-scheme: dark;
   }
 }
 
 :root[data-theme='dark'] {
-  --bg: #0c0e14;
-  --surface: #141722;
-  --surface-2: #1c2030;
-  --border: #262b3d;
+  --bg: #14110a;
+  --surface: #1e1a11;
+  --surface-2: #2a2517;
+  --border: #3a3322;
   --edge: var(--border);
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px -8px rgb(0 0 0 / 0.5);
-  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -12px rgb(0 0 0 / 0.6);
-  --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.5), 0 24px 48px -16px rgb(0 0 0 / 0.7);
-  --shadow-accent: 0 1px 2px rgb(139 141 255 / 0.3), 0 8px 20px -8px rgb(139 141 255 / 0.4);
-  --ink: #eceef6;
-  --ink-text: #0c0e14;
-  --text: #e9ebf4;
-  --text-2: #9aa1b6;
-  --accent: #8b8dff;
-  --accent-strong: #a3a5ff;
-  --accent-text: #10121c;
-  --ok: #3ecf8e;
-  --warn: #f5b544;
-  --danger: #f26d6d;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.45), 0 4px 14px -8px rgb(0 0 0 / 0.55);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.5), 0 14px 34px -14px rgb(0 0 0 / 0.65);
+  --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.55), 0 26px 50px -18px rgb(0 0 0 / 0.75);
+  --shadow-accent: 0 1px 2px rgb(124 201 162 / 0.25), 0 8px 18px -8px rgb(124 201 162 / 0.35);
+  --ink: #f2ecdc;
+  --ink-text: #14110a;
+  --text: #f2ecdc;
+  --text-2: #a89d80;
+  --accent: #7cc9a2;
+  --accent-strong: #96d9b6;
+  --accent-text: #10130c;
+  --ok: #4fbf87;
+  --warn: #e0a83f;
+  --danger: #ef7a70;
   --focus: var(--accent);
-  --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent);
-  --syntax-key: #c3a6ff;
-  --syntax-string: #7fd8a0;
-  --syntax-number: #f2b35e;
-  --syntax-literal: #f58fc0;
-  --syntax-keyword: #8fadff;
-  --syntax-comment: #7d8494;
+  --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent);
+  --syntax-key: #d3a6ff;
+  --syntax-string: #8fd8a8;
+  --syntax-number: #f0b96a;
+  --syntax-literal: #f492bd;
+  --syntax-keyword: #8fd0ae;
+  --syntax-comment: #8d8471;
   color-scheme: dark;
 }
 
@@ -170,7 +171,7 @@ a {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
 button,
@@ -208,18 +209,20 @@ select {
   }
 }
 
+/* Display type for headings and the word mark; body text stays Inter. */
 h1,
 h2,
 h3 {
-  line-height: 1.2;
-  letter-spacing: -0.025em;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   margin: 0;
 }
 
-/* One rule for type: text is in --font, headings included; --mono is only
-   for code, JSON, TOML and identifiers. These elements would otherwise take
-   the browser's own monospace, a third face. */
+/* One rule for type: text is in --font, headings in --font-display; --mono is
+   only for code, JSON, TOML and identifiers. These elements would otherwise
+   take the browser's own monospace, a third face. */
 code,
 kbd,
 pre,
@@ -242,8 +245,9 @@ samp {
   }
 }
 
-/* The primary call to action is the accent, with a soft accent glow under it.
-   inline-flex so an <a> styled as a button renders exactly like a <button>. */
+/* The primary call to action is the accent, with a darker bottom edge that
+   gives it a pressed, tactile feel. inline-flex so an <a> styled as a button
+   renders exactly like a <button>. */
 .button {
   display: inline-flex;
   align-items: center;
@@ -251,9 +255,10 @@ samp {
   gap: var(--space-2);
   min-height: var(--touch);
   padding: 0 var(--space-4);
-  border: 1px solid transparent;
+  border: 1px solid var(--accent-strong);
+  border-bottom-width: 3px;
   border-radius: var(--radius);
-  background: linear-gradient(180deg, var(--accent) 0%, var(--accent-strong) 100%);
+  background: var(--accent);
   box-shadow: var(--shadow-accent);
   color: var(--accent-text);
   font-weight: 600;
@@ -269,12 +274,13 @@ samp {
 }
 
 .button:hover:not(:disabled) {
-  filter: brightness(1.07);
+  filter: brightness(1.06);
 }
 
 .button:active:not(:disabled) {
-  transform: translateY(1px);
-  filter: brightness(0.97);
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+  filter: brightness(0.98);
 }
 
 .button:disabled {
@@ -283,19 +289,20 @@ samp {
   box-shadow: none;
 }
 
-/* The button's quieter kinds: secondary is a filled field with an edge,
+/* The button's quieter kinds: secondary is a paper field with an edge,
    ghost is bare until hovered, danger is a soft warning tint that fills on
    hover. Only the primary call to action carries the accent. */
 .buttonSecondary {
   background: var(--surface);
   border-color: var(--edge);
+  border-bottom-width: 1px;
   color: var(--text);
   box-shadow: var(--shadow-sm);
 }
 
 .buttonSecondary:hover:not(:disabled) {
   background: var(--surface-2);
-  border-color: color-mix(in srgb, var(--text-2) 30%, var(--border));
+  border-color: color-mix(in srgb, var(--text-2) 35%, var(--border));
   filter: none;
   opacity: 1;
 }
@@ -315,8 +322,9 @@ samp {
 }
 
 .buttonDanger {
-  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
-  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  border-bottom-width: 1px;
   color: var(--danger);
   box-shadow: none;
 }
@@ -324,7 +332,7 @@ samp {
 .buttonDanger:hover:not(:disabled) {
   background: var(--danger);
   border-color: var(--danger);
-  color: #ffffff;
+  color: #fffdf6;
   filter: none;
   opacity: 1;
 }

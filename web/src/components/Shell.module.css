@@ -28,19 +28,20 @@
   height: 36px;
   margin: 0 var(--space-3) 0 0;
   color: var(--text);
-  font-weight: 700;
-  font-size: 19px;
-  letter-spacing: -0.03em;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 23px;
+  letter-spacing: -0.01em;
   text-decoration: none;
 }
 
 .brand::before {
   content: '';
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
   border-radius: 4px;
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%);
-  box-shadow: var(--shadow-accent);
+  background: var(--accent);
+  border-bottom: 3px solid var(--accent-strong);
 }
 
 .railLink {

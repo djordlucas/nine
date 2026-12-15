@@ -19,7 +19,7 @@
 }
 
 .form h1 {
-  font-size: var(--text-xl);
+  font-size: var(--text-2xl);
 }
 
 .form p {
@@ -29,13 +29,16 @@
 .brand {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius);
-  background: var(--text);
-  color: var(--bg);
-  font-weight: 700;
-  font-size: var(--text-xl);
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--accent);
+  border-bottom: 4px solid var(--accent-strong);
+  color: var(--accent-text);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 26px;
+  box-shadow: var(--shadow-accent);
 }
 
 .label {
