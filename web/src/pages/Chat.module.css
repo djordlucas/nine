@@ -216,15 +216,26 @@
   max-width: min(85%, 640px);
 }
 
-/* Nine's reply in a box, like a user message and a tool call. */
+/* Nine's reply is flat, like a chat app: avatar, a meta line, then the text —
+   no box around the body. */
 .replyBody {
   flex: 1;
   min-width: 0;
-  padding: var(--space-2) var(--space-3);
-  background: color-mix(in srgb, var(--text) 4%, var(--surface));
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  border-radius: var(--radius-lg);
+  padding-top: 2px;
+}
+
+.replyMeta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-bottom: 2px;
+  font-size: var(--text-xs);
+  color: var(--text-2);
+}
+
+.replyMeta strong {
+  color: var(--text);
+  font-size: var(--text-sm);
 }
 
 /* The turn's inspector, a square under MD; it stays dark while its turn
@@ -591,12 +602,11 @@
 /* Nine's avatar beside each reply. */
 .avatar {
   flex: none;
-  width: 26px;
-  height: 26px;
-  margin-top: 2px;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
+  border-radius: 50%;
   background: var(--accent);
   color: var(--accent-text);
   font-weight: 700;
@@ -748,7 +758,6 @@
 
   /* A phone has no room beside a bubble: the message's buttons move under
      it, in a row, instead of a 18px column hugging its corner. */
-  .reply,
   .userRow {
     flex-direction: column;
   }

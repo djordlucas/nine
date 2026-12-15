@@ -643,11 +643,14 @@ function ItemView({
             9
           </span>
           <div class={styles.replyBody}>
-            {item.ts && (
-              <time class={styles.ts} dateTime={item.ts} title={new Date(item.ts).toLocaleString()}>
-                {ago(item.ts)}
-              </time>
-            )}
+            <div class={styles.replyMeta}>
+              <strong>Nine</strong>
+              {item.ts && (
+                <time class={styles.ts} dateTime={item.ts} title={new Date(item.ts).toLocaleString()}>
+                  {ago(item.ts)}
+                </time>
+              )}
+            </div>
             <Markdown text={item.text} class={styles.md} />
             {item.streaming && <span class={styles.caret} aria-hidden="true" />}
             {item.turn !== undefined && opened.has(item.turn) && (
