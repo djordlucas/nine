@@ -1312,7 +1312,7 @@ function GoalsView() {
           {goals.map((g) => (
             <li key={g.id} class={styles.goalRow}>
               <div class={styles.goalMain}>
-                <span class={`${detail.badge} ${g.status === 'active' ? '' : detail.failing}`}>{g.status ?? 'active'}</span>
+                <span class={`${styles.goalStatus} ${styles[`status_${g.status ?? 'active'}`] ?? ''}`}>{g.status ?? 'active'}</span>
                 <span class={styles.goalDesc}>{g.description}</span>
                 {g.schedule && <span class="muted">every {g.schedule}</span>}
                 {g.updated_at && <span class="muted">{ago(g.updated_at)}</span>}
