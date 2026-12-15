@@ -178,12 +178,14 @@ select {
 
 /* One motion rule for every interactive element; reduced motion opts out. */
 @media (prefers-reduced-motion: no-preference) {
+  body,
   a,
   button,
   input,
   select,
   textarea,
-  summary {
+  summary,
+  .card {
     transition:
       background-color 0.15s ease,
       border-color 0.15s ease,
