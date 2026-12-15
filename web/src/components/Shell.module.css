@@ -4,19 +4,22 @@
   height: 100%;
 }
 
-/* The top bar: brand, then the sections in a row, controls at the right. */
+/* The top bar: brand, then the sections in a row, controls at the right.
+   Translucent and blurred, so content scrolling under it stays readable. */
 .rail {
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
 }
 
-/* The name as a word, not a mark, with this instance's name beside it. */
+/* The name as a word with an accent mark, plus this instance's name. */
 .brand {
   display: flex;
   flex: none;
@@ -31,14 +34,23 @@
   text-decoration: none;
 }
 
+.brand::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%);
+  box-shadow: var(--shadow-accent);
+}
+
 .railLink {
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--space-2);
-  min-height: 36px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius);
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
   color: var(--text-2);
   text-decoration: none;
   white-space: nowrap;
@@ -50,7 +62,7 @@
 }
 
 .railLink[aria-current='page'] {
-  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   color: var(--accent);
   font-weight: 600;
 }
@@ -67,10 +79,10 @@
 }
 
 .control {
-  min-height: 32px;
+  min-height: 34px;
   padding: 0 var(--space-3);
   border: none;
-  border-radius: var(--radius);
+  border-radius: var(--radius-full);
   background: none;
   color: var(--text-2);
   text-align: left;
@@ -203,8 +215,11 @@
     display: flex;
     min-height: var(--tabbar);
     padding-bottom: env(safe-area-inset-bottom);
-    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(14px) saturate(1.4);
     border-top: 1px solid var(--border);
+    box-shadow: 0 -8px 24px -16px rgb(23 25 35 / 0.25);
   }
 
   /* Every section is a tab: they share the bar equally and shrink their
@@ -261,15 +276,16 @@
   }
 }
 
-/* The Inbox's count of what waits for the operator. */
+/* The Inbox's count of what waits for the operator: a danger pill, since it
+   asks for a decision. */
 .badge {
   min-width: 18px;
   padding: 0 5px;
   border-radius: var(--radius-full);
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--danger);
+  color: #ffffff;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 18px;
   text-align: center;
 }
@@ -278,10 +294,10 @@
   margin-left: auto;
 }
 
-/* The waiting count keeps its accent fill on the softer selected link. */
+/* The waiting count keeps its danger fill on the softer selected link. */
 [aria-current='page'] > .badge {
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--danger);
+  color: #ffffff;
 }
 
 @media (max-width: 767px) {

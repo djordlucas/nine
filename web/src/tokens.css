@@ -1,25 +1,28 @@
 /* Design tokens (adr/web-ui.md §7). Components use these, never raw values.
    Dark mode follows the system unless data-theme on <html> overrides it.
-   v2: Inter Variable, hairline borders, layered shadows, ink primary actions
-   with the accent reserved for interactive highlights. */
+   v3: a fresh system — indigo accent with a gradient primary action, filled
+   fields, translucent blurred chrome, soft layered shadows, roomier radii.
+   The variable names are the contract; only the values changed. */
 :root {
-  --bg: #f6f7f8;
+  --bg: #f3f4fa;
   --surface: #ffffff;
-  --surface-2: #eef0f3;
-  --border: #e4e6ea;
+  --surface-2: #eceef6;
+  --border: #e2e4f0;
   --edge: var(--border);
-  /* The primary call to action is ink, not accent: serious and quiet. */
-  --ink: #101319;
+  /* Ink stays for the word mark and the skip link; the call to action is the
+     accent now. */
+  --ink: #16181f;
   --ink-text: #ffffff;
-  --text: #101319;
-  --text-2: #5c6370;
-  --accent: #4f46e5;
+  --text: #171923;
+  --text-2: #626a7c;
+  --accent: #5b5bf0;
+  --accent-strong: #4747e8;
   --accent-text: #ffffff;
-  --ok: #178a4e;
+  --ok: #12855c;
   --warn: #b45309;
   --danger: #dc2626;
   --focus: var(--accent);
-  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
   --syntax-key: #7a3fd1;
   --syntax-string: #17803d;
   --syntax-number: #b35900;
@@ -34,12 +37,13 @@
   --space-5: 24px;
   --space-6: 32px;
 
-  --radius: 8px;
-  --radius-lg: 14px;
+  --radius: 10px;
+  --radius-lg: 16px;
   --radius-full: 999px;
-  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.05);
-  --shadow-md: 0 1px 2px rgb(16 24 40 / 0.04), 0 8px 24px -8px rgb(16 24 40 / 0.1);
-  --shadow-lg: 0 2px 4px rgb(16 24 40 / 0.05), 0 16px 40px -12px rgb(16 24 40 / 0.18);
+  --shadow-sm: 0 1px 2px rgb(23 25 35 / 0.04), 0 4px 16px -8px rgb(23 25 35 / 0.08);
+  --shadow-md: 0 1px 2px rgb(23 25 35 / 0.05), 0 12px 32px -12px rgb(23 25 35 / 0.14);
+  --shadow-lg: 0 2px 6px rgb(23 25 35 / 0.06), 0 24px 48px -16px rgb(23 25 35 / 0.2);
+  --shadow-accent: 0 1px 2px rgb(91 91 240 / 0.35), 0 8px 20px -8px rgb(91 91 240 / 0.55);
   --touch: 44px;
 
   --font: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -50,33 +54,35 @@
   --text-md: 14px;
   --text-lg: 16px;
   --text-xl: 20px;
-  --text-2xl: 24px;
+  --text-2xl: 26px;
 
-  --tabbar: 60px;
+  --tabbar: 62px;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #0b0c0f;
-    --surface: #14161b;
-    --surface-2: #1d2026;
-    --border: #262a32;
+    --bg: #0c0e14;
+    --surface: #141722;
+    --surface-2: #1c2030;
+    --border: #262b3d;
     --edge: var(--border);
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.5);
-    --shadow-md: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px -8px rgb(0 0 0 / 0.6);
-    --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.5), 0 16px 40px -12px rgb(0 0 0 / 0.7);
-    --ink: #eceef2;
-    --ink-text: #0e0f14;
-    --text: #e8eaee;
-    --text-2: #9aa1ad;
-    --accent: #818cf8;
-    --accent-text: #0e0f14;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px -8px rgb(0 0 0 / 0.5);
+    --shadow-md: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+    --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.5), 0 24px 48px -16px rgb(0 0 0 / 0.7);
+    --shadow-accent: 0 1px 2px rgb(139 141 255 / 0.3), 0 8px 20px -8px rgb(139 141 255 / 0.4);
+    --ink: #eceef6;
+    --ink-text: #0c0e14;
+    --text: #e9ebf4;
+    --text-2: #9aa1b6;
+    --accent: #8b8dff;
+    --accent-strong: #a3a5ff;
+    --accent-text: #10121c;
     --ok: #3ecf8e;
     --warn: #f5b544;
     --danger: #f26d6d;
     --focus: var(--accent);
-    --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+    --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent);
     --syntax-key: #c3a6ff;
     --syntax-string: #7fd8a0;
     --syntax-number: #f2b35e;
@@ -88,25 +94,27 @@
 }
 
 :root[data-theme='dark'] {
-  --bg: #0b0c0f;
-  --surface: #14161b;
-  --surface-2: #1d2026;
-  --border: #262a32;
+  --bg: #0c0e14;
+  --surface: #141722;
+  --surface-2: #1c2030;
+  --border: #262b3d;
   --edge: var(--border);
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.5);
-  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px -8px rgb(0 0 0 / 0.6);
-  --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.5), 0 16px 40px -12px rgb(0 0 0 / 0.7);
-  --ink: #eceef2;
-  --ink-text: #0e0f14;
-  --text: #e8eaee;
-  --text-2: #9aa1ad;
-  --accent: #818cf8;
-  --accent-text: #0e0f14;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px -8px rgb(0 0 0 / 0.5);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.5), 0 24px 48px -16px rgb(0 0 0 / 0.7);
+  --shadow-accent: 0 1px 2px rgb(139 141 255 / 0.3), 0 8px 20px -8px rgb(139 141 255 / 0.4);
+  --ink: #eceef6;
+  --ink-text: #0c0e14;
+  --text: #e9ebf4;
+  --text-2: #9aa1b6;
+  --accent: #8b8dff;
+  --accent-strong: #a3a5ff;
+  --accent-text: #10121c;
   --ok: #3ecf8e;
   --warn: #f5b544;
   --danger: #f26d6d;
   --focus: var(--accent);
-  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent);
   --syntax-key: #c3a6ff;
   --syntax-string: #7fd8a0;
   --syntax-number: #f2b35e;
@@ -157,10 +165,12 @@ body {
 
 a {
   color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 button,
@@ -174,6 +184,7 @@ select {
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+  border-radius: var(--radius);
 }
 
 /* One motion rule for every interactive element; reduced motion opts out. */
@@ -187,21 +198,22 @@ select {
   summary,
   .card {
     transition:
-      background-color 0.15s ease,
-      border-color 0.15s ease,
-      color 0.15s ease,
-      box-shadow 0.15s ease,
-      transform 0.15s ease,
-      opacity 0.15s ease;
+      background-color 0.16s ease,
+      border-color 0.16s ease,
+      color 0.16s ease,
+      box-shadow 0.16s ease,
+      transform 0.16s ease,
+      opacity 0.16s ease,
+      filter 0.16s ease;
   }
 }
 
 h1,
 h2,
 h3 {
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  font-weight: 700;
   margin: 0;
 }
 
@@ -220,7 +232,7 @@ samp {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: var(--space-4);
+  padding: var(--space-5);
 }
 
 /* On a desktop a card sits a step above the tinted page. */
@@ -230,9 +242,8 @@ samp {
   }
 }
 
-/* The primary button is ink: near-black on a light page, near-white on a
-   dark one. The accent is for links, active states and focus. inline-flex so
-   an <a> styled as a button renders exactly like a <button>. */
+/* The primary call to action is the accent, with a soft accent glow under it.
+   inline-flex so an <a> styled as a button renders exactly like a <button>. */
 .button {
   display: inline-flex;
   align-items: center;
@@ -242,8 +253,9 @@ samp {
   padding: 0 var(--space-4);
   border: 1px solid transparent;
   border-radius: var(--radius);
-  background: var(--ink);
-  color: var(--ink-text);
+  background: linear-gradient(180deg, var(--accent) 0%, var(--accent-strong) 100%);
+  box-shadow: var(--shadow-accent);
+  color: var(--accent-text);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -252,33 +264,39 @@ samp {
 /* The compact button of a list's head row (Run agent, New agent): the
    height of the filter beside it, on a phone too. */
 .buttonCompact {
-  min-height: 32px;
+  min-height: 34px;
+  padding: 0 var(--space-3);
 }
 
 .button:hover:not(:disabled) {
-  opacity: 0.88;
+  filter: brightness(1.07);
 }
 
 .button:active:not(:disabled) {
   transform: translateY(1px);
+  filter: brightness(0.97);
 }
 
 .button:disabled {
-  opacity: 0.5;
+  opacity: 0.55;
   cursor: default;
+  box-shadow: none;
 }
 
 /* The button's quieter kinds: secondary is a filled field with an edge,
-   ghost is bare until hovered, danger is an outlined warning that fills on
-   hover. Only the primary call to action is solid ink. */
+   ghost is bare until hovered, danger is a soft warning tint that fills on
+   hover. Only the primary call to action carries the accent. */
 .buttonSecondary {
   background: var(--surface);
   border-color: var(--edge);
   color: var(--text);
+  box-shadow: var(--shadow-sm);
 }
 
 .buttonSecondary:hover:not(:disabled) {
   background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--text-2) 30%, var(--border));
+  filter: none;
   opacity: 1;
 }
 
@@ -286,44 +304,53 @@ samp {
   background: none;
   border-color: transparent;
   color: var(--text-2);
+  box-shadow: none;
 }
 
 .buttonGhost:hover:not(:disabled) {
   background: var(--surface-2);
   color: var(--text);
+  filter: none;
   opacity: 1;
 }
 
 .buttonDanger {
-  background: none;
-  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
   color: var(--danger);
+  box-shadow: none;
 }
 
 .buttonDanger:hover:not(:disabled) {
   background: var(--danger);
+  border-color: var(--danger);
   color: #ffffff;
+  filter: none;
   opacity: 1;
 }
 
+/* Fields are filled, not outlined: a quiet block that turns into a surface
+   with an accent ring on focus. */
 .input {
   min-height: var(--touch);
   width: 100%;
   padding: 0 var(--space-3);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--surface-2);
 }
 
 .input::placeholder {
   color: var(--text-2);
-  opacity: 0.65;
+  opacity: 0.7;
 }
 
 /* A field takes the accent border and a soft ring when focused. */
 .input:focus {
+  background: var(--surface);
   border-color: var(--accent);
   box-shadow: var(--ring);
+  outline: none;
 }
 
 /* A pointer needs less than a finger: on a desktop, fields and buttons are the
@@ -331,7 +358,7 @@ samp {
 @media (min-width: 768px) {
   .input,
   .button {
-    min-height: 32px;
+    min-height: 34px;
   }
 }
 
@@ -339,13 +366,14 @@ samp {
    that holds the place of what will be there, its line centered. */
 .empty {
   margin: 0;
-  padding: var(--space-5);
-  min-height: 160px;
+  padding: var(--space-6);
+  min-height: 180px;
   display: grid;
   place-content: center;
   text-align: center;
-  border: 1px dashed var(--border);
+  border: 1.5px dashed var(--border);
   border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
   color: var(--text-2);
   font-size: var(--text-sm);
 }
