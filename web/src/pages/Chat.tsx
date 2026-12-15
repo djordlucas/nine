@@ -422,7 +422,7 @@ export function Chat({ id, onRenamed, readOnly }: { id: string; onRenamed?: () =
         ))}
         {chat.busy && !chat.items.some((i) => i.kind === 'reply' && i.streaming) && (
           <li class={styles.working} aria-live="polite">
-            <span class={styles.spinner} aria-hidden="true" />
+            <span class={styles.thinkDots} aria-hidden="true"><i /><i /><i /></span>
             {chat.stage ? `${chat.stage}…` : 'Working…'}
           </li>
         )}
