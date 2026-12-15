@@ -816,6 +816,8 @@ function Composer({
   // Uploaded files wait here as chips until the message is sent; each can be
   // removed before sending.
   const [attachments, setAttachments] = useState<string[]>([]);
+  // Dropping files anywhere on the composer attaches them, like the Data page.
+  const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   // The custom caret: a hidden mirror of the textarea's text up to the
@@ -885,10 +887,22 @@ function Composer({
 
   return (
     <form
-      class={styles.composer}
+      class={`${styles.composer} ${dragging ? styles.dragging : ''}`}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        void attach(e.dataTransfer?.files ?? null);
       }}
     >
       {error && <p class="error">{error}</p>}

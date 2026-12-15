@@ -1035,3 +1035,10 @@
 .ctxFill[data-warn] {
   background: var(--warn);
 }
+
+/* Dropping files on the composer attaches them: an accent outline while over. */
+.dragging {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-lg);
+}
