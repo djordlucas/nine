@@ -128,29 +128,53 @@ SQLite in-process; a wasm or remote backend is an opt-in swap through the same
 platform. The store stops being a special owner and becomes a resource like any
 other.
 
-## 6. Distributed nodes: S3-synchronized storage
+## 6. Truly distributed: Raft consensus + event mesh
 
-Scalability beyond one node means the store must synchronize across daemons.
-The platform model absorbs this cleanly: **the `nine:runtime/store` import does
-not change** — what changes is the backend behind it. A distributed deployment
-runs N daemon nodes, each with a local SQLite (WAL) as its hot store, plus an
-S3-compatible object store as the synchronization layer (litestream-style:
-the writer streams WAL frames to S3; replicas restore and tail the stream).
+Single-writer-via-lease (the earlier draft of this section) scales reads but not
+writes. For a truly distributed Nine, the store needs **consensus**, and the
+event stream needs a **mesh**. The platform model absorbs both: the
+`nine:runtime/store` import does not change — what changes is the backend
+behind it. Two layers, chosen per consistency need:
 
-| Concern | Decision |
+| Layer | Mechanism | Consistency | Carries |
+|---|---|---|---|
+| **Consensus layer** | Raft cluster of store nodes (rqlite-style: embedded Raft + SQLite per node, or hashicorp/raft driving modernc) | CP, linearizable writes; automatic leader failover; no split-brain by construction | KV memory, conversations, goals, workflows, the `[processes]` SQL database — all authoritative state |
+| **Event mesh** | Gossip mesh between nodes (libp2p gossipsub or NATS-style bus) | AP, at-least-once delivery, dedup by event id, merge on heal | Session event journal, subscriptions (`internal/subscribe`), HITL notifications, node presence |
+
+Decisions:
+
+- **Any node accepts a store write** and forwards it to the Raft leader
+  (client-side redirect); followers serve reads at a configurable staleness.
+  Multi-writer is real: all nodes are writers, Raft orders them.
+- **The journal rides the mesh, not Raft** (v1 simplification: Raft for the
+  journal too is acceptable while the cluster is small — one mechanism, total
+  order for free; the mesh exists for latency and partition tolerance). Each
+  node appends locally and gossips; on partition, local appends continue and
+  merge on heal by event id (at-least-once + dedup), so no journal entry is
+  lost.
+- **S3 is demoted to the snapshot/DR tier**: periodic snapshots + WAL shipping
+  for cold start and disaster recovery — not coordination. `internal/backup`
+  becomes the snapshot mechanism feeding it.
+- **Credentials stay host-side**: cluster join via mTLS or a join token; mesh
+  links encrypted; a storage-backend module reaches any object store only
+  through the mediated `nine:runtime/objectstore` resource, so keys never
+  enter a Wasm module.
+- **Membership**: static seed list in config plus join through the Raft layer;
+  no external discovery service in v1.
+
+Failure modes to design for: a partitioned minority serves reads but not writes
+(CP) while still appending journal events locally (AP) that merge on heal; a
+deposed leader's in-flight writes are rejected by Raft fencing (term numbers);
+cold start = snapshot restore from S3, then Raft catch-up, then mesh join.
+
+Alternatives weighed:
+
+| Option | Verdict |
 |---|---|
-| Writer coordination | Single writer at a time via a **lease object** in S3 (conditional `PUT` / `if-none-match`); on crash the lease expires and another node takes over. No split-brain by construction |
-| Session locality | A conversation/process session is pinned to the node that created it, so concurrent writes to the same rows are rare; remaining conflicts resolve last-writer-wins per key with version metadata |
-| Event journal | Append-only — a natural S3 fit; conditional appends prevent lost updates, and every node's journal converges |
-| Credentials | S3 credentials live daemon-side, host-injected (`adr/tool-facilities.md` pattern); a storage-backend module reaches the object store only through a mediated `nine:runtime/objectstore` resource, so keys never enter a Wasm module |
-| Encryption | SSE-KMS or client-side; the store file never leaves a node unencrypted |
-| Membership | Static node list in config; no discovery service in v1 |
-| Backup | Continuous instead of point-in-time: `internal/backup` stays for offline snapshots, the S3 stream is the live replication |
-
-Failure modes to design for: replica lag (read-your-writes only on the writer
-node), lease expiry during a network partition (the old writer must fence
-itself — check the lease before every commit batch), and cold start of a new
-node (full restore from S3, then tail).
+| Lease + S3 sync (earlier draft) | Rejected as the primary: single-writer caps write throughput and lease expiry under partition needs careful fencing; kept only as the snapshot tier |
+| Raft for everything (store + journal) | Viable v1 simplification; mesh added when journal latency/partition-tolerance matters |
+| Pure mesh/CRDT for everything | Rejected: the `[processes]` SQL database needs a real query engine with linearizable writes; CRDTs cannot back arbitrary SQL |
+| External datastore (Postgres cluster, etcd) | Rejected: adds an operator-managed dependency Nine exists to avoid; the backend stays embeddable |
 
 ## 7. Phasing
 
@@ -161,7 +185,8 @@ node (full restore from S3, then tail).
 | P2 | Tool-provider module kind; dispatcher registration with provenance and grants; wasip1 agent migration off the socket | opt-in |
 | P3 | Storage-backend module kind (wasm-sqlite via pure-Go modernc in a preopened dir); swap/migration tooling through the backend interface | opt-in |
 | P4 | Subprocess plugins migrated to tool-provider modules; remote runner (deliberately deferred in `adr/wasm-agents.md`) reconsidered only after P0–P3 | none by default |
-| P5 | Distributed: `s3-sync` backend (§6) — WAL streaming to S3, lease-based single writer, replica restore+tail, fencing on partition | opt-in, multi-node |
+| P5 | Distributed consensus: `raft` storage backend (§6) — Raft cluster of store nodes, any node accepts writes via leader redirect, follower reads at configurable staleness; S3 kept as snapshot/DR tier | opt-in, multi-node |
+| P6 | Event mesh (§6) — gossip propagation of journal/subscriptions/HITL with event-id dedup and merge on heal | opt-in |
 
 ## 8. Open questions
 
@@ -188,6 +213,9 @@ node (full restore from S3, then tail).
   grants; a trapping provider kills only its instance.
 - P3: wasm-sqlite backend passes the `memtest` harness behind the backend
   interface; `nine trace` second-process reads still work via WAL.
-- P5: two nodes against one S3 bucket (minio in tests) — writer failover after
-  lease expiry, replica convergence of the journal tail, fencing (a partitioned
-  old writer's commits are refused), and read-your-writes on the writer node.
+- P5: three-node Raft cluster in tests — leader failover mid-write, a
+  partitioned minority refuses writes but serves reads, follower read staleness
+  is bounded, and a deposed leader's commits are rejected (term fencing).
+- P6: two nodes on a gossip mesh with an induced partition — journal entries
+  appended on both sides during the partition all survive the merge, deduped
+  by event id, in a stable order.
