@@ -178,10 +178,10 @@ Lifecycle:
    routes to MCP servers with the *caller's* grants applied. A Wasm tool never
    opens a socket itself.
 
-*Shared vs dedicated runner: to be decided at P2* (§9.6). Default leaning:
-one shared runner for agents and untrusted tools, each instance memory-capped;
-the storage backend keeps its own child (§6). Provenance on every run:
-`tool:<hash>#run`, journaled at the host boundary.
+*Runner topology: decided (§9.6) — one shared runner for agents and untrusted
+tools, each instance memory-capped; the storage MCP front keeps its own child
+(§6). Provenance on every run: `tool:<hash>#run`, journaled at the host
+boundary.*
 
 ## 6. Storage as an MCP server, not a module
 
@@ -287,20 +287,20 @@ when a measured need exists):
    p99 host round-trip is < 1 ms, the agent world is extended; otherwise agents
    keep the socket and WIT lands elsewhere first. The NDJSON bridge retires per
    the criteria in §8 (P1).
-2. Resource vs plain function imports for `store`/`llm`: resources carry
-   per-instance scoping (one store handle per module); plain functions are simpler.
-   Resources match the capability-grant model (`adr/capability-grants.md`). Leaning: resources.
+2. Resource vs plain function imports for `store`/`llm`: **decided 2026-12-18 —
+   resources.** Each module gets its own store/queue handle, matching the
+   capability-grant model (`adr/capability-grants.md`).
 3. Cross-instance calls: always through the daemon — the dispatcher stays the
    single choke point. Decided.
-4. One Raft group or two: do `internal/memory` and `internal/sqldb` share a
-   single Raft cluster (one failover domain, one snapshot) or run two (smaller
-   blast radius per store)? Leaning: one group, two databases inside it.
+4. One Raft group or two: **decided 2026-12-18 — one group, two databases
+   inside it.** Single failover domain and snapshot for `internal/memory` and
+   `internal/sqldb`.
 5. Handle lifecycle: when a module traps, its store/LLM handles are revoked and
    the instance restarts — but in-flight calls on those handles must fail closed.
    Confirm the runner drains and rejects, never completes, them.
-6. Shared vs dedicated runner for untrusted tools (§5): one shared runner for
-   agents and tools (cheaper, per-instance memcap) or a dedicated runner per
-   tool class (stronger isolation)? Leaning: shared, decided at P2.
+6. Shared vs dedicated runner for untrusted tools (§5): **decided 2026-12-18 —
+   one shared runner** hosts agents and tools, each instance memory-capped; the
+   storage MCP front keeps its own child (§6).
 
 (WIT multi-version linking and journal-mesh merge order are deferred with their
 features in §8 — they are design inputs when those features start, not before.)
