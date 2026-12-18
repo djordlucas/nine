@@ -15,10 +15,13 @@ every runtime capability — LLM queue, tool dispatch, store, journal, HITL — 
 reached over a stdio-bridged NDJSON socket (`spec/contracts/wire-protocol.md`).
 This note proposes the inversion: **the runtime becomes the universal platform
 most Nine code runs on**. The wasm-runner exposes runtime capabilities as
-**typed Wasm imports (WIT resources)**, agents and other modules **consume them
-as clients of the platform**, and modules may in turn **export tooling** that the
-platform registers on their behalf. One execution model for agents, tools and —
-as one capability among several — pluggable storage backends.
+**typed Wasm imports (WIT resources)**, and agents **consume them as clients of
+the platform**. Everything else — tools, plugins, storage — stays **MCP**, the
+one wire protocol that crosses a process boundary (`adr/modular_nine.md`);
+untrusted agent-authored tools run as Wasm via an MCP front (§5); storage is an
+MCP server over a Raft-backed store (§6, §7); agents on different instances
+message each other through the replicated store (§6a). Wasm where code is
+untrusted, MCP where it is served.
 
 *Terminology:* in this note **platform** means the capability surface hosted by
 the wasm-runner — not the `internal/runtime` wiring package, which this design
@@ -45,13 +48,16 @@ that can run as modules is fixed:
 
 The wasm-runner becomes the **host of the runtime platform**: it satisfies
 the imports in a module's world by calling into the daemon, and it mediates
-everything a module can do. Three kinds of module, one model:
+everything a module can do. Two kinds of module, one model — **everything else
+(including storage) is MCP**:
 
 | Module kind | World imports (runtime capabilities) | World exports |
 |---|---|---|
 | **agent** | `nine:runtime/llm`, `nine:runtime/store` (scoped namespace), `nine:runtime/journal`, `nine:runtime/tools` (allowlist), `wasi:cli` | `wasi:cli/run` |
-| **tool provider** | whatever its tools need (`store`, `llm`, FS preopens) | `nine:tools/provide` — the tool schemas + handlers the runtime registers in the dispatcher |
-| **storage backend** | none — it *is* the backing engine, given a preopened dir | `nine:store/backend` — the `Store` implementation the daemon calls through |
+| **untrusted tool** (run on demand, §5) | only what its grant allows: `tools`, `store` (scoped), FS preopens — never network | a run entrypoint |
+
+Storage is not a module kind: it is an **MCP server fronting the Raft-backed
+store** (§7), reached by the daemon like any other MCP server.
 
 ```wit
 package nine:runtime@0.1.0;   // semver'd; the runner can link several versions
@@ -85,9 +91,11 @@ world agent {
   export wasi:cli/run@0.2.12;
 }
 
-world tool-provider {
-  import store; import llm; import fs;
-  export nine:tools/provide@0.1.0;   // module exposes tooling to agents
+world wasm-tool {
+  // granted per run, per capability request — never network
+  import tools;   // MCP tools, mediated by the daemon dispatcher (§5)
+  import store;   // scoped namespace
+  export run: func(input: tool-input) -> result<tool-output, tool-error>;
 }
 ```
 
@@ -101,11 +109,11 @@ Invariants:
    call. The Wasm boundary makes access structural; the daemon keeps enforcement.
 3. **Modules are pure**: no state of their own beyond linear memory; all durable
    state lives in the runtime's store. Same invariant as today.
-4. **Module-exported tools enter only through the dispatcher**: the runtime
-   registers them with provenance and the exporting module's grants; agents
-   cannot call a module directly, only via `tools.call` mediated by the
-   dispatcher (guards from `adr/orchestrator-board.md` — injection framing,
-   duplicate and bound checks — apply unchanged).
+4. **Untrusted tool code enters only through the dispatcher**: agents run it via
+   the `wasm_run` MCP front (§5), never directly; agents cannot call a module
+   instance directly, only via `tools.call` mediated by the dispatcher (guards
+   from `adr/orchestrator-board.md` — injection framing, duplicate and bound
+   checks — apply unchanged).
 
 ## 3. Why this shape
 
@@ -146,38 +154,68 @@ The model has one answer per threat:
 | Exfiltration via network/FS | WASI defaults: no network, no FS beyond preopened dirs; object-store access only via the mediated `nine:runtime/objectstore`; credentials host-injected, never present in a module's environment |
 | Module-to-module calls bypassing policy | Not possible: no direct instance links; everything crosses the daemon (invariant 4) |
 
-## 5. Module-exported tooling (deferred)
+## 5. Agent-authored Wasm tools, fronted by MCP
 
-*Deferred per §8: subprocess MCP plugins already do this job today. The design is
-recorded here because the platform model must not preclude it.*
+Agents can safely **generate and run their own tools**: tool code is untrusted,
+so it runs as a Wasm instance with gated capabilities — never as a subprocess
+with ambient authority. The MCP front keeps the call path uniform: agents call
+everything through the dispatcher, and the dispatcher routes `wasm_run` to the
+runner exactly as it routes any other tool to an MCP server.
 
-A tool-provider module exports `nine:tools/provide`: its tool schemas plus a
-handler entrypoint. The runner registers them in the daemon's dispatcher as
-tools with provenance (`module:<name>#<tool>`), scoped to the exporting module's
-grants. Calls arrive via `tools.call`, are dispatched by the daemon (authorizer
-and role checks first), and are executed by calling *back into* the module
-instance — the runner bridges the call over the instance. This replaces the
-subprocess-plugin tier (`adr/modular_nine.md`) with modules on the same
-platform, and gives agents tooling authored in any Wasm-target language.
+Lifecycle:
 
-## 6. Storage as one capability
+1. **Write** — the agent writes tool code (Go → wasip1/wasip2, via the existing
+   toolchain MCP plugin so the toolchain stays out of the image;
+   `adr/wasm-agents.md` `go_run` pattern).
+2. **Push to the store** — the compiled module (or source + hash) is stored in
+   a shared `tools` namespace, so **every agent on every runtime instance can
+   pull and run it** (the Raft-replicated store makes this cross-node for free).
+3. **Pull + run** — the runner pulls the module from the store and instantiates
+   it with a world built from the caller's **capability grants**: the imports it
+   gets are the capabilities it may use, enforced per call daemon-side.
+4. **Call MCP tools from Wasm** — a tool's world imports `nine:runtime/tools`;
+   the runner satisfies it by forwarding to the daemon's dispatcher, which
+   routes to MCP servers with the *caller's* grants applied. A Wasm tool never
+   opens a socket itself.
 
-The swappable-backend idea folds in as the third module kind: a **storage
-backend** is a module exporting `nine:store/backend`,
-instantiated with a preopened directory and a memory cap, while the daemon —
-not the module — keeps the authorizer and quotas. The backend runs in **its own
-supervised child process**, separate from the shared agent runner, so a runner
-crash or a runaway agent instance cannot take the store down. The default remains native
-SQLite in-process; a wasm or remote backend is an opt-in swap through the same
-platform. The store stops being a special owner and becomes a resource like any
-other.
+*Shared vs dedicated runner: to be decided at P2* (§9.6). Default leaning:
+one shared runner for agents and untrusted tools, each instance memory-capped;
+the storage backend keeps its own child (§6). Provenance on every run:
+`tool:<hash>#run`, journaled at the host boundary.
+
+## 6. Storage as an MCP server, not a module
+
+Storage is **just another MCP server**: a thin MCP front over the store engine,
+run in its **own supervised child process** — separate from the shared agent
+runner, so a runner crash or a runaway agent instance cannot take the store down.
+The daemon holds no SQLite file; it calls storage over MCP like any other tool,
+with the **authorizer and quotas applied daemon-side before forwarding** (the
+`[processes]` SQL surface especially: every statement is policy-checked first).
+
+- Single node: the MCP front serves a local SQLite engine (default, WAL).
+- Distributed: the MCP front serves a **Raft-backed store** (§7) — any node's
+  front accepts calls, writes go to the leader, reads are local at configurable
+  staleness; remote deployments point the MCP client at the cluster.
+- The `nine:runtime/store` import agents see is unchanged — the runner forwards
+  it to the daemon, which calls the storage MCP server. Agents never touch the
+  storage process directly.
+
+## 6a. Cross-instance agent messaging rides the store
+
+Agents on different runtime instances talk to each other through the store
+itself: messages are rows in a shared namespace (the `queued_messages` /
+`report_to` machinery of `adr/process-sessions.md`, extended across nodes).
+Because the store is Raft-replicated (§7), a message posted by an agent on node
+A is visible to an agent on node B; delivery uses the durable-cursor mechanism
+of `internal/subscribe`. During a partition, cross-node messages queue locally
+and deliver on heal — local agents never stall. No separate bus protocol.
 
 ## 7. Truly distributed: Raft consensus + event mesh
 
 A single-writer design scales reads but not writes. For a truly distributed
-Nine, the store needs **consensus**. The platform model absorbs this: the
-`nine:runtime/store` import does not change — what changes is the backend
-behind it. The event mesh (gossip for the journal and presence) is a **deferred
+Nine, the store needs **consensus**. The platform model absorbs this: agents'
+`nine:runtime/store` import does not change — what changes is the engine behind
+the storage MCP front (§6). The event mesh (gossip for the journal and presence) is a **deferred
 alternative** (§8), not part of v1:
 
 | Layer | Mechanism | Consistency | Carries |
@@ -229,7 +267,7 @@ first, with a hard gate, before anything else is built on it.
 |---|---|---|
 | P0 | Spike: WIT package `nine:runtime/journal` only + `spec/contracts/wasm-platform.md`; runner linker satisfies the import by forwarding to the daemon; host-boundary journal logging. **Gate: p99 host round-trip < 1 ms** (journal flush budget is 100 ms) | none |
 | P1 | Agent world extended with `llm`/`store`/`tools` imports; NDJSON bridge kept as fallback. **Bridge retires when** all shipped agent modules run WIT worlds and the `adr/wasm-agents.md` parity gate is green | opt-in per agent module |
-| P2 | Storage-backend module kind in **its own supervised child** (not the shared agent runner — a runner crash must not take the store down): `Store` seam in `internal/memory`, wasm-sqlite backend (pure-Go modernc, preopened dir). Swap/migration tooling only when a second backend exists | opt-in |
+| P2 | Storage as MCP server in **its own supervised child** (not the shared agent runner — a runner crash must not take the store down): `Store` seam in `internal/memory`, Raft-ready backend behind an MCP front; plus the `wasm_run` MCP front for agent-authored tools (§5). Swap/migration tooling only when a second backend exists | opt-in |
 | P3 | Distributed consensus: `raft` storage backend (§7) — Raft cluster of store nodes, any node accepts writes via leader redirect, follower reads at configurable staleness | opt-in, multi-node |
 
 **Deferred — deliberately not in this ADR's scope** (each earns its place only
@@ -237,7 +275,7 @@ when a measured need exists):
 
 | Item | Why deferred |
 |---|---|
-| Tool-provider module tier + plugin migration (§5) | Subprocess MCP plugins work today (`adr/modular_nine.md`); the most speculative part of the model |
+| Long-lived tool-provider modules (`nine:tools/provide` export world) | Replaced by run-on-demand Wasm tools via `wasm_run` (§5); operator plugins stay MCP subprocesses (`adr/modular_nine.md`) |
 | Event mesh / gossip for the journal (§7) | V1 journal rides Raft; mesh only after a measured latency or partition-tolerance need |
 | S3 snapshot/DR shipping | `internal/backup` already covers offline snapshots; S3 shipping waits for multi-node |
 | WIT multi-version linking in one runner | Design input when a second `nine:runtime` version actually exists, not before |
@@ -260,6 +298,9 @@ when a measured need exists):
 5. Handle lifecycle: when a module traps, its store/LLM handles are revoked and
    the instance restarts — but in-flight calls on those handles must fail closed.
    Confirm the runner drains and rejects, never completes, them.
+6. Shared vs dedicated runner for untrusted tools (§5): one shared runner for
+   agents and tools (cheaper, per-instance memcap) or a dedicated runner per
+   tool class (stronger isolation)? Leaning: shared, decided at P2.
 
 (WIT multi-version linking and journal-mesh merge order are deferred with their
 features in §8 — they are design inputs when those features start, not before.)
@@ -276,11 +317,15 @@ features in §8 — they are design inputs when those features start, not before
 - Security: a module whose world lacks `store` fails at link time, not at call
   time; a granted-but-unauthorized call is refused by the daemon and journaled;
   a module's environment contains no credentials.
-- P2: the wasm-sqlite backend (in its own supervised child) passes the
-  `memtest` harness behind the backend interface; `nine trace` second-process
-  reads still work via WAL; killing the agent runner leaves the store child
-  serving (process isolation).
+- P2: the storage MCP front (in its own supervised child) passes the `memtest`
+  harness over MCP; `nine trace` second-process reads still work via WAL;
+  killing the agent runner leaves the store child serving (process isolation).
+  `wasm_run` runs an agent-authored tool with granted capabilities only, refuses
+  an ungranted import at instantiation, and the tool's MCP calls carry the
+  caller's grants; the module is pulled from the shared `tools` namespace.
 - P3: three-node Raft cluster in tests — leader failover mid-write, a
   partitioned minority refuses writes but serves reads, follower read staleness
-  is bounded, a deposed leader's commits are rejected (term fencing), and a cold
-  node restores from a local snapshot then catches up via Raft.
+  is bounded, a deposed leader's commits are rejected (term fencing), a cold
+  node restores from a local snapshot then catches up via Raft; and an agent on
+  node A's message to an agent on node B is delivered via the replicated store
+  (§6a), queued across an induced partition and delivered on heal.
