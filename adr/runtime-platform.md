@@ -4,20 +4,27 @@
 `adr/agent-processes.md`, `adr/agent-boundary.md`, `adr/modular_nine.md`,
 `adr/capability-grants.md`, `spec/contracts/wire-protocol.md`,
 `spec/contracts/dispatcher.md`, `cmd/agentwasm/wit/agent.wit` · **Amends:**
-`adr/wasm-agents.md` — extends the module world from `wasi:cli`-only to typed
-runtime imports; the "daemon never links a Wasm runtime" and "modules are pure
-clients" rules become "the runner hosts the platform, the daemon owns policy"
+`adr/wasm-agents.md` — the module world grows from `wasi:cli`-only to typed
+runtime imports. The hard rule (the daemon never links a Wasm runtime) is
+unchanged; "modules are pure clients" is refined: modules become clients of a
+*platform* the runner hosts, while the daemon remains the policy owner
 
 Nine's daemon is today the platform and Wasm modules are its clients: a wasip2
 agent component's world is `wasi:cli` alone (`cmd/agentwasm/wit/agent.wit`), and
 every runtime capability — LLM queue, tool dispatch, store, journal, HITL — is
 reached over a stdio-bridged NDJSON socket (`spec/contracts/wire-protocol.md`).
-This note proposes the inversion: **the runtime is the universal platform most
-Nine code runs on**. The wasm-runner exposes runtime capabilities as **typed
-Wasm imports (WIT resources)**, agents and other modules **consume them as
-clients of the platform**, and modules may in turn **export tooling** that the
-runtime registers on their behalf. One execution model for agents, tools and —
+This note proposes the inversion: **the runtime becomes the universal platform
+most Nine code runs on**. The wasm-runner exposes runtime capabilities as
+**typed Wasm imports (WIT resources)**, agents and other modules **consume them
+as clients of the platform**, and modules may in turn **export tooling** that the
+platform registers on their behalf. One execution model for agents, tools and —
 as one capability among several — pluggable storage backends.
+
+*Terminology:* in this note **platform** means the capability surface hosted by
+the wasm-runner — not the `internal/runtime` wiring package, which this design
+does not touch. The **daemon** is the native process that owns policy (authorizer,
+roles, grants) and the LLM queue; the **runner** is the child process that hosts
+Wasm instances.
 
 ---
 
@@ -29,10 +36,10 @@ that can run as modules is fixed:
 | Today | Where | Consequence |
 |---|---|---|
 | Module world = `wasi:cli` only; all Nine capabilities behind an NDJSON socket | `cmd/agentwasm/wit/agent.wit`, `spec/contracts/wire-protocol.md` | The contract is JSON fields checked by test, not by the linker; every new capability is a new message type on both sides |
-| Policy enforced by inspecting messages daemon-side | dispatcher, authorizer | Correct, but the module holds *access* to everything on the socket and only *permission* is filtered — the boundary is not structural |
+| Policy enforced by inspecting messages daemon-side | dispatcher, authorizer | Safe today, but the socket is one undifferentiated channel: nothing at instantiation time limits what a module may *ask* for — the boundary is not structural |
 | Only agent loops are modules; tools/plugins are subprocess MCP servers | `adr/modular_nine.md`, `adr/wasm-agents.md` | Two execution models (wasm modules vs subprocess plugins) for the same job: running sandboxed code |
 | The store is owned by the daemon as a special case | `adr/agent-processes.md` | Storage is not a platform capability, so it cannot be a module — the swappable-backend idea has no home |
-| Wire traffic is inspectable NDJSON | `wire-protocol.md` | Good for debugging; WIT host calls need equivalent tracing at the boundary |
+| Wire traffic is inspectable NDJSON | `spec/contracts/wire-protocol.md` | Good for debugging; WIT host calls need equivalent tracing at the boundary — budgeted in P0 |
 
 ## 2. Decision
 
@@ -44,26 +51,42 @@ everything a module can do. Three kinds of module, one model:
 |---|---|---|
 | **agent** | `nine:runtime/llm`, `nine:runtime/store` (scoped namespace), `nine:runtime/journal`, `nine:runtime/tools` (allowlist), `wasi:cli` | `wasi:cli/run` |
 | **tool provider** | whatever its tools need (`store`, `llm`, FS preopens) | `nine:tools/provide` — the tool schemas + handlers the runtime registers in the dispatcher |
-| **storage backend** | `nine:runtime/...` none — it *is* the backing engine, given a preopened dir | `nine:store/backend` — the `Store` implementation the daemon calls through |
+| **storage backend** | none — it *is* the backing engine, given a preopened dir | `nine:store/backend` — the `Store` implementation the daemon calls through |
 
 ```wit
-package nine:runtime@0.1.0;
+package nine:runtime@0.1.0;   // semver'd; the runner can link several versions
 
-interface llm     { resource queue { submit: func(req: string) -> result<string>; } }
-interface store   { resource kv { get: func(ns: string, key: string) -> result<list<u8>>;
-                                put: func(ns: string, key: string, val: list<u8>); } }
-interface journal { append: func(ev: string); }
-interface tools   { call: func(name: string, input: string) -> result<string>; }
-// ... fs (preopened dirs), hitl, process control
+record message     { role: string, content: list<content-block> }
+record call-request  { model: string, messages: list<message>, tools: list<tool-def> }
+record call-response { text: string, tool-calls: list<tool-call> }
+
+interface llm {
+  resource queue { submit: func(req: call-request) -> result<call-response, llm-error>; }
+}
+interface store {
+  resource kv {
+    get: func(ns: string, key: string) -> result<list<u8>, store-error>;
+    put: func(ns: string, key: string, val: list<u8>) -> result<_, store-error>;
+  }
+}
+interface journal { append: func(ev: event) -> result<u64, _>; }   // returns seq
+interface tools {
+  // large outputs are returned as a store reference, not inline
+  // (adr/tool-output-spill.md pattern)
+  call: func(name: string, input: tool-input) -> result<tool-output, tool-error>;
+}
+interface objectstore { /* mediated S3, §7 — credentials never cross */ }
+interface fs          { /* preopened dirs only */ }
+interface hitl        { /* ask-human, capability requests */ }
 
 world agent {
   include wasi:cli/imports@0.2.12;
-  import llm; import store; import journal; import tools;
+  import llm; import store; import journal; import tools; import hitl;
   export wasi:cli/run@0.2.12;
 }
 
 world tool-provider {
-  import store; import llm;
+  import store; import llm; import fs;
   export nine:tools/provide@0.1.0;   // module exposes tooling to agents
 }
 ```
@@ -94,7 +117,7 @@ Invariants:
 
 Honest costs:
 
-- **Two transports during migration.** The NDJSON bridge (`wire-protocol.md`)
+- **Two transports during migration.** The NDJSON bridge (`spec/contracts/wire-protocol.md`)
   keeps serving existing wasip1 agents until their worlds are migrated; WIT
   imports land alongside it in the same runner.
 - **Hot path must not cross the boundary for the daemon itself.** The daemon's
@@ -107,7 +130,23 @@ Honest costs:
 - **wasip2 needs TinyGo** (stock Go has no wasip2 target — already accepted in
   `adr/wasm-agents.md`); wasip1 core modules keep the regular Go compiler.
 
-## 4. Module-exported tooling
+## 4. Trust model and security
+
+A Wasm module is **untrusted code**. It can trap, burn CPU or memory, attempt a
+capability it was not granted, or export malicious tool schemas to other agents.
+The model has one answer per threat:
+
+| Threat | Mitigation |
+|---|---|
+| Trap / resource burn | Memory cap per instance (`MaxMemoryMB`); a trap kills only the instance, the runner restarts it; CPU bounded by the runner's scheduler |
+| Asking for a capability it was not granted | Impossible at instantiation: the world declares the imports, the linker refuses anything else. Granting is per instance, per module kind |
+| Abusing a granted capability | Per-call enforcement daemon-side (authorizer, roles, grants) — access is structural, permission is checked on every call |
+| Malicious exported tool schema/handler | Dispatcher validates schemas at registration; provenance (`module:<name>#<tool>`) on every call; output size-capped and spilled by reference (`adr/tool-output-spill.md`); injection-framing guards from `adr/orchestrator-board.md` |
+| Reading another module's data | Store namespaces are scoped per grant; no module receives another's namespace handle |
+| Exfiltration via network/FS | WASI defaults: no network, no FS beyond preopened dirs; object-store access only via the mediated `nine:runtime/objectstore`; credentials host-injected, never present in a module's environment |
+| Module-to-module calls bypassing policy | Not possible: no direct instance links; everything crosses the daemon (invariant 4) |
+
+## 5. Module-exported tooling
 
 A tool-provider module exports `nine:tools/provide`: its tool schemas plus a
 handler entrypoint. The runner registers them in the daemon's dispatcher as
@@ -118,21 +157,21 @@ instance — the runner bridges the call over the instance. This replaces the
 subprocess-plugin tier (`adr/modular_nine.md`) with modules on the same
 platform, and gives agents tooling authored in any Wasm-target language.
 
-## 5. Storage as one capability
+## 6. Storage as one capability
 
-The swappable-backend idea (previous draft of this note) folds in as the third
-module kind: a **storage backend** is a module exporting `nine:store/backend`,
+The swappable-backend idea folds in as the third module kind: a **storage
+backend** is a module exporting `nine:store/backend`,
 instantiated with a preopened directory and a memory cap, while the daemon —
 not the module — keeps the authorizer and quotas. The default remains native
 SQLite in-process; a wasm or remote backend is an opt-in swap through the same
 platform. The store stops being a special owner and becomes a resource like any
 other.
 
-## 6. Truly distributed: Raft consensus + event mesh
+## 7. Truly distributed: Raft consensus + event mesh
 
-Single-writer-via-lease (the earlier draft of this section) scales reads but not
-writes. For a truly distributed Nine, the store needs **consensus**, and the
-event stream needs a **mesh**. The platform model absorbs both: the
+A single-writer design scales reads but not writes. For a truly distributed
+Nine, the store needs **consensus** and the event stream needs a **mesh**. The
+platform model absorbs both: the
 `nine:runtime/store` import does not change — what changes is the backend
 behind it. Two layers, chosen per consistency need:
 
@@ -143,15 +182,15 @@ behind it. Two layers, chosen per consistency need:
 
 Decisions:
 
-- **Any node accepts a store write** and forwards it to the Raft leader
-  (client-side redirect); followers serve reads at a configurable staleness.
-  Multi-writer is real: all nodes are writers, Raft orders them.
-- **The journal rides the mesh, not Raft** (v1 simplification: Raft for the
-  journal too is acceptable while the cluster is small — one mechanism, total
-  order for free; the mesh exists for latency and partition tolerance). Each
-  node appends locally and gossips; on partition, local appends continue and
-  merge on heal by event id (at-least-once + dedup), so no journal entry is
-  lost.
+- **Any node accepts a store write**: the full path is module →
+  `nine:runtime/store` import → local daemon → storage backend → Raft leader
+  (redirect or proxy). Multi-writer is real: all nodes are writers, Raft
+  orders them. Followers serve reads at a configurable staleness.
+- **V1: the journal goes through Raft with everything else** — one mechanism,
+  total order for free, no merge semantics to get wrong. The mesh (P5) replaces
+  the journal path when latency or partition tolerance matters: appends go
+  local-first and gossip, with at-least-once delivery, dedup by event id, and
+  merge on heal, so no journal entry is lost during a partition.
 - **S3 is demoted to the snapshot/DR tier**: periodic snapshots + WAL shipping
   for cold start and disaster recovery — not coordination. `internal/backup`
   becomes the snapshot mechanism feeding it.
@@ -163,59 +202,76 @@ Decisions:
   no external discovery service in v1.
 
 Failure modes to design for: a partitioned minority serves reads but not writes
-(CP) while still appending journal events locally (AP) that merge on heal; a
-deposed leader's in-flight writes are rejected by Raft fencing (term numbers);
-cold start = snapshot restore from S3, then Raft catch-up, then mesh join.
+(CP) — in v1 its journal appends queue locally and commit on heal through
+Raft, and once the mesh (P5) lands they append locally (AP) and merge on heal;
+a deposed leader's in-flight writes are rejected by Raft fencing (term
+numbers); cold start = snapshot restore from S3, then Raft catch-up, then mesh
+join.
 
 Alternatives weighed:
 
 | Option | Verdict |
 |---|---|
-| Lease + S3 sync (earlier draft) | Rejected as the primary: single-writer caps write throughput and lease expiry under partition needs careful fencing; kept only as the snapshot tier |
+| Single-writer lease + S3 sync | Rejected as the primary: single-writer caps write throughput and lease expiry under partition needs careful fencing; kept only as the snapshot tier |
 | Raft for everything (store + journal) | Viable v1 simplification; mesh added when journal latency/partition-tolerance matters |
 | Pure mesh/CRDT for everything | Rejected: the `[processes]` SQL database needs a real query engine with linearizable writes; CRDTs cannot back arbitrary SQL |
 | External datastore (Postgres cluster, etcd) | Rejected: adds an operator-managed dependency Nine exists to avoid; the backend stays embeddable |
 
-## 7. Phasing
+## 8. Phasing
 
 | Phase | Work | Behavior change |
 |---|---|---|
-| P0 | WIT packages `nine:runtime/*`, `nine:tools/provide`, `nine:store/backend`; runner linker satisfies imports by forwarding to the daemon; host-boundary journal logging | none |
+| P0 | WIT packages `nine:runtime/*`, `nine:tools/provide`, `nine:store/backend` + contract doc `spec/contracts/wasm-platform.md`; runner linker satisfies imports by forwarding to the daemon; host-boundary journal logging; latency spike (§9.6) | none |
 | P1 | Agent world extended with `llm`/`store`/`journal` imports; NDJSON bridge kept as fallback; parity gate from `adr/wasm-agents.md` applies | opt-in per agent module |
 | P2 | Tool-provider module kind; dispatcher registration with provenance and grants; wasip1 agent migration off the socket | opt-in |
 | P3 | Storage-backend module kind (wasm-sqlite via pure-Go modernc in a preopened dir); swap/migration tooling through the backend interface | opt-in |
-| P4 | Subprocess plugins migrated to tool-provider modules; remote runner (deliberately deferred in `adr/wasm-agents.md`) reconsidered only after P0–P3 | none by default |
-| P5 | Distributed consensus: `raft` storage backend (§6) — Raft cluster of store nodes, any node accepts writes via leader redirect, follower reads at configurable staleness; S3 kept as snapshot/DR tier | opt-in, multi-node |
-| P6 | Event mesh (§6) — gossip propagation of journal/subscriptions/HITL with event-id dedup and merge on heal | opt-in |
+| P4 | Distributed consensus: `raft` storage backend (§7) — Raft cluster of store nodes, any node accepts writes via leader redirect, follower reads at configurable staleness; S3 kept as snapshot/DR tier | opt-in, multi-node |
+| P5 | Event mesh (§7) — journal moves from Raft to gossip: local-first appends, event-id dedup, merge on heal | opt-in |
+| P6 | Subprocess plugins migrated to tool-provider modules; remote runner (deliberately deferred in `adr/wasm-agents.md`) reconsidered only after P0–P5 | none by default |
 
-## 8. Open questions
+## 9. Open questions
 
 1. WIT vs NDJSON for the *agent* hot path: extend the world, or keep the socket
-   for agents and use WIT only for tool providers and backends? Leaning: extend
-   the world, keep the bridge as fallback during P1.
+   for agents and use WIT only for tool providers and backends? Decision
+   criterion: the P0 latency measurement — if a WIT round-trip stays within
+   the journal's 100 ms flush budget with margin, extend the world; otherwise
+   keep the socket for agents and use WIT elsewhere. The NDJSON bridge remains
+   as fallback during P1 either way.
 2. Resource vs plain function imports for `store`/`llm`: resources carry
    per-instance scoping (one store handle per module); plain functions are simpler.
-   Resources match the capability-grant model (`adr/capability-grants.md`).
+   Resources match the capability-grant model (`adr/capability-grants.md`). Leaning: resources.
 3. Cross-instance calls: may a tool-provider module call another module
    directly via the linker, or always through the daemon? Always through the
-   daemon — the dispatcher stays the single choke point.
-4. Latency budget for journal append and per-turn store reads over WIT host
+   daemon — the dispatcher stays the single choke point. Decided.
+4. WIT versioning: can the runner link `nine:runtime@0.1.0` and `@0.2.0`
+   side by side, or does one daemon pin one version? Needs a P0 spike; if the
+   component linker supports it, capabilities evolve without forklift upgrades.
+5. Handle lifecycle: when a module traps, its store/LLM handles are revoked and
+   the instance restarts — but in-flight calls on those handles must fail closed.
+   Confirm the runner drains and rejects, never completes, them.
+6. Latency budget for journal append and per-turn store reads over WIT host
    calls — measured in P0 before any agent migrates.
 
-## 9. Test plan
+## 10. Test plan
 
 - P0: WIT packages compile (TinyGo `-target=wasip2`); a spike component imports
   `nine:runtime/store` and round-trips a key through the daemon authorizer.
 - P1: the `adr/wasm-agents.md` parity case set passes for a WIT-world agent;
-  host-boundary logs show one journal entry per capability call.
+  host-boundary logs show one journal entry per capability call; an NDJSON agent
+  and a WIT agent run side by side on the same daemon (bridge fallback works).
+- Security: a module whose world lacks `store` fails at link time, not at call
+  time; a granted-but-unauthorized call is refused by the daemon and journaled;
+  a module's environment contains no credentials; an exported tool's output
+  over the size cap is spilled by reference, never inlined.
 - P2: a TinyGo tool-provider's exported tool appears in the roster with
   provenance, is callable by an agent, and is refused when outside the caller's
   grants; a trapping provider kills only its instance.
 - P3: wasm-sqlite backend passes the `memtest` harness behind the backend
   interface; `nine trace` second-process reads still work via WAL.
-- P5: three-node Raft cluster in tests — leader failover mid-write, a
+- P4: three-node Raft cluster in tests — leader failover mid-write, a
   partitioned minority refuses writes but serves reads, follower read staleness
-  is bounded, and a deposed leader's commits are rejected (term fencing).
-- P6: two nodes on a gossip mesh with an induced partition — journal entries
+  is bounded, a deposed leader's commits are rejected (term fencing), and a cold
+  node restores from an S3 snapshot then catches up via Raft.
+- P5: two nodes on a gossip mesh with an induced partition — journal entries
   appended on both sides during the partition all survive the merge, deduped
   by event id, in a stable order.
