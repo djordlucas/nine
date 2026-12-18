@@ -146,7 +146,10 @@ The model has one answer per threat:
 | Exfiltration via network/FS | WASI defaults: no network, no FS beyond preopened dirs; object-store access only via the mediated `nine:runtime/objectstore`; credentials host-injected, never present in a module's environment |
 | Module-to-module calls bypassing policy | Not possible: no direct instance links; everything crosses the daemon (invariant 4) |
 
-## 5. Module-exported tooling
+## 5. Module-exported tooling (deferred)
+
+*Deferred per §8: subprocess MCP plugins already do this job today. The design is
+recorded here because the platform model must not preclude it.*
 
 A tool-provider module exports `nine:tools/provide`: its tool schemas plus a
 handler entrypoint. The runner registers them in the daemon's dispatcher as
@@ -162,7 +165,9 @@ platform, and gives agents tooling authored in any Wasm-target language.
 The swappable-backend idea folds in as the third module kind: a **storage
 backend** is a module exporting `nine:store/backend`,
 instantiated with a preopened directory and a memory cap, while the daemon —
-not the module — keeps the authorizer and quotas. The default remains native
+not the module — keeps the authorizer and quotas. The backend runs in **its own
+supervised child process**, separate from the shared agent runner, so a runner
+crash or a runaway agent instance cannot take the store down. The default remains native
 SQLite in-process; a wasm or remote backend is an opt-in swap through the same
 platform. The store stops being a special owner and becomes a resource like any
 other.
@@ -170,15 +175,15 @@ other.
 ## 7. Truly distributed: Raft consensus + event mesh
 
 A single-writer design scales reads but not writes. For a truly distributed
-Nine, the store needs **consensus** and the event stream needs a **mesh**. The
-platform model absorbs both: the
+Nine, the store needs **consensus**. The platform model absorbs this: the
 `nine:runtime/store` import does not change — what changes is the backend
-behind it. Two layers, chosen per consistency need:
+behind it. The event mesh (gossip for the journal and presence) is a **deferred
+alternative** (§8), not part of v1:
 
 | Layer | Mechanism | Consistency | Carries |
 |---|---|---|---|
-| **Consensus layer** | Raft cluster of store nodes (rqlite-style: embedded Raft + SQLite per node, or hashicorp/raft driving modernc) | CP, linearizable writes; automatic leader failover; no split-brain by construction | KV memory, conversations, goals, workflows, the `[processes]` SQL database — all authoritative state |
-| **Event mesh** | Gossip mesh between nodes (libp2p gossipsub or NATS-style bus) | AP, at-least-once delivery, dedup by event id, merge on heal | Session event journal, subscriptions (`internal/subscribe`), HITL notifications, node presence |
+| **Consensus layer (v1)** | Raft cluster of store nodes (rqlite-style: embedded Raft + SQLite per node, or hashicorp/raft driving modernc) | CP, linearizable writes; automatic leader failover; no split-brain by construction | Everything: KV memory, conversations, goals, workflows, the `[processes]` SQL database, and the event journal |
+| Event mesh (deferred) | Gossip between nodes (libp2p gossipsub or NATS-style bus) | AP, at-least-once, dedup by event id, merge on heal | Journal, subscriptions (`internal/subscribe`), HITL, presence — only if a measured need appears |
 
 Decisions:
 
@@ -187,13 +192,12 @@ Decisions:
   (redirect or proxy). Multi-writer is real: all nodes are writers, Raft
   orders them. Followers serve reads at a configurable staleness.
 - **V1: the journal goes through Raft with everything else** — one mechanism,
-  total order for free, no merge semantics to get wrong. The mesh (P5) replaces
-  the journal path when latency or partition tolerance matters: appends go
-  local-first and gossip, with at-least-once delivery, dedup by event id, and
-  merge on heal, so no journal entry is lost during a partition.
-- **S3 is demoted to the snapshot/DR tier**: periodic snapshots + WAL shipping
-  for cold start and disaster recovery — not coordination. `internal/backup`
-  becomes the snapshot mechanism feeding it.
+  total order for free, no merge semantics to get wrong. The deferred mesh
+  (§8) would replace the journal path only when latency or partition tolerance
+  is measured to matter.
+- **Snapshots stay local**: `internal/backup` already covers offline
+  snapshots and restore (`internal/cli/restore.go`); S3 shipping is deferred
+  until multi-node exists (§8).
 - **Credentials stay host-side**: cluster join via mTLS or a join token; mesh
   links encrypted; a storage-backend module reaches any object store only
   through the mediated `nine:runtime/objectstore` resource, so keys never
@@ -202,76 +206,81 @@ Decisions:
   no external discovery service in v1.
 
 Failure modes to design for: a partitioned minority serves reads but not writes
-(CP) — in v1 its journal appends queue locally and commit on heal through
-Raft, and once the mesh (P5) lands they append locally (AP) and merge on heal;
-a deposed leader's in-flight writes are rejected by Raft fencing (term
-numbers); cold start = snapshot restore from S3, then Raft catch-up, then mesh
-join.
+(CP) — its journal appends queue locally and commit on heal through Raft; a
+deposed leader's in-flight writes are rejected by Raft fencing (term numbers);
+cold start = local snapshot restore (`internal/backup`), then Raft catch-up.
 
 Alternatives weighed:
 
 | Option | Verdict |
 |---|---|
-| Single-writer lease + S3 sync | Rejected as the primary: single-writer caps write throughput and lease expiry under partition needs careful fencing; kept only as the snapshot tier |
-| Raft for everything (store + journal) | Viable v1 simplification; mesh added when journal latency/partition-tolerance matters |
-| Pure mesh/CRDT for everything | Rejected: the `[processes]` SQL database needs a real query engine with linearizable writes; CRDTs cannot back arbitrary SQL |
+| Raft for everything (store + journal) | **Adopted for v1** — one mechanism, total order, no merge semantics |
+| Single-writer lease + S3 sync | Rejected as the primary: single-writer caps write throughput and lease expiry under partition needs careful fencing |
+| Pure mesh/CRDT for everything | Rejected: the `[processes]` SQL database needs a real query engine with linearizable writes; CRDTs cannot back arbitrary SQL. The mesh survives only as a deferred journal/presence layer |
 | External datastore (Postgres cluster, etcd) | Rejected: adds an operator-managed dependency Nine exists to avoid; the backend stays embeddable |
 
 ## 8. Phasing
 
+P0 is deliberately a **single-capability spike**, not the full WIT surface: the
+riskiest unknown is the host-call round-trip on the hot path, so it is measured
+first, with a hard gate, before anything else is built on it.
+
 | Phase | Work | Behavior change |
 |---|---|---|
-| P0 | WIT packages `nine:runtime/*`, `nine:tools/provide`, `nine:store/backend` + contract doc `spec/contracts/wasm-platform.md`; runner linker satisfies imports by forwarding to the daemon; host-boundary journal logging; latency spike (§9.6) | none |
-| P1 | Agent world extended with `llm`/`store`/`journal` imports; NDJSON bridge kept as fallback; parity gate from `adr/wasm-agents.md` applies | opt-in per agent module |
-| P2 | Tool-provider module kind; dispatcher registration with provenance and grants; wasip1 agent migration off the socket | opt-in |
-| P3 | Storage-backend module kind (wasm-sqlite via pure-Go modernc in a preopened dir); swap/migration tooling through the backend interface | opt-in |
-| P4 | Distributed consensus: `raft` storage backend (§7) — Raft cluster of store nodes, any node accepts writes via leader redirect, follower reads at configurable staleness; S3 kept as snapshot/DR tier | opt-in, multi-node |
-| P5 | Event mesh (§7) — journal moves from Raft to gossip: local-first appends, event-id dedup, merge on heal | opt-in |
-| P6 | Subprocess plugins migrated to tool-provider modules; remote runner (deliberately deferred in `adr/wasm-agents.md`) reconsidered only after P0–P5 | none by default |
+| P0 | Spike: WIT package `nine:runtime/journal` only + `spec/contracts/wasm-platform.md`; runner linker satisfies the import by forwarding to the daemon; host-boundary journal logging. **Gate: p99 host round-trip < 1 ms** (journal flush budget is 100 ms) | none |
+| P1 | Agent world extended with `llm`/`store`/`tools` imports; NDJSON bridge kept as fallback. **Bridge retires when** all shipped agent modules run WIT worlds and the `adr/wasm-agents.md` parity gate is green | opt-in per agent module |
+| P2 | Storage-backend module kind in **its own supervised child** (not the shared agent runner — a runner crash must not take the store down): `Store` seam in `internal/memory`, wasm-sqlite backend (pure-Go modernc, preopened dir). Swap/migration tooling only when a second backend exists | opt-in |
+| P3 | Distributed consensus: `raft` storage backend (§7) — Raft cluster of store nodes, any node accepts writes via leader redirect, follower reads at configurable staleness | opt-in, multi-node |
+
+**Deferred — deliberately not in this ADR's scope** (each earns its place only
+when a measured need exists):
+
+| Item | Why deferred |
+|---|---|
+| Tool-provider module tier + plugin migration (§5) | Subprocess MCP plugins work today (`adr/modular_nine.md`); the most speculative part of the model |
+| Event mesh / gossip for the journal (§7) | V1 journal rides Raft; mesh only after a measured latency or partition-tolerance need |
+| S3 snapshot/DR shipping | `internal/backup` already covers offline snapshots; S3 shipping waits for multi-node |
+| WIT multi-version linking in one runner | Design input when a second `nine:runtime` version actually exists, not before |
+| Remote runner | Already deferred in `adr/wasm-agents.md`; not reopened here |
 
 ## 9. Open questions
 
-1. WIT vs NDJSON for the *agent* hot path: extend the world, or keep the socket
-   for agents and use WIT only for tool providers and backends? Decision
-   criterion: the P0 latency measurement — if a WIT round-trip stays within
-   the journal's 100 ms flush budget with margin, extend the world; otherwise
-   keep the socket for agents and use WIT elsewhere. The NDJSON bridge remains
-   as fallback during P1 either way.
+1. WIT vs NDJSON for the *agent* hot path: **decided by the P0 gate** — if the
+   p99 host round-trip is < 1 ms, the agent world is extended; otherwise agents
+   keep the socket and WIT lands elsewhere first. The NDJSON bridge retires per
+   the criteria in §8 (P1).
 2. Resource vs plain function imports for `store`/`llm`: resources carry
    per-instance scoping (one store handle per module); plain functions are simpler.
    Resources match the capability-grant model (`adr/capability-grants.md`). Leaning: resources.
-3. Cross-instance calls: may a tool-provider module call another module
-   directly via the linker, or always through the daemon? Always through the
-   daemon — the dispatcher stays the single choke point. Decided.
-4. WIT versioning: can the runner link `nine:runtime@0.1.0` and `@0.2.0`
-   side by side, or does one daemon pin one version? Needs a P0 spike; if the
-   component linker supports it, capabilities evolve without forklift upgrades.
+3. Cross-instance calls: always through the daemon — the dispatcher stays the
+   single choke point. Decided.
+4. One Raft group or two: do `internal/memory` and `internal/sqldb` share a
+   single Raft cluster (one failover domain, one snapshot) or run two (smaller
+   blast radius per store)? Leaning: one group, two databases inside it.
 5. Handle lifecycle: when a module traps, its store/LLM handles are revoked and
    the instance restarts — but in-flight calls on those handles must fail closed.
    Confirm the runner drains and rejects, never completes, them.
-6. Latency budget for journal append and per-turn store reads over WIT host
-   calls — measured in P0 before any agent migrates.
+
+(WIT multi-version linking and journal-mesh merge order are deferred with their
+features in §8 — they are design inputs when those features start, not before.)
 
 ## 10. Test plan
 
-- P0: WIT packages compile (TinyGo `-target=wasip2`); a spike component imports
-  `nine:runtime/store` and round-trips a key through the daemon authorizer.
+- P0: `nine:runtime/journal` compiles (TinyGo `-target=wasip2`); a spike
+  component appends events through the daemon; the p99 host round-trip gate
+  (< 1 ms) is measured, not assumed; host-boundary logging shows one journal
+  entry per capability call.
 - P1: the `adr/wasm-agents.md` parity case set passes for a WIT-world agent;
-  host-boundary logs show one journal entry per capability call; an NDJSON agent
-  and a WIT agent run side by side on the same daemon (bridge fallback works).
+  an NDJSON agent and a WIT agent run side by side on the same daemon (bridge
+  fallback works).
 - Security: a module whose world lacks `store` fails at link time, not at call
   time; a granted-but-unauthorized call is refused by the daemon and journaled;
-  a module's environment contains no credentials; an exported tool's output
-  over the size cap is spilled by reference, never inlined.
-- P2: a TinyGo tool-provider's exported tool appears in the roster with
-  provenance, is callable by an agent, and is refused when outside the caller's
-  grants; a trapping provider kills only its instance.
-- P3: wasm-sqlite backend passes the `memtest` harness behind the backend
-  interface; `nine trace` second-process reads still work via WAL.
-- P4: three-node Raft cluster in tests — leader failover mid-write, a
+  a module's environment contains no credentials.
+- P2: the wasm-sqlite backend (in its own supervised child) passes the
+  `memtest` harness behind the backend interface; `nine trace` second-process
+  reads still work via WAL; killing the agent runner leaves the store child
+  serving (process isolation).
+- P3: three-node Raft cluster in tests — leader failover mid-write, a
   partitioned minority refuses writes but serves reads, follower read staleness
   is bounded, a deposed leader's commits are rejected (term fencing), and a cold
-  node restores from an S3 snapshot then catches up via Raft.
-- P5: two nodes on a gossip mesh with an induced partition — journal entries
-  appended on both sides during the partition all survive the merge, deduped
-  by event id, in a stable order.
+  node restores from a local snapshot then catches up via Raft.
