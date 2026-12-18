@@ -257,6 +257,38 @@ Alternatives weighed:
 | Pure mesh/CRDT for everything | Rejected: the `[processes]` SQL database needs a real query engine with linearizable writes; CRDTs cannot back arbitrary SQL. The mesh survives only as a deferred journal/presence layer |
 | External datastore (Postgres cluster, etcd) | Rejected: adds an operator-managed dependency Nine exists to avoid; the backend stays embeddable |
 
+## 7b. Multi-instance daemons: stateless controllers over the shared store
+
+A single daemon is a single point of failure for the **control plane**
+(dispatcher, LLM queue, scheduler) — not for data, which lives in the Raft
+store. The fix is to make daemons **interchangeable**: N instances, no owner of
+anything, coordinated only through the store.
+
+- **Session affinity**: each session gets an `owner_daemon` row at creation.
+  Any daemon serves the API/UI and routes (or proxies) by session id to the
+  owner; new sessions are allocated round-robin / least-loaded from presence
+  heartbeats. Dispatcher and LLM-queue load partitions by session, so control
+  throughput scales linearly with daemon count.
+- **Statelessness**: a daemon keeps nothing authoritative in memory. On crash
+  it restarts, re-reads its sessions from the store, and resumes turns from the
+  last journaled checkpoint (the `nine replay` machinery proves the journal is
+  sufficient). Only in-flight turns are lost.
+- **Presence and singleton roles**: node presence is heartbeat rows in the
+  store; roles that must run once (cron/scheduler for periodic goals) are
+  claimed with a lease row (conditional write, expiry on crash) — exactly one
+  daemon holds it, another takes over on failure. Membership stays a static
+  seed list; no external discovery service.
+- **Local authorization, distributed policy**: grants are store rows; each
+  daemon and its runner cache per-(caller, capability) decisions and
+  invalidate via the subscribe cursor on change. Every decision is journaled,
+  so enforcement is edge-local while the audit trail stays complete.
+- **Runner scales with the daemon**: each instance spawns its own local
+  wasm-runner from the embedded binary (remote runner stays deferred, §8).
+
+Net topology: **N interchangeable daemons (control plane) → shared Raft store
+(data plane) → per-daemon runners (execution) → MCP servers (tooling/storage)**.
+The only coordination mechanisms are Raft and store leases.
+
 ## 8. Phasing
 
 P0 is deliberately a **single-capability spike**, not the full WIT surface: the
