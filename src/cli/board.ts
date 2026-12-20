@@ -3,6 +3,7 @@ import { type Config } from "../config/index.js";
 import { CLI } from "./commands.js";
 import "./processes.js"; // installs dialDaemon on CLI
 import { goErrText, goFprint, goFprintln } from "./index.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./commands.js" {
   interface CLI {
@@ -15,7 +16,7 @@ declare module "./commands.js" {
 }
 
 // Board prints the board: the shared task queue (adr/orchestrator-board.md).
-CLI.prototype.board = async function (this: CLI, cfg: Config): Promise<Error | null> {
+patchClass(() => CLI, "board", async function (this: CLI, cfg: Config): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -43,10 +44,10 @@ CLI.prototype.board = async function (this: CLI, cfg: Config): Promise<Error | n
   } finally {
     done();
   }
-};
+});
 
 // BoardShow prints one task in full, result included.
-CLI.prototype.boardShow = async function (this: CLI, cfg: Config, id: string): Promise<Error | null> {
+patchClass(() => CLI, "boardShow", async function (this: CLI, cfg: Config, id: string): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -78,11 +79,11 @@ CLI.prototype.boardShow = async function (this: CLI, cfg: Config, id: string): P
   } finally {
     done();
   }
-};
+});
 
 // BoardCreate posts a task as the operator; role names the leaf role the
 // worker runs as (adr/agents-concept.md A6), "" for the worker's own.
-CLI.prototype.boardCreate = async function (this: CLI, cfg: Config, title: string, spec: string, role: string): Promise<Error | null> {
+patchClass(() => CLI, "boardCreate", async function (this: CLI, cfg: Config, title: string, spec: string, role: string): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -94,11 +95,11 @@ CLI.prototype.boardCreate = async function (this: CLI, cfg: Config, title: strin
   } finally {
     done();
   }
-};
+});
 
 // BoardEdit patches one task as the operator. Flags: --title --spec --status
 // --result --clear-claim.
-CLI.prototype.boardEdit = async function (this: CLI, cfg: Config, id: string, flags: Record<string, string>, clearClaim: boolean): Promise<Error | null> {
+patchClass(() => CLI, "boardEdit", async function (this: CLI, cfg: Config, id: string, flags: Record<string, string>, clearClaim: boolean): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -120,10 +121,10 @@ CLI.prototype.boardEdit = async function (this: CLI, cfg: Config, id: string, fl
   } finally {
     done();
   }
-};
+});
 
 // BoardDelete removes one task as the operator.
-CLI.prototype.boardDelete = async function (this: CLI, cfg: Config, id: string): Promise<Error | null> {
+patchClass(() => CLI, "boardDelete", async function (this: CLI, cfg: Config, id: string): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -135,7 +136,7 @@ CLI.prototype.boardDelete = async function (this: CLI, cfg: Config, id: string):
   } finally {
     done();
   }
-};
+});
 
 // oneLine and orDash are package-internal helpers in Go (board.go), exported
 // here so sibling cli modules (agents.go) can use them.

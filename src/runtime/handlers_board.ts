@@ -15,6 +15,7 @@ import { EvTaskDeleted, EvTaskPosted, EvTaskUpdated } from "./board_control.js";
 import { Daemon, type MsgEncoder } from "./daemon.js";
 import { errMsg } from "./handlers_operator.js";
 import { clipDetail } from "./standing_observe.js";
+import { patchClass } from "../util/patch.js";
 
 // The board_* verbs are also attached to the Daemon class (augmentation +
 // prototype assignment) for daemon.ts's method-style dispatch; the standalone
@@ -265,14 +266,13 @@ export function handleBoardDelete(d: Daemon, enc: MsgEncoder, id: string): void 
 }
 
 // Method-style attachments on Daemon, delegating to the standalone functions.
-Daemon.prototype.handleBoardList = function (this: Daemon, enc: MsgEncoder, status: string): void {
+patchClass(() => Daemon, "handleBoardList", function (this: Daemon, enc: MsgEncoder, status: string): void {
   handleBoardList(this, enc, status);
-};
-Daemon.prototype.handleBoardGet = function (this: Daemon, enc: MsgEncoder, id: string): void {
+});
+patchClass(() => Daemon, "handleBoardGet", function (this: Daemon, enc: MsgEncoder, id: string): void {
   handleBoardGet(this, enc, id);
-};
-Daemon.prototype.handleBoardCreate = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "handleBoardCreate", function (this: Daemon,
   enc: MsgEncoder,
   title: string,
   spec: string,
@@ -281,15 +281,14 @@ Daemon.prototype.handleBoardCreate = function (
   postedBy: string,
 ): void {
   handleBoardCreate(this, enc, title, spec, role, priority, postedBy);
-};
-Daemon.prototype.handleBoardUpdate = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "handleBoardUpdate", function (this: Daemon,
   enc: MsgEncoder,
   id: string,
   payload: Record<string, unknown>,
 ): void {
   handleBoardUpdate(this, enc, id, payload);
-};
-Daemon.prototype.handleBoardDelete = function (this: Daemon, enc: MsgEncoder, id: string): void {
+});
+patchClass(() => Daemon, "handleBoardDelete", function (this: Daemon, enc: MsgEncoder, id: string): void {
   handleBoardDelete(this, enc, id);
-};
+});

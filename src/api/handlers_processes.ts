@@ -13,6 +13,7 @@ import * as protocol from "../protocol/index.js";
 import { Server } from "./server.js";
 import { errorBody, page } from "./strict.js";
 import { paginate, type pageParams } from "./params.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -24,8 +25,7 @@ declare module "./server.js" {
   }
 }
 
-Server.prototype.listProcesses = async function (
-  this: Server,
+patchClass(() => Server, "listProcesses", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListProcessesRequestObject,
 ): Promise<apigen.ListProcessesResponseObject> {
@@ -49,10 +49,9 @@ Server.prototype.listProcesses = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.getProcess = async function (
-  this: Server,
+patchClass(() => Server, "getProcess", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetProcessRequestObject,
 ): Promise<apigen.GetProcessResponseObject> {
@@ -73,10 +72,9 @@ Server.prototype.getProcess = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.startProcess = async function (
-  this: Server,
+patchClass(() => Server, "startProcess", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.StartProcessRequestObject,
 ): Promise<apigen.StartProcessResponseObject> {
@@ -97,10 +95,9 @@ Server.prototype.startProcess = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.stopProcess = async function (
-  this: Server,
+patchClass(() => Server, "stopProcess", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.StopProcessRequestObject,
 ): Promise<apigen.StopProcessResponseObject> {
@@ -121,10 +118,9 @@ Server.prototype.stopProcess = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.sendProcessMessage = async function (
-  this: Server,
+patchClass(() => Server, "sendProcessMessage", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.SendProcessMessageRequestObject,
 ): Promise<apigen.SendProcessMessageResponseObject> {
@@ -148,7 +144,7 @@ Server.prototype.sendProcessMessage = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // unknownProcess reports whether the daemon refused for an id no process has.
 function unknownProcess(err: unknown): boolean {

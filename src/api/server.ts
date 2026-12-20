@@ -17,6 +17,7 @@
 // touch Server's bindings at module-eval time — they export plain functions
 // and use server.ts's values only inside function bodies.
 import { Buffer } from "node:buffer";
+import { patchClassAssign } from "../util/patch.js";
 import http from "node:http";
 import https from "node:https";
 import { readFile } from "node:fs/promises";
@@ -1724,8 +1725,7 @@ function responseErrorHandler(w: ResponseWriter, _r: Request, err: Error): void 
 // operation, so they are methods on Server; installed here (server.ts is
 // evaluated before any sibling that prototype-assigns, and auth_session.ts
 // itself only uses server.ts's bindings inside function bodies).
-const serverProto = Server.prototype as unknown as Record<string, unknown>;
-Object.assign(serverProto, {
+patchClassAssign(() => Server, {
   getAuthSession: function (this: Server, ctx: Context, req: unknown) {
     return getAuthSession(this, ctx, req as GetAuthSessionRequestObject);
   },

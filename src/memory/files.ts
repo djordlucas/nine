@@ -5,6 +5,7 @@
 import { ErrNoRows, Store, errorMessage } from "./db.js";
 import { nowText, writeTime } from "./time.js";
 import { ftsQuery } from "./fts.js"; // ported from fts.go by another file in this package
+import { patchClass } from "../util/patch.js";
 
 // byteLen is the byte length of s in UTF-8 — Go's len(s) on a string, used
 // wherever Go counts bytes (the size column).
@@ -85,7 +86,7 @@ declare module "./db.js" {
 // truncate every windowed read past it — FileFetchRange would report a Total
 // shorter than the file and a paging loop would terminate early, with no error
 // anywhere.
-Store.prototype.fileStore = function (this: Store, path: string, content: string): void {
+patchClass(() => Store, "fileStore", function (this: Store, path: string, content: string): void {
   content = content.replaceAll("\0", "�");
   this.db.exec(
     `INSERT INTO files(path, content, size, stored_at) VALUES(?,?,?,?)
@@ -95,10 +96,10 @@ Store.prototype.fileStore = function (this: Store, path: string, content: string
     byteLen(content), // Go: len(content) — bytes, counted after the NUL replacement
     nowText(),
   );
-};
+});
 
 // FileFetch returns (content, true) if found, or ("", false) if not.
-Store.prototype.fileFetch = function (this: Store, path: string): [string, boolean] {
+patchClass(() => Store, "fileFetch", function (this: Store, path: string): [string, boolean] {
   let row: unknown[];
   try {
     row = this.db.queryRow(`SELECT content FROM files WHERE path = ?`, path).scan();
@@ -107,7 +108,7 @@ Store.prototype.fileFetch = function (this: Store, path: string): [string, boole
     throw e;
   }
   return [row[0] as string, true];
-};
+});
 
 // FileSlice is a windowed read of a stored file (adr/tool-output-spill.md).
 // Wire type: json tag names kept.
@@ -129,8 +130,7 @@ export interface FileSlice {
 // non-positive limit means "to the end of the file". An offset past the end
 // returns an empty window rather than an error, so a paging loop terminates
 // cleanly. Returns found=false if the path does not exist.
-Store.prototype.fileFetchRange = function (
-  this: Store,
+patchClass(() => Store, "fileFetchRange", function (this: Store,
   path: string,
   offset: number,
   limit: number,
@@ -163,7 +163,7 @@ Store.prototype.fileFetchRange = function (
     },
     true,
   ];
-};
+});
 
 // FileDeleteOlderThan removes files under pathPrefix last stored more than
 // olderThanMs ago (a Go time.Duration, in milliseconds here), returning how
@@ -171,7 +171,7 @@ Store.prototype.fileFetchRange = function (
 // is per-session debris: without it the files table grows without bound
 // (adr/tool-output-spill.md §5). An empty prefix is rejected — this must never
 // be able to clear the whole store.
-Store.prototype.fileDeleteOlderThan = function (this: Store, pathPrefix: string, olderThanMs: number): number {
+patchClass(() => Store, "fileDeleteOlderThan", function (this: Store, pathPrefix: string, olderThanMs: number): number {
   if (pathPrefix === "") {
     throw new Error("file delete: a path prefix is required");
   }
@@ -184,18 +184,18 @@ Store.prototype.fileDeleteOlderThan = function (this: Store, pathPrefix: string,
     writeTime(new Date(Date.now() - olderThanMs)),
   );
   return res.rowsAffected();
-};
+});
 
 // FileDelete removes one stored file. Used by the one-time migration that moved
 // agent-authored files into the workspace (adr/file-namespaces.md §12); the
 // retention sweep uses FileDeleteOlderThan instead, which is bounded by prefix
 // and age so it can never clear the table.
-Store.prototype.fileDelete = function (this: Store, path: string): void {
+patchClass(() => Store, "fileDelete", function (this: Store, path: string): void {
   this.db.exec(`DELETE FROM files WHERE path = ?`, path);
-};
+});
 
 // FileList returns paths with the given prefix, sorted. Pass "" for all.
-Store.prototype.fileList = function (this: Store, prefix: string): string[] | null {
+patchClass(() => Store, "fileList", function (this: Store, prefix: string): string[] | null {
   const rows =
     prefix === ""
       ? this.db.query(`SELECT path FROM files ORDER BY path`)
@@ -212,7 +212,7 @@ Store.prototype.fileList = function (this: Store, prefix: string): string[] | nu
     rows.close();
   }
   return paths;
-};
+});
 
 // FileSearchResult is one FTS5 hit. Wire type: json tag names kept.
 export interface FileSearchResult {
@@ -222,17 +222,16 @@ export interface FileSearchResult {
 
 // FileSearchText runs a full-text search over every stored file and returns up
 // to limit results.
-Store.prototype.fileSearchText = function (this: Store, query: string, limit: number): FileSearchResult[] | null {
+patchClass(() => Store, "fileSearchText", function (this: Store, query: string, limit: number): FileSearchResult[] | null {
   return this.fileSearchTextScoped(query, "", limit);
-};
+});
 
 // FileSearchTextScoped is FileSearchText confined to paths under pathPrefix.
 // Passing an exact path narrows the search to a single file, which is how an
 // agent locates the relevant region of one large spilled output rather than
 // searching the whole store (adr/tool-output-spill.md §3). An empty prefix
 // searches everything.
-Store.prototype.fileSearchTextScoped = function (
-  this: Store,
+patchClass(() => Store, "fileSearchTextScoped", function (this: Store,
   query: string,
   pathPrefix: string,
   limit: number,
@@ -282,18 +281,18 @@ Store.prototype.fileSearchTextScoped = function (
     rows.close();
   }
   return results;
-};
+});
 
 // FileListString returns paths joined by newlines (for LLM tool output).
-Store.prototype.fileListString = function (this: Store, prefix: string): string {
+patchClass(() => Store, "fileListString", function (this: Store, prefix: string): string {
   const paths = this.fileList(prefix);
   return (paths ?? []).join("\n");
-};
+});
 
 // FileSearchTextJSON returns FTS results as a JSON string (for LLM tool
 // output), optionally confined to paths under pathPrefix. A nil result marshals
 // to "null", as in Go.
-Store.prototype.fileSearchTextJSON = function (this: Store, query: string, pathPrefix: string, limit: number): string {
+patchClass(() => Store, "fileSearchTextJSON", function (this: Store, query: string, pathPrefix: string, limit: number): string {
   const results = this.fileSearchTextScoped(query, pathPrefix, limit);
   return JSON.stringify(results);
-};
+});

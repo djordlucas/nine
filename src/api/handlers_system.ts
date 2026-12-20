@@ -11,6 +11,7 @@ import { paginate } from "./params.js";
 import { decodeList, toNotification, type wireNotification } from "./wire.js";
 import { ptrIfPositive } from "./handlers_conversations.js";
 import { nonEmpty, nonNil } from "./handlers_journal.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -33,8 +34,7 @@ declare module "./server.js" {
   }
 }
 
-Server.prototype.getHealth = async function (
-  this: Server,
+patchClass(() => Server, "getHealth", async function (this: Server,
   _ctx: AbortSignal | undefined,
   _request: apigen.GetHealthRequestObject,
 ): Promise<apigen.GetHealthResponseObject> {
@@ -60,10 +60,9 @@ Server.prototype.getHealth = async function (
   } finally {
     cl?.close();
   }
-};
+});
 
-Server.prototype.getStatus = async function (
-  this: Server,
+patchClass(() => Server, "getStatus", async function (this: Server,
   _ctx: AbortSignal | undefined,
   _request: apigen.GetStatusRequestObject,
 ): Promise<apigen.GetStatusResponseObject> {
@@ -102,12 +101,11 @@ Server.prototype.getStatus = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // getConfig returns the configuration the daemon runs with. The daemon hides
 // the credentials; the API server never reads the file itself.
-Server.prototype.getConfig = async function (
-  this: Server,
+patchClass(() => Server, "getConfig", async function (this: Server,
   _ctx: AbortSignal | undefined,
   _request: apigen.GetConfigRequestObject,
 ): Promise<apigen.GetConfigResponseObject> {
@@ -128,12 +126,11 @@ Server.prototype.getConfig = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // listMemory lists the key-value memory's keys, as the agent's memory_list
 // sees them, with their sizes. Values are read one at a time.
-Server.prototype.listMemory = async function (
-  this: Server,
+patchClass(() => Server, "listMemory", async function (this: Server,
   _ctx: AbortSignal | undefined,
   _request: apigen.ListMemoryRequestObject,
 ): Promise<apigen.ListMemoryResponseObject> {
@@ -161,11 +158,10 @@ Server.prototype.listMemory = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // getMemoryValue reads one key of the key-value memory.
-Server.prototype.getMemoryValue = async function (
-  this: Server,
+patchClass(() => Server, "getMemoryValue", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetMemoryValueRequestObject,
 ): Promise<apigen.GetMemoryValueResponseObject> {
@@ -192,10 +188,9 @@ Server.prototype.getMemoryValue = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.getSelfModel = async function (
-  this: Server,
+patchClass(() => Server, "getSelfModel", async function (this: Server,
   _ctx: AbortSignal | undefined,
   _request: apigen.GetSelfModelRequestObject,
 ): Promise<apigen.GetSelfModelResponseObject> {
@@ -218,10 +213,9 @@ Server.prototype.getSelfModel = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.listNotifications = async function (
-  this: Server,
+patchClass(() => Server, "listNotifications", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListNotificationsRequestObject,
 ): Promise<apigen.ListNotificationsResponseObject> {
@@ -255,10 +249,9 @@ Server.prototype.listNotifications = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.listSkills = async function (
-  this: Server,
+patchClass(() => Server, "listSkills", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListSkillsRequestObject,
 ): Promise<apigen.ListSkillsResponseObject> {
@@ -291,10 +284,9 @@ Server.prototype.listSkills = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.getSkill = async function (
-  this: Server,
+patchClass(() => Server, "getSkill", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetSkillRequestObject,
 ): Promise<apigen.GetSkillResponseObject> {
@@ -324,10 +316,9 @@ Server.prototype.getSkill = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.attachSession = async function (
-  this: Server,
+patchClass(() => Server, "attachSession", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.AttachSessionRequestObject,
 ): Promise<apigen.AttachSessionResponseObject> {
@@ -364,10 +355,9 @@ Server.prototype.attachSession = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.listDocs = async function (
-  this: Server,
+patchClass(() => Server, "listDocs", async function (this: Server,
   _ctx: AbortSignal | undefined,
   _request: apigen.ListDocsRequestObject,
 ): Promise<apigen.ListDocsResponseObject> {
@@ -378,10 +368,9 @@ Server.prototype.listDocs = async function (
     return errorBody("server_error", (err as Error).message, null); // 500
   }
   return { topics }; // 200
-};
+});
 
-Server.prototype.getDocs = async function (
-  this: Server,
+patchClass(() => Server, "getDocs", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetDocsRequestObject,
 ): Promise<apigen.GetDocsResponseObject> {
@@ -395,10 +384,9 @@ Server.prototype.getDocs = async function (
   }
 
   return { topic: request.topic, content }; // 200
-};
+});
 
-Server.prototype.listSpec = async function (
-  this: Server,
+patchClass(() => Server, "listSpec", async function (this: Server,
   _ctx: AbortSignal | undefined,
   _request: apigen.ListSpecRequestObject,
 ): Promise<apigen.ListSpecResponseObject> {
@@ -409,10 +397,9 @@ Server.prototype.listSpec = async function (
     return errorBody("server_error", (err as Error).message, null); // 500
   }
   return { topics }; // 200
-};
+});
 
-Server.prototype.getSpec = async function (
-  this: Server,
+patchClass(() => Server, "getSpec", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetSpecRequestObject,
 ): Promise<apigen.GetSpecResponseObject> {
@@ -426,7 +413,7 @@ Server.prototype.getSpec = async function (
   }
 
   return { topic: request.topic, content }; // 200
-};
+});
 
 // topicNames lists a bundle's addressable topic names. Both bundles are
 // embedded at build time, so this needs no daemon.
@@ -479,8 +466,7 @@ export function toAnySlice<T>(list: T[] | null | undefined): unknown[] {
 
 // setMemoryValue writes one key of the key-value memory (operator-only;
 // adr/agents-concept.md A8) — the same store row memory_set writes in a turn.
-Server.prototype.setMemoryValue = async function (
-  this: Server,
+patchClass(() => Server, "setMemoryValue", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.SetMemoryValueRequestObject,
 ): Promise<apigen.SetMemoryValueResponseObject> {
@@ -503,12 +489,11 @@ Server.prototype.setMemoryValue = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // deleteMemoryValue deletes one key of the key-value memory (operator-only;
 // adr/agents-concept.md A8).
-Server.prototype.deleteMemoryValue = async function (
-  this: Server,
+patchClass(() => Server, "deleteMemoryValue", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.DeleteMemoryValueRequestObject,
 ): Promise<apigen.DeleteMemoryValueResponseObject> {
@@ -531,4 +516,4 @@ Server.prototype.deleteMemoryValue = async function (
   } finally {
     cl.close();
   }
-};
+});

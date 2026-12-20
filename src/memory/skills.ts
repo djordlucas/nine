@@ -4,6 +4,7 @@
 // prototype assignment (the sqldb/browse.ts pattern).
 import { ErrNoRows, Store } from "./db.js";
 import { nowText } from "./time.js";
+import { patchClass } from "../util/patch.js";
 
 // Skill source values. Built-in skills are seeded from the binary and user
 // skills from the operator's skills directory; both are immutable at runtime,
@@ -69,7 +70,7 @@ declare module "./db.js" {
 }
 
 // SkillUpsert inserts or replaces a skill by name.
-Store.prototype.skillUpsert = function (this: Store, sk: Skill): void {
+patchClass(() => Store, "skillUpsert", function (this: Store, sk: Skill): void {
   // Go json.Marshal(nil slice) is "null"; JSON.stringify(null) is too.
   const tags = JSON.stringify(sk.tags);
   this.db.exec(
@@ -86,10 +87,10 @@ Store.prototype.skillUpsert = function (this: Store, sk: Skill): void {
     sk.source,
     nowText(),
   );
-};
+});
 
 // SkillGet returns (skill, true) if found, or (zero, false) if not.
-Store.prototype.skillGet = function (this: Store, name: string): [Skill, boolean] {
+patchClass(() => Store, "skillGet", function (this: Store, name: string): [Skill, boolean] {
   let row: unknown[];
   try {
     row = this.db
@@ -103,10 +104,10 @@ Store.prototype.skillGet = function (this: Store, name: string): [Skill, boolean
   const sk: Skill = { name: n, description, tags: parseTags(tags), source };
   if (content !== "") sk.content = content; // omitempty
   return [sk, true];
-};
+});
 
 // SkillList returns all skills (without content), sorted by name.
-Store.prototype.skillList = function (this: Store): Skill[] {
+patchClass(() => Store, "skillList", function (this: Store,): Skill[] {
   const rows = this.db.query(`SELECT name, description, tags, source FROM skills ORDER BY name`);
   const skills: Skill[] = []; // Go: skills := []Skill{} — never nil
   try {
@@ -120,18 +121,18 @@ Store.prototype.skillList = function (this: Store): Skill[] {
     rows.close();
   }
   return skills;
-};
+});
 
 // SkillListJSON returns SkillList as a JSON array string (for LLM tool output).
-Store.prototype.skillListJSON = function (this: Store): string {
+patchClass(() => Store, "skillListJSON", function (this: Store,): string {
   return JSON.stringify(this.skillList());
-};
+});
 
 // SkillsBySource returns all skills with the given source, content included,
 // sorted by name. Use SkillNamesBySource when only the names are needed — this
 // one carries every body and is meant for callers that must parse frontmatter
 // (the role registry).
-Store.prototype.skillsBySource = function (this: Store, source: string): Skill[] {
+patchClass(() => Store, "skillsBySource", function (this: Store, source: string): Skill[] {
   const rows = this.db.query(
     `SELECT name, description, tags, content, source FROM skills WHERE source = ? ORDER BY name`,
     source,
@@ -150,10 +151,10 @@ Store.prototype.skillsBySource = function (this: Store, source: string): Skill[]
     rows.close();
   }
   return skills;
-};
+});
 
 // SkillNamesBySource returns the names of all skills with the given source.
-Store.prototype.skillNamesBySource = function (this: Store, source: string): string[] | null {
+patchClass(() => Store, "skillNamesBySource", function (this: Store, source: string): string[] | null {
   const rows = this.db.query(`SELECT name FROM skills WHERE source = ? ORDER BY name`, source);
   let names: string[] | null = null; // Go: var names []string — nil when none
   try {
@@ -167,9 +168,9 @@ Store.prototype.skillNamesBySource = function (this: Store, source: string): str
     rows.close();
   }
   return names;
-};
+});
 
 // SkillDelete removes a skill by name.
-Store.prototype.skillDelete = function (this: Store, name: string): void {
+patchClass(() => Store, "skillDelete", function (this: Store, name: string): void {
   this.db.exec(`DELETE FROM skills WHERE name = ?`, name);
-};
+});

@@ -12,6 +12,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { ErrNoRows, Store, errorMessage } from "./db.js";
 import { DefaultAgentID, type AgentStores } from "./agent_stores.js";
 import { AgentActive } from "./agents.js";
+import { patchClass } from "../util/patch.js";
 
 // keyedTables maps a per-agent table to the column that keys it to a session
 // (conversation) id. capability_grants is handled specially (keyed by request).
@@ -37,9 +38,9 @@ declare module "./db.js" {
 }
 
 // Path returns the file the store was opened from, "" when unknown (in-memory).
-Store.prototype.path = function (this: Store): string {
+patchClass(() => Store, "path", function (this: Store,): string {
   return this.dbPath;
-};
+});
 
 // MigrateToAgentStores runs the split on boot. It is a no-op when the registry
 // holds no conversation rows (a fresh or already-migrated database).

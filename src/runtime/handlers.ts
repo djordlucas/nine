@@ -40,6 +40,7 @@ import { OrchestratorRole } from "./roles.js";
 import { nameFromPrompt } from "./names.js";
 import { llmCompleteToolName, workerAgentIDKey, llmChunkJournalKey, type llmChunkJournal } from "./llm_tool.js";
 import { log } from "./log.js";
+import { patchClassAssign } from "../util/patch.js";
 
 // Signatures for the methods this file installs on Daemon.prototype below, plus
 // the two cross-file ones it calls (goal_session.ts's effectiveMaxRunning,
@@ -1570,8 +1571,7 @@ export async function handleGrantsDecide(d: Daemon, enc: MsgEncoder, r: protocol
 // them method-style (this.handleStatus(enc) === handleStatus(this, enc) — the
 // standalone functions take the daemon as their first parameter). Object.assign
 // needs no interface augmentation; daemon.ts declares the signatures.
-const daemonProto = Daemon.prototype as unknown as Record<string, unknown>;
-Object.assign(daemonProto, {
+patchClassAssign(() => Daemon, {
   handleStatus,
   handleContext,
   handleListGoals,

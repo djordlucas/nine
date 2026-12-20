@@ -9,6 +9,7 @@ import { builtinNames } from "../skills/index.js";
 import { loadDir, loadFile, validate, LoadedSkill } from "../skills/index.js";
 import { CLI } from "./commands.js";
 import { asError, goErrText, goFprint, goFprintln } from "./index.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./commands.js" {
   interface CLI {
@@ -23,7 +24,7 @@ declare module "./commands.js" {
 //
 // With no path it validates the configured [skills].user_dir. A path may be a
 // single .md file or a directory.
-CLI.prototype.skillValidate = async function (this: CLI, cfg: Config, p: string): Promise<Error | null> {
+patchClass(() => CLI, "skillValidate", async function (this: CLI, cfg: Config, p: string): Promise<Error | null> {
   let target = p;
   if (target === "") {
     target = cfg.skills.user_dir;
@@ -105,7 +106,7 @@ CLI.prototype.skillValidate = async function (this: CLI, cfg: Config, p: string)
     return new Error(`${bad} skill file(s) failed validation`);
   }
   return null;
-};
+});
 
 // relPath shortens a path against the working directory for readable output,
 // falling back to the original when that is not possible. Package-internal in

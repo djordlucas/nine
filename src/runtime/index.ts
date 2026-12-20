@@ -70,3 +70,4 @@ export * from "./wasm_tools.js";
 export * from "./workspace_scan.js";
 export * from "./workspace_search.js";
 export * from "./workspace_trash.js";
+import { applyPatches } from "../util/patch.js"; applyPatches();

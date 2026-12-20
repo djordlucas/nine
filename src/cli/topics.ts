@@ -3,6 +3,7 @@ import { docs, spec, type Bundle } from "../docindex/index.js";
 import { CLI } from "./commands.js";
 import "./help.js"; // installs writeMarkdown on CLI
 import { goSprintf } from "./index.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./commands.js" {
   interface CLI {
@@ -16,18 +17,18 @@ declare module "./commands.js" {
 // Docs renders a bundled documentation topic, or lists the topics when name is
 // empty (`nine docs` vs `nine docs <topic>`). Addressing lives in docindex, so
 // the CLI and the agent's doc tools resolve a topic name identically.
-CLI.prototype.docs = async function (this: CLI, name: string): Promise<Error | null> {
+patchClass(() => CLI, "docs", async function (this: CLI, name: string): Promise<Error | null> {
   return this.renderBundle(docs(), name);
-};
+});
 
 // Spec renders a bundled specification topic, or lists them when name is empty.
-CLI.prototype.spec = async function (this: CLI, name: string): Promise<Error | null> {
+patchClass(() => CLI, "spec", async function (this: CLI, name: string): Promise<Error | null> {
   return this.renderBundle(spec(), name);
-};
+});
 
 // renderBundle prints one topic's rendered Markdown, or the topic list when name
 // is empty. An unknown name is an error that points back at the listing.
-CLI.prototype.renderBundle = async function (this: CLI, b: Bundle, name: string): Promise<Error | null> {
+patchClass(() => CLI, "renderBundle", async function (this: CLI, b: Bundle, name: string): Promise<Error | null> {
   if (name === "") {
     return this.listTopics(b);
   }
@@ -42,11 +43,11 @@ CLI.prototype.renderBundle = async function (this: CLI, b: Bundle, name: string)
     return new Error(`read ${p}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
   }
   return this.writeMarkdown(new TextDecoder().decode(data));
-};
+});
 
 // listTopics writes the available topics with their titles, aligned in columns.
 // The listing is plain text (not Markdown) so it stays readable when piped.
-CLI.prototype.listTopics = async function (this: CLI, b: Bundle): Promise<Error | null> {
+patchClass(() => CLI, "listTopics", async function (this: CLI, b: Bundle): Promise<Error | null> {
   const topics = await b.topics();
   let sb = ""; // strings.Builder
   sb += goSprintf("%s — run `nine %s <topic>`\n\n", b.desc, b.cmd);
@@ -65,4 +66,4 @@ CLI.prototype.listTopics = async function (this: CLI, b: Bundle): Promise<Error 
   }
   this.out.write(sb);
   return null;
-};
+});

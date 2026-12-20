@@ -17,6 +17,7 @@
 import { Store } from "./db.js";
 import { log } from "../util/logger.js";
 import "./events.js"; // installs sessionEventsAppend, called by journalState
+import { patchClass } from "../util/patch.js";
 
 // DaemonAgentID is the agent_id of a state-change event no session made: an
 // operator's decision, a notification from the daemon itself.
@@ -61,19 +62,19 @@ declare module "./db.js" {
 
 // OnJournal sets the function called after each journal write, from the
 // writing goroutine. It must not block. Passing null removes it.
-Store.prototype.onJournal = function (this: Store, f: journalHook | null): void {
+patchClass(() => Store, "onJournal", function (this: Store, f: journalHook | null): void {
   this.journalHook = f ?? null;
-};
+});
 
-Store.prototype.journalWritten = function (this: Store): void {
+patchClass(() => Store, "journalWritten", function (this: Store,): void {
   const f = this.journalHook;
   if (f) f();
-};
+});
 
 // journalState appends one state-change event. It never fails the change it
 // records: the change has already happened, and a missing journal row is a
 // monitoring gap, as for the session sink.
-Store.prototype.journalState = function (this: Store, agentID: string, typ: string, payload: unknown): void {
+patchClass(() => Store, "journalState", function (this: Store, agentID: string, typ: string, payload: unknown): void {
   if (agentID === "") agentID = DaemonAgentID;
   let raw: string | undefined;
   try {
@@ -87,14 +88,14 @@ Store.prototype.journalState = function (this: Store, agentID: string, typ: stri
   } catch (err) {
     log.warn("journal state change", "type", typ, "agent_id", agentID, "err", err instanceof Error ? err.message : String(err));
   }
-};
+});
 
 // SessionEventsBounds returns the oldest seq still in the journal and the
 // highest seq ever assigned. latest is the AUTOINCREMENT high-water mark, not
 // max(seq): a scrub can delete the newest row, and a follower's cursor must
 // still compare against the seq the next event will exceed. Both are 0 for a
 // journal that has never been written.
-Store.prototype.sessionEventsBounds = function (this: Store): [number, number] {
+patchClass(() => Store, "sessionEventsBounds", function (this: Store,): [number, number] {
   const [oldest, latest] = this.db
     .queryRow(
       `SELECT COALESCE((SELECT min(seq) FROM session_events), 0),
@@ -102,4 +103,4 @@ Store.prototype.sessionEventsBounds = function (this: Store): [number, number] {
     )
     .scan() as [number, number];
   return [oldest, latest];
-};
+});

@@ -9,6 +9,7 @@ import { openReadOnly } from "../memory/db.js";
 import { archiveDBEntry, isArchivePath } from "./archive.js";
 import { CLI } from "./commands.js";
 import { asError, goErrText, goFprint } from "./index.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./commands.js" {
   interface CLI {
@@ -25,15 +26,15 @@ declare module "./commands.js" {
 // takes a WAL snapshot without ever blocking, or being blocked by, a running
 // daemon's writer — the same posture `nine trace` uses. The daemon does not
 // need to be stopped, and does not need to be running.
-CLI.prototype.backup = async function (this: CLI, cfg: Config, dest: string): Promise<Error | null> {
+patchClass(() => CLI, "backup", async function (this: CLI, cfg: Config, dest: string): Promise<Error | null> {
   if (isArchivePath(dest)) {
     return this.backupArchive(cfg, dest);
   }
   return this.backupStore(cfg, dest);
-};
+});
 
 // backupStore writes the database snapshot alone.
-CLI.prototype.backupStore = async function (this: CLI, cfg: Config, dest: string): Promise<Error | null> {
+patchClass(() => CLI, "backupStore", async function (this: CLI, cfg: Config, dest: string): Promise<Error | null> {
   const dbPath = await databasePath(cfg);
   let store;
   try {
@@ -55,7 +56,7 @@ CLI.prototype.backupStore = async function (this: CLI, cfg: Config, dest: string
   } finally {
     store.close(); // defer store.Close() //nolint:errcheck
   }
-};
+});
 
 // humanBytes renders a byte count for a person reading one line of output.
 function humanBytes(n: number): string {
@@ -77,7 +78,7 @@ function humanBytes(n: number): string {
 // The snapshot is staged beside the destination rather than in the system temp
 // directory: a workspace-sized archive wants the space where the operator
 // pointed it, and a same-filesystem staging area keeps the copy local.
-CLI.prototype.backupArchive = async function (this: CLI, cfg: Config, dest: string): Promise<Error | null> {
+patchClass(() => CLI, "backupArchive", async function (this: CLI, cfg: Config, dest: string): Promise<Error | null> {
   const dbPath = await databasePath(cfg);
   const abs = path.resolve(dest); // filepath.Abs
   try {
@@ -145,4 +146,4 @@ CLI.prototype.backupArchive = async function (this: CLI, cfg: Config, dest: stri
   } finally {
     await rm(stage, { recursive: true, force: true }).catch(() => undefined); // defer os.RemoveAll(stage)
   }
-};
+});

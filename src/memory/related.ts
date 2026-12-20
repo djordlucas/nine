@@ -6,6 +6,7 @@
 // error.
 import { Store } from "./db.js";
 import { nowText } from "./time.js";
+import { patchClass } from "../util/patch.js";
 
 // RelatedSession is a link from one session to a topically-similar prior
 // session, with the similarity score that produced it. Wire type: the json tag
@@ -31,7 +32,7 @@ declare module "./db.js" {
 // RelatedSessionAdd records (or refreshes) a link agentID → relatedAgentID with
 // score. Self-links are ignored. The latest write wins per pair (upsert), so an
 // at-least-once redelivery of the same event is idempotent.
-Store.prototype.relatedSessionAdd = function (this: Store, agentID: string, relatedAgentID: string, score: number): void {
+patchClass(() => Store, "relatedSessionAdd", function (this: Store, agentID: string, relatedAgentID: string, score: number): void {
   if (agentID === "" || relatedAgentID === "" || agentID === relatedAgentID) {
     return;
   }
@@ -45,10 +46,10 @@ Store.prototype.relatedSessionAdd = function (this: Store, agentID: string, rela
     score,
     nowText(),
   );
-};
+});
 
 // RelatedSessions returns the sessions linked to agentID, most similar first.
-Store.prototype.relatedSessions = function (this: Store, agentID: string): RelatedSession[] | null {
+patchClass(() => Store, "relatedSessions", function (this: Store, agentID: string): RelatedSession[] | null {
   const rows = this.db.query(
     `SELECT related_agent_id, score, updated_at
 		 FROM related_sessions WHERE agent_id = ? ORDER BY score DESC`,
@@ -63,4 +64,4 @@ Store.prototype.relatedSessions = function (this: Store, agentID: string): Relat
   rows.close();
   if (err) throw err;
   return out;
-};
+});

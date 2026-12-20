@@ -4,6 +4,7 @@
 // prototype assignment (the sqldb/browse.ts pattern).
 import { ErrNoRows, Store } from "./db.js";
 import { EvHumanInputAnswered, EvHumanInputRequested, EvHumanInputTimedOut } from "./journal_state.js";
+import { patchClass } from "../util/patch.js";
 
 // rfc3339 renders t the way Go's t.UTC().Format(time.RFC3339) does: RFC3339 in
 // UTC with no fractional seconds.
@@ -56,8 +57,7 @@ declare module "./db.js" {
 
 // HumanRequestCreate inserts a new pending request. options is stored as a
 // JSON array (NULL when empty). Times are stored as RFC3339 strings.
-Store.prototype.humanRequestCreate = function (
-  this: Store,
+patchClass(() => Store, "humanRequestCreate", function (this: Store,
   id: string,
   agentID: string,
   question: string,
@@ -84,11 +84,11 @@ Store.prototype.humanRequestCreate = function (
     options,
     expires_at: rfc3339(expiresAt),
   });
-};
+});
 
 // HumanRequestGetPending returns the most recent pending request for agentID,
 // or null if none is pending.
-Store.prototype.humanRequestGetPending = function (this: Store, agentID: string): HumanRequest | null {
+patchClass(() => Store, "humanRequestGetPending", function (this: Store, agentID: string): HumanRequest | null {
   return scanHumanRequest(
     this.db.queryRow(
       `SELECT id, agent_id, question, options, status, answer, created_at, answered_at, expires_at
@@ -99,12 +99,12 @@ Store.prototype.humanRequestGetPending = function (this: Store, agentID: string)
       agentID,
     ),
   );
-};
+});
 
 // HumanRequestListPending returns every request still waiting for an answer,
 // oldest first. One past its deadline is left out: its session has stopped
 // waiting, and the row is marked timed_out at the next boot.
-Store.prototype.humanRequestListPending = function (this: Store): HumanRequest[] {
+patchClass(() => Store, "humanRequestListPending", function (this: Store,): HumanRequest[] {
   const rows = this.db.query(
     `SELECT id, agent_id, question, options, status, answer, created_at, answered_at, expires_at
 		 FROM human_requests
@@ -124,10 +124,10 @@ Store.prototype.humanRequestListPending = function (this: Store): HumanRequest[]
   rows.close();
   if (err) throw err;
   return out;
-};
+});
 
 // HumanRequestAnswer marks a request answered, recording the answer and time.
-Store.prototype.humanRequestAnswer = function (this: Store, id: string, answer: string): void {
+patchClass(() => Store, "humanRequestAnswer", function (this: Store, id: string, answer: string): void {
   let agentID: string;
   try {
     [agentID] = this.db
@@ -146,11 +146,11 @@ Store.prototype.humanRequestAnswer = function (this: Store, id: string, answer: 
     throw e;
   }
   this.journalState(agentID, EvHumanInputAnswered, { id, answer });
-};
+});
 
 // HumanRequestMarkTimedOut marks a request timed_out. Used on expiry,
 // cancellation, or daemon shutdown.
-Store.prototype.humanRequestMarkTimedOut = function (this: Store, id: string): void {
+patchClass(() => Store, "humanRequestMarkTimedOut", function (this: Store, id: string): void {
   let agentID: string;
   try {
     [agentID] = this.db
@@ -165,11 +165,11 @@ Store.prototype.humanRequestMarkTimedOut = function (this: Store, id: string): v
     throw e;
   }
   this.journalState(agentID, EvHumanInputTimedOut, { id });
-};
+});
 
 // HumanRequestExpireStale marks every pending request whose expires_at is at or
 // before now as timed_out. Called once at daemon startup.
-Store.prototype.humanRequestExpireStale = function (this: Store, now: Date): void {
+patchClass(() => Store, "humanRequestExpireStale", function (this: Store, now: Date): void {
   const rows = this.db.query(
     `UPDATE human_requests SET status = 'timed_out'
 		 WHERE status = 'pending' AND expires_at <= ?
@@ -187,16 +187,16 @@ Store.prototype.humanRequestExpireStale = function (this: Store, now: Date): voi
   for (const e of done) {
     this.journalState(e.agentID, EvHumanInputTimedOut, { id: e.id });
   }
-};
+});
 
 // InteractiveSessionAdd records agentID as an interactive session so the flag
 // survives a daemon restart. Idempotent.
-Store.prototype.interactiveSessionAdd = function (this: Store, id: string): void {
+patchClass(() => Store, "interactiveSessionAdd", function (this: Store, id: string): void {
   this.db.exec(`INSERT INTO interactive_sessions(id) VALUES(?) ON CONFLICT (id) DO NOTHING`, id);
-};
+});
 
 // InteractiveSessionExists reports whether agentID was started interactively.
-Store.prototype.interactiveSessionExists = function (this: Store, id: string): boolean {
+patchClass(() => Store, "interactiveSessionExists", function (this: Store, id: string): boolean {
   try {
     this.db.queryRow(`SELECT 1 FROM interactive_sessions WHERE id = ?`, id).scan();
   } catch (e) {
@@ -204,7 +204,7 @@ Store.prototype.interactiveSessionExists = function (this: Store, id: string): b
     throw e;
   }
   return true;
-};
+});
 
 function scanHumanRequest(row: { scan(): unknown[] }): HumanRequest | null {
   let cols: unknown[];

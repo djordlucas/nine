@@ -8,6 +8,7 @@ import { StandingRunner } from "./standing_tools.js";
 import { liveTriggerQueue } from "./process_live.js";
 import { journalTransition } from "./standing_observe.js";
 import type { Trigger } from "./liveprog.js";
+import { patchClass } from "../util/patch.js";
 
 // Journal event type of a delivery skipped for its depth or its source.
 export const evProcessSkipped = "process_skipped";
@@ -33,16 +34,16 @@ declare module "./standing_tools.js" {
 }
 
 // setMaxDepth sets [processes] max_depth; <= 0 is the default.
-StandingRunner.prototype.setMaxDepth = function (this: StandingRunner, n: number): void {
+patchClass(() => StandingRunner, "setMaxDepth", function (this: StandingRunner, n: number): void {
   if (this != null) {
     this.maxDepth = n;
   }
-};
+});
 
-StandingRunner.prototype.maxDepthOrDefault = function (this: StandingRunner): number {
+patchClass(() => StandingRunner, "maxDepthOrDefault", function (this: StandingRunner,): number {
   if (this.maxDepth > 0) return this.maxDepth;
   return DefaultMaxDepth;
-};
+});
 
 // encodeEventTrigger stores a process's event trigger on its row.
 export function encodeEventTrigger(on: string[] | null, f: EventFilter, content: boolean): [string, string, boolean] {
@@ -232,14 +233,14 @@ export class EventRouter {
 }
 
 // eventRouter is the subscriber EventRouter() returns.
-StandingRunner.prototype.eventRouter = function (this: StandingRunner): EventRouter {
+patchClass(() => StandingRunner, "eventRouter", function (this: StandingRunner,): EventRouter {
   return new EventRouter(this);
-};
+});
 
 // deliverEvent gives a running process an event trigger, or holds it for one
 // whose instance has not started yet; startLive hands held events over. It
 // reports false when the process has no room, up to liveTriggerQueue either way.
-StandingRunner.prototype.deliverEvent = async function (this: StandingRunner, id: string, t: Trigger): Promise<boolean> {
+patchClass(() => StandingRunner, "deliverEvent", async function (this: StandingRunner, id: string, t: Trigger): Promise<boolean> {
   return this.liveMu.withLock(() => {
     const lp = this.lives.get(id);
     if (lp != null) {
@@ -256,7 +257,7 @@ StandingRunner.prototype.deliverEvent = async function (this: StandingRunner, id
     this.heldEvents.set(id, held);
     return true;
   });
-};
+});
 
 // eventPayload is what a process receives for ev: its type, session, turn and
 // time, and its payload, without the content fields unless content is set.

@@ -25,6 +25,7 @@ import { log } from "../util/logger.js";
 import type { AgentWorker } from "./agent_worker.js";
 import { Daemon, type MsgEncoder } from "./daemon.js";
 import { attach } from "./handlers.js";
+import { patchClass } from "../util/patch.js";
 
 // sessionKnown and watch are also attached to the Daemon class (augmentation +
 // prototype assignment) for method-style call sites; daemon.ts dispatch calls
@@ -785,71 +786,66 @@ export function handleMemoryDelete(d: Daemon, enc: MsgEncoder, key: string): voi
 
 // Method-style attachments on Daemon: each prototype method delegates to the
 // standalone function above with the daemon as first argument.
-Daemon.prototype.sessionKnown = function (this: Daemon, id: string, events: number): Promise<boolean> {
+patchClass(() => Daemon, "sessionKnown", function (this: Daemon, id: string, events: number): Promise<boolean> {
   return sessionKnown(this, id, events);
-};
-Daemon.prototype.watch = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "watch", function (this: Daemon,
   signal: AbortSignal | undefined,
   conn: Socket,
   enc: MsgEncoder,
   agentID: string,
 ): Promise<void> {
   return watch(this, signal, conn, enc, agentID);
-};
-Daemon.prototype.handleSkillGet = function (this: Daemon, enc: MsgEncoder, name: string): void {
+});
+patchClass(() => Daemon, "handleSkillGet", function (this: Daemon, enc: MsgEncoder, name: string): void {
   handleSkillGet(this, enc, name);
-};
-Daemon.prototype.handleListSkills = function (this: Daemon, enc: MsgEncoder): void {
+});
+patchClass(() => Daemon, "handleListSkills", function (this: Daemon, enc: MsgEncoder): void {
   handleListSkills(this, enc);
-};
-Daemon.prototype.handleGoalCreate = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "handleGoalCreate", function (this: Daemon,
   signal: AbortSignal | undefined,
   enc: MsgEncoder,
   r: protocol.GoalCreateReq,
 ): Promise<void> {
   return handleGoalCreate(this, signal, enc, r);
-};
-Daemon.prototype.handleGoalDelete = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "handleGoalDelete", function (this: Daemon,
   signal: AbortSignal | undefined,
   enc: MsgEncoder,
   id: string,
 ): Promise<void> {
   return handleGoalDelete(this, signal, enc, id);
-};
-Daemon.prototype.handleGoalSetStatus = function (this: Daemon, enc: MsgEncoder, r: protocol.GoalSetStatusReq): void {
+});
+patchClass(() => Daemon, "handleGoalSetStatus", function (this: Daemon, enc: MsgEncoder, r: protocol.GoalSetStatusReq): void {
   handleGoalSetStatus(this, enc, r);
-};
-Daemon.prototype.handleSessionHistory = function (this: Daemon, enc: MsgEncoder, agentID: string): Promise<void> {
+});
+patchClass(() => Daemon, "handleSessionHistory", function (this: Daemon, enc: MsgEncoder, agentID: string): Promise<void> {
   return handleSessionHistory(this, enc, agentID);
-};
-Daemon.prototype.handleSessionEvents = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "handleSessionEvents", function (this: Daemon,
   enc: MsgEncoder,
   agentID: string,
   turn: number,
 ): Promise<void> {
   return handleSessionEvents(this, enc, agentID, turn);
-};
-Daemon.prototype.handleSkillCreate = function (this: Daemon, enc: MsgEncoder, r: protocol.SkillCreateReq): void {
+});
+patchClass(() => Daemon, "handleSkillCreate", function (this: Daemon, enc: MsgEncoder, r: protocol.SkillCreateReq): void {
   handleSkillCreate(this, enc, r);
-};
-Daemon.prototype.handleSkillUpdate = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "handleSkillUpdate", function (this: Daemon,
   enc: MsgEncoder,
   id: string,
   payload: Record<string, unknown>,
 ): void {
   handleSkillUpdate(this, enc, id, payload);
-};
-Daemon.prototype.handleSkillDelete = function (this: Daemon, enc: MsgEncoder, id: string): void {
+});
+patchClass(() => Daemon, "handleSkillDelete", function (this: Daemon, enc: MsgEncoder, id: string): void {
   handleSkillDelete(this, enc, id);
-};
-Daemon.prototype.handleMemorySet = function (this: Daemon, enc: MsgEncoder, key: string, value: string): void {
+});
+patchClass(() => Daemon, "handleMemorySet", function (this: Daemon, enc: MsgEncoder, key: string, value: string): void {
   handleMemorySet(this, enc, key, value);
-};
-Daemon.prototype.handleMemoryDelete = function (this: Daemon, enc: MsgEncoder, key: string): void {
+});
+patchClass(() => Daemon, "handleMemoryDelete", function (this: Daemon, enc: MsgEncoder, key: string): void {
   handleMemoryDelete(this, enc, key);
-};
+});

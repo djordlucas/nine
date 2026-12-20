@@ -5,6 +5,7 @@
 import { ErrNoRows, Store, errorMessage } from "./db.js";
 import { nowText } from "./time.js";
 import "./kv.js"; // installs get/set, called by conversationNameSave/Load
+import { patchClass } from "../util/patch.js";
 
 // Conversation is one row from the conversations table.
 //
@@ -100,7 +101,7 @@ declare module "./db.js" {
 }
 
 // GetQueuedMessages returns all queued messages for a conversation.
-Store.prototype.getQueuedMessages = function (this: Store, agentID: string): QueuedMessage[] | null {
+patchClass(() => Store, "getQueuedMessages", function (this: Store, agentID: string): QueuedMessage[] | null {
   const c = this.conversationGet(agentID);
   if (c === null) {
     return null;
@@ -119,24 +120,23 @@ Store.prototype.getQueuedMessages = function (this: Store, agentID: string): Que
     }
   }
   return q as QueuedMessage[];
-};
+});
 
 // QueueMessage adds a message to the queue for the given agent ID.
-Store.prototype.queueMessage = async function (this: Store, agentID: string, message: string): Promise<void> {
+patchClass(() => Store, "queueMessage", async function (this: Store, agentID: string, message: string): Promise<void> {
   await this.queueMu.withLock(() => {
     this.conversationCreate(agentID);
     const msgs = this.getQueuedMessages(agentID) ?? [];
     msgs.push({ text: message, consumed: false });
     this.conversationUpdateQueuedMsgs(agentID, goMarshal(msgs));
   });
-};
+});
 
 // MarkConsumed marks the message at the given index as consumed and returns
 // its text. The caller is responsible for appending the text to conversation
 // history — the store no longer writes to history directly, because the
 // end-of-turn checkpoint would clobber it.
-Store.prototype.markConsumed = async function (
-  this: Store,
+patchClass(() => Store, "markConsumed", async function (this: Store,
   _signal: AbortSignal | undefined,
   agentID: string,
   index: number,
@@ -150,12 +150,11 @@ Store.prototype.markConsumed = async function (
     this.conversationUpdateQueuedMsgs(agentID, goMarshal(msgs));
     return msgs[index]!.text;
   });
-};
+});
 
 // MarkAllConsumed marks all unconsumed messages as consumed and returns their
 // texts. The caller is responsible for appending them to conversation history.
-Store.prototype.markAllConsumed = async function (
-  this: Store,
+patchClass(() => Store, "markAllConsumed", async function (this: Store,
   _signal: AbortSignal | undefined,
   agentID: string,
 ): Promise<string[] | null> {
@@ -174,15 +173,15 @@ Store.prototype.markAllConsumed = async function (
     this.conversationUpdateQueuedMsgs(agentID, goMarshal(msgs));
     return consumed;
   });
-};
+});
 
 // QueuedMessagesCount returns the total number of queued messages.
-Store.prototype.queuedMessagesCount = function (this: Store, agentID: string): number {
+patchClass(() => Store, "queuedMessagesCount", function (this: Store, agentID: string): number {
   return (this.getQueuedMessages(agentID) ?? []).length;
-};
+});
 
 // UnconsumedMessagesCount returns the number of unconsumed queued messages.
-Store.prototype.unconsumedMessagesCount = function (this: Store, agentID: string): number {
+patchClass(() => Store, "unconsumedMessagesCount", function (this: Store, agentID: string): number {
   const msgs = this.getQueuedMessages(agentID) ?? [];
   let count = 0;
   for (const m of msgs) {
@@ -191,12 +190,12 @@ Store.prototype.unconsumedMessagesCount = function (this: Store, agentID: string
     }
   }
   return count;
-};
+});
 
 // DrainQueuedMessage atomically marks the oldest unconsumed message as
 // consumed and returns its text. Returns "" when no unconsumed messages
 // remain. The lock ensures the read-mark-write cycle is atomic.
-Store.prototype.drainQueuedMessage = async function (this: Store, agentID: string): Promise<string> {
+patchClass(() => Store, "drainQueuedMessage", async function (this: Store, agentID: string): Promise<string> {
   return this.queueMu.withLock(() => {
     const msgs = this.getQueuedMessages(agentID) ?? [];
     for (let i = 0; i < msgs.length; i++) {
@@ -209,26 +208,26 @@ Store.prototype.drainQueuedMessage = async function (this: Store, agentID: strin
     }
     return "";
   });
-};
+});
 
 // ConversationCreate creates the conversation row if it doesn't already exist.
-Store.prototype.conversationCreate = function (this: Store, id: string): void {
+patchClass(() => Store, "conversationCreate", function (this: Store, id: string): void {
   this.db.exec(`INSERT INTO conversations(id) VALUES(?) ON CONFLICT (id) DO NOTHING`, id);
-};
+});
 
 // ConversationSetAgent records which stored agent a conversation was run from
 // (adr/agents-concept.md A5) — '' clears it.
-Store.prototype.conversationSetAgent = function (this: Store, id: string, agentID: string): void {
+patchClass(() => Store, "conversationSetAgent", function (this: Store, id: string, agentID: string): void {
   this.db.exec(
     `UPDATE conversations SET agent_id = ?, updated_at = ? WHERE id = ?`,
     agentID,
     nowText(),
     id,
   );
-};
+});
 
 // ConversationGet returns the conversation by id. Returns null if not found.
-Store.prototype.conversationGet = function (this: Store, id: string): Conversation | null {
+patchClass(() => Store, "conversationGet", function (this: Store, id: string): Conversation | null {
   let row: unknown[];
   try {
     row = this.db
@@ -262,41 +261,41 @@ Store.prototype.conversationGet = function (this: Store, id: string): Conversati
     updated_at: updatedAt,
     queued_messages: rawField(queuedMsgsStr),
   };
-};
+});
 
 // ConversationUpdateHistory updates the history blob for a conversation.
-Store.prototype.conversationUpdateHistory = function (this: Store, id: string, history: unknown): void {
+patchClass(() => Store, "conversationUpdateHistory", function (this: Store, id: string, history: unknown): void {
   this.db.exec(`UPDATE conversations SET history=?, updated_at=? WHERE id=?`, rawText(history), nowText(), id);
-};
+});
 
 // ConversationUpdateScratchpad updates the scratchpad blob for a conversation.
-Store.prototype.conversationUpdateScratchpad = function (this: Store, id: string, scratchpad: unknown): void {
+patchClass(() => Store, "conversationUpdateScratchpad", function (this: Store, id: string, scratchpad: unknown): void {
   this.db.exec(
     `UPDATE conversations SET scratchpad=?, updated_at=? WHERE id=?`,
     rawText(scratchpad),
     nowText(),
     id,
   );
-};
+});
 
-Store.prototype.conversationUpdateQueuedMsgs = function (this: Store, id: string, queuedMsgs: unknown): void {
+patchClass(() => Store, "conversationUpdateQueuedMsgs", function (this: Store, id: string, queuedMsgs: unknown): void {
   this.db.exec(
     `UPDATE conversations SET queued_messages=?, updated_at=? WHERE id=?`,
     rawText(queuedMsgs),
     nowText(),
     id,
   );
-};
+});
 
 // ConversationSetStatus updates the status field for a conversation.
-Store.prototype.conversationSetStatus = function (this: Store, id: string, status: string): void {
+patchClass(() => Store, "conversationSetStatus", function (this: Store, id: string, status: string): void {
   this.db.exec(`UPDATE conversations SET status=?, updated_at=? WHERE id=?`, status, nowText(), id);
-};
+});
 
 // ConversationLoad returns (data, true) where data is the JSON-encoded
 // {history, scratchpad, queued_messages} blob used by the checkpoint store. Returns (null, false)
 // if not found.
-Store.prototype.conversationLoad = function (this: Store, id: string): [Uint8Array | null, boolean] {
+patchClass(() => Store, "conversationLoad", function (this: Store, id: string): [Uint8Array | null, boolean] {
   const c = this.conversationGet(id);
   if (c === null) {
     return [null, false];
@@ -307,14 +306,14 @@ Store.prototype.conversationLoad = function (this: Store, id: string): [Uint8Arr
     goMarshal({ history: c.history, scratchpad: c.scratchpad, queued_messages: c.queued_messages }),
   );
   return [data, true];
-};
+});
 
 // ConversationSave upserts a conversation's history, scratchpad, and queued messages from a
 // JSON blob of the form {history: [...], scratchpad: [...], queued_messages: [...]}.
 // Queued messages are only overwritten if the blob includes the field — the
 // checkpoint (loop.SaveState) does not, so preserving the queue avoids clobbering
 // messages added while a turn was in flight.
-Store.prototype.conversationSave = function (this: Store, id: string, data: Uint8Array): void {
+patchClass(() => Store, "conversationSave", function (this: Store, id: string, data: Uint8Array): void {
   const text = new TextDecoder().decode(data);
   // Check if the queued_messages field is explicitly present in the blob.
   // A checkpoint from loop.SaveState omits it entirely; we must not clobber
@@ -331,26 +330,26 @@ Store.prototype.conversationSave = function (this: Store, id: string, data: Uint
   if (hasQueued) {
     this.conversationUpdateQueuedMsgs(id, cp.queued_messages);
   }
-};
+});
 
 // ConversationDelete removes a conversation row (its checkpointed history and
 // scratchpad). It is a no-op if no such row exists, so terminating an
 // already-gone session is not an error.
-Store.prototype.conversationDelete = function (this: Store, id: string): void {
+patchClass(() => Store, "conversationDelete", function (this: Store, id: string): void {
   this.db.exec(`DELETE FROM conversations WHERE id = ?`, id);
-};
+});
 
 // ConversationNameSave stores the display name for a conversation in kv.
-Store.prototype.conversationNameSave = function (this: Store, id: string, name: string): void {
+patchClass(() => Store, "conversationNameSave", function (this: Store, id: string, name: string): void {
   this.set("name:" + id, name);
-};
+});
 
 // ConversationNameLoad returns the display name for a conversation, or "".
-Store.prototype.conversationNameLoad = function (this: Store, id: string): string {
+patchClass(() => Store, "conversationNameLoad", function (this: Store, id: string): string {
   const [v] = this.get("name:" + id);
   if (v.startsWith("")) {
     // always true, just for clarity
     return v;
   }
   return v;
-};
+});

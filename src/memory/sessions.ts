@@ -5,6 +5,7 @@
 import { ErrNoRows, Store, errorMessage } from "./db.js";
 import { parseStoredTime } from "./time.js";
 import "./conversations.js"; // installs conversationNameLoad, called by sessionList
+import { patchClass } from "../util/patch.js";
 
 // SessionSummary is one session as `nine sessions` lists it.
 //
@@ -79,7 +80,7 @@ declare module "./db.js" {
 }
 
 // SessionList returns every session, most recently active first.
-Store.prototype.sessionList = function (this: Store): SessionSummary[] | null {
+patchClass(() => Store, "sessionList", function (this: Store,): SessionSummary[] | null {
   const rows = this.db.query(
     `SELECT c.id, c.status, c.created_at, c.updated_at,
 	        (SELECT count(*) FROM session_events e WHERE e.agent_id = c.id),
@@ -130,10 +131,10 @@ Store.prototype.sessionList = function (this: Store): SessionSummary[] | null {
   rows.close();
   if (err) throw err;
   return out;
-};
+});
 
 // SessionGet returns one session's summary, or (null, false).
-Store.prototype.sessionGet = function (this: Store, id: string): [SessionSummary | null, boolean] {
+patchClass(() => Store, "sessionGet", function (this: Store, id: string): [SessionSummary | null, boolean] {
   const all = this.sessionList() ?? [];
   for (const sum of all) {
     if (sum.id === id) {
@@ -141,7 +142,7 @@ Store.prototype.sessionGet = function (this: Store, id: string): [SessionSummary
     }
   }
   return [null, false];
-};
+});
 
 // SessionsReapable returns the sessions older than maxAgeMs that the retention
 // sweep may delete. maxAgeMs <= 0 returns nothing (retention disabled).
@@ -163,7 +164,7 @@ Store.prototype.sessionGet = function (this: Store, id: string): [SessionSummary
 // ten days precisely because it is working correctly. Reaping either would
 // silently dismantle configured behaviour, which is the failure this exclusion
 // exists to prevent.
-Store.prototype.sessionsReapable = function (this: Store, maxAgeMs: number): SessionSummary[] | null {
+patchClass(() => Store, "sessionsReapable", function (this: Store, maxAgeMs: number): SessionSummary[] | null {
   if (maxAgeMs <= 0) {
     return null;
   }
@@ -178,7 +179,7 @@ Store.prototype.sessionsReapable = function (this: Store, maxAgeMs: number): Ses
     (out ??= []).push(sum);
   }
   return out;
-};
+});
 
 // SessionDelete removes a session and everything keyed to it, in one
 // transaction, and reports what it took.
@@ -197,7 +198,7 @@ Store.prototype.sessionsReapable = function (this: Store, maxAgeMs: number): Ses
 // tool backend *is* the cancellation: the sweeper finds no row and makes no
 // further call. A plugin job's goroutine lives in another process and cannot be
 // stopped from here — the runtime attempts that before calling this.
-Store.prototype.sessionDelete = function (this: Store, id: string): SessionDeleteCounts {
+patchClass(() => Store, "sessionDelete", function (this: Store, id: string): SessionDeleteCounts {
   const c = new SessionDeleteCounts();
   if (id === "") {
     throw new Error("session id is required");
@@ -253,10 +254,10 @@ Store.prototype.sessionDelete = function (this: Store, id: string): SessionDelet
     tx.rollback(); // no-op once Commit succeeds (Go's deferred tx.Rollback)
   }
   return c;
-};
+});
 
 // SessionExists reports whether a conversation row exists for id.
-Store.prototype.sessionExists = function (this: Store, id: string): boolean {
+patchClass(() => Store, "sessionExists", function (this: Store, id: string): boolean {
   try {
     this.db.queryRow(`SELECT 1 FROM conversations WHERE id = ?`, id).scan();
     return true;
@@ -264,4 +265,4 @@ Store.prototype.sessionExists = function (this: Store, id: string): boolean {
     if (e === ErrNoRows) return false;
     throw e;
   }
-};
+});

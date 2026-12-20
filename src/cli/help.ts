@@ -4,6 +4,7 @@ import { isatty } from "node:tty";
 import { fileURLToPath } from "node:url";
 
 import { CLI } from "./commands.js";
+import { patchClass } from "../util/patch.js";
 
 // nine/docs embeds docs/usage.md at build time (docs.Usage). Like the docindex
 // port, which reads the same tree via DirFs over ../../docs/, this reads
@@ -19,14 +20,14 @@ declare module "./commands.js" {
 
 // Help renders the CLI usage reference. The source is docs/usage.md, embedded at
 // build time (see package docs), so the help text can never drift from the docs.
-CLI.prototype.help = async function (this: CLI): Promise<Error | null> {
+patchClass(() => CLI, "help", async function (this: CLI,): Promise<Error | null> {
   return this.writeMarkdown(Usage);
-};
+});
 
 // writeMarkdown writes md to Out. When Out is a terminal the Markdown is
 // rendered with ANSI styling; otherwise it is written verbatim, so piping or
 // redirecting yields clean, greppable text.
-CLI.prototype.writeMarkdown = async function (this: CLI, md: string): Promise<Error | null> {
+patchClass(() => CLI, "writeMarkdown", async function (this: CLI, md: string): Promise<Error | null> {
   const out = this.out as unknown as { fd?: unknown; columns?: unknown };
   if (typeof out?.fd === "number" && isatty(out.fd)) {
     try {
@@ -39,7 +40,7 @@ CLI.prototype.writeMarkdown = async function (this: CLI, md: string): Promise<Er
   }
   this.out.write(md);
   return null;
-};
+});
 
 // renderMarkdown styles Markdown for the terminal, auto-selecting a light/dark
 // theme and wrapping to the given width.

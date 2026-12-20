@@ -8,6 +8,7 @@ import { parseCadence } from "../cron/cadence.js";
 import { Daemon } from "./daemon.js";
 import type { Supervisor } from "./supervisor.js";
 import { PursueRole } from "./roles.js";
+import { patchClass } from "../util/patch.js";
 
 // Goal sessions and standing agents are process sessions (adr/process-sessions.md
 // §3): the shipped `pursue` process, bound to the goal, owning a session whose id
@@ -63,29 +64,29 @@ declare module "./daemon.js" {
 
 // configureSupervisor wires the supervisor the supervisor_event verb reacts
 // through (Assemble does this).
-Daemon.prototype.configureSupervisor = function (this: Daemon, s: Supervisor | null): void {
+patchClass(() => Daemon, "configureSupervisor", function (this: Daemon, s: Supervisor | null): void {
   this.supervisor = s;
-};
+});
 
 // configureProcesses gives the daemon its process store, and wake, which asks
 // the process runner for a pass now rather than at its next tick.
-Daemon.prototype.configureProcesses = function (this: Daemon, store: ProcessBackend | null, wake: (() => void) | null): void {
+patchClass(() => Daemon, "configureProcesses", function (this: Daemon, store: ProcessBackend | null, wake: (() => void) | null): void {
   this.procs = store;
   this.procWake = wake;
-};
+});
 
 // setMaxRunning configures [processes] max_running, the cap a new goal
 // session counts against. A value <= 0 falls back to DefaultMaxRunning.
-Daemon.prototype.setMaxRunning = function (this: Daemon, n: number): void {
+patchClass(() => Daemon, "setMaxRunning", function (this: Daemon, n: number): void {
   this.maxRunning = n;
-};
+});
 
 // effectiveMaxRunning is the cap a start counts against: [processes]
 // max_running, or DefaultMaxRunning when it is unset.
-Daemon.prototype.effectiveMaxRunning = function (this: Daemon): number {
+patchClass(() => Daemon, "effectiveMaxRunning", function (this: Daemon,): number {
   if (this.maxRunning <= 0) return DefaultMaxRunning;
   return this.maxRunning;
-};
+});
 
 // goalProcessID names the pursue process of a goal's session.
 export function goalProcessID(goalID: string): string {
@@ -98,7 +99,7 @@ export function goalProcessID(goalID: string): string {
 // (cron.ParseCadence). It is idempotent: a goal that already has its process
 // returns true. At the max_running cap it returns false; the goal
 // itself is still recorded by the caller (goal_create) either way.
-Daemon.prototype.spawnGoalSession = async function (this: Daemon, _signal: AbortSignal | undefined, goalID: string, cadence: string): Promise<boolean> {
+patchClass(() => Daemon, "spawnGoalSession", async function (this: Daemon, _signal: AbortSignal | undefined, goalID: string, cadence: string): Promise<boolean> {
   const { everyMs, schedule } = parseCadence(cadence);
   const p: Process = {
     id: goalProcessID(goalID),
@@ -124,7 +125,7 @@ Daemon.prototype.spawnGoalSession = async function (this: Daemon, _signal: Abort
     p.interval_secs = Math.floor(PursueIdleIntervalMs / 1000);
   }
   return this.spawnGoalProcess(p, null);
-};
+});
 
 // goalCadence is the schedule a goal process's args carry, which
 // spawnGoalSession writes for a recurring goal; "" for any other process.
@@ -146,8 +147,7 @@ export function goalCadence(args: string): string {
 // next pass; the run state is left alone.
 //
 // budget is the block's own budget; zero fields take [processes] budget.
-Daemon.prototype.spawnStandingSession = async function (
-  this: Daemon,
+patchClass(() => Daemon, "spawnStandingSession", async function (this: Daemon,
   _signal: AbortSignal | undefined,
   goalID: string,
   role: string,
@@ -180,11 +180,11 @@ Daemon.prototype.spawnStandingSession = async function (
     owner.interval_secs = Math.floor(intervalMs / 1000);
   }
   return this.spawnGoalProcess(owner, null);
-};
+});
 
 // spawnGoalProcess writes a goal session's processes, bounded by the
 // max_running cap, and asks the runner to start them.
-Daemon.prototype.spawnGoalProcess = async function (this: Daemon, owner: Process, attached: Process[] | null): Promise<boolean> {
+patchClass(() => Daemon, "spawnGoalProcess", async function (this: Daemon, owner: Process, attached: Process[] | null): Promise<boolean> {
   if (this.procs == null) {
     throw new Error("goal sessions require a configured process store");
   }
@@ -216,13 +216,13 @@ Daemon.prototype.spawnGoalProcess = async function (this: Daemon, owner: Process
     this.procWake();
   }
   return true;
-};
+});
 
 // teardownStandingSession removes a standing agent's processes, so it never
 // runs again, and stops its session (subtractive reconciliation —
 // adr/predefined-agents-design.md §7 v3). Idempotent. The caller archives the
 // goal, and only calls this for config-origin goals.
-Daemon.prototype.teardownStandingSession = async function (this: Daemon, _signal: AbortSignal | undefined, goalID: string): Promise<void> {
+patchClass(() => Daemon, "teardownStandingSession", async function (this: Daemon, _signal: AbortSignal | undefined, goalID: string): Promise<void> {
   if (this.procs != null) {
     let procs: Process[] | null;
     try {
@@ -254,4 +254,4 @@ Daemon.prototype.teardownStandingSession = async function (this: Daemon, _signal
   if (this.procWake != null) {
     this.procWake();
   }
-};
+});

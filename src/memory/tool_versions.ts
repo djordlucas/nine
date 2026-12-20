@@ -13,6 +13,7 @@
 import { ErrNoRows, Store } from "./db.js";
 import { nowExpr, nowText } from "./time.js";
 import type { GeneratedTool } from "./tools.js";
+import { patchClass } from "../util/patch.js";
 
 // MaxToolVersions is how many previous versions a tool keeps.
 export const MaxToolVersions = 10;
@@ -64,8 +65,7 @@ declare module "./db.js" {
 // GeneratedToolWrite writes t, keeping the version it replaces with prevProcess,
 // that version's process definition. It returns t's version number. t's
 // Probation and WrittenBy are stored with it.
-Store.prototype.generatedToolWrite = function (
-  this: Store,
+patchClass(() => Store, "generatedToolWrite", function (this: Store,
   t: GeneratedTool,
   prevProcess: string,
 ): number {
@@ -142,10 +142,10 @@ Store.prototype.generatedToolWrite = function (
     tx.rollback(); // a no-op after Commit (Go's deferred tx.Rollback)
     throw e;
   }
-};
+});
 
 // GeneratedToolVersions returns a tool's previous versions, newest first.
-Store.prototype.generatedToolVersions = function (this: Store, name: string): ToolVersion[] {
+patchClass(() => Store, "generatedToolVersions", function (this: Store, name: string): ToolVersion[] {
   const rows = this.db.query(
     `SELECT ` + toolVersionColumns + ` FROM tool_versions WHERE name = ? ORDER BY version DESC`,
     name,
@@ -161,10 +161,10 @@ Store.prototype.generatedToolVersions = function (this: Store, name: string): To
     rows.close();
   }
   return out;
-};
+});
 
 // GeneratedToolVersion returns one previous version of a tool.
-Store.prototype.generatedToolVersion = function (this: Store, name: string, version: number): [ToolVersion, boolean] {
+patchClass(() => Store, "generatedToolVersion", function (this: Store, name: string, version: number): [ToolVersion, boolean] {
   try {
     const v = scanToolVersion(
       this.db.queryRow(
@@ -178,12 +178,12 @@ Store.prototype.generatedToolVersion = function (this: Store, name: string, vers
     if (e === ErrNoRows) return [zeroToolVersion(), false];
     throw e;
   }
-};
+});
 
 // GeneratedToolProve ends a tool's probation: version has run. An instance
 // still running an older version proves nothing about the current one, so
 // version must be current; 0 matches any version.
-Store.prototype.generatedToolProve = function (this: Store, name: string, version: number): void {
+patchClass(() => Store, "generatedToolProve", function (this: Store, name: string, version: number): void {
   this.db.exec(
     `UPDATE tools SET probation = 0
 	                      WHERE name = ? AND probation != 0 AND (? = 0 OR version = ?)`,
@@ -191,7 +191,7 @@ Store.prototype.generatedToolProve = function (this: Store, name: string, versio
     version,
     version,
   );
-};
+});
 
 const toolVersionColumns = `name, version, description, input_schema, source, capabilities,
 	lockfile, resumable, live, process, written_by, written_at, unproven`;

@@ -19,6 +19,7 @@ import { Server, type ResponseWriter } from "./server.js";
 import { errNotFound, errorBody, page } from "./strict.js";
 import { paginate, type pageParams } from "./params.js";
 import { parseTime } from "./handlers_board.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -34,8 +35,7 @@ declare module "./server.js" {
 // `nine reflections`.
 export const selfReflectionAgent = "self-reflection";
 
-Server.prototype.listReflections = async function (
-  this: Server,
+patchClass(() => Server, "listReflections", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListReflectionsRequestObject,
 ): Promise<apigen.ListReflectionsResponseObject> {
@@ -66,7 +66,7 @@ Server.prototype.listReflections = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // reflectionsOf keeps what each turn concluded: a turn_end with a result and no
 // error, as `nine reflections` prints them.
@@ -118,8 +118,7 @@ export function toSessionInfo(si: protocol.SessionInfo): apigen.SessionInfo {
   return out;
 }
 
-Server.prototype.listSessions = async function (
-  this: Server,
+patchClass(() => Server, "listSessions", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListSessionsRequestObject,
 ): Promise<apigen.ListSessionsResponseObject> {
@@ -143,7 +142,7 @@ Server.prototype.listSessions = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // findSession returns the session with exactly id. The daemon resolves a
 // prefix, which suits a person typing at a terminal; over HTTP, and before a
@@ -159,8 +158,7 @@ async function findSession(cl: protocol.Client, id: string): Promise<[protocol.S
   return [null, false];
 }
 
-Server.prototype.getSession = async function (
-  this: Server,
+patchClass(() => Server, "getSession", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetSessionRequestObject,
 ): Promise<apigen.GetSessionResponseObject> {
@@ -185,10 +183,9 @@ Server.prototype.getSession = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.deleteSession = async function (
-  this: Server,
+patchClass(() => Server, "deleteSession", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.DeleteSessionRequestObject,
 ): Promise<apigen.DeleteSessionResponseObject> {
@@ -216,10 +213,9 @@ Server.prototype.deleteSession = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.getBackup = async function (
-  this: Server,
+patchClass(() => Server, "getBackup", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetBackupRequestObject,
 ): Promise<apigen.GetBackupResponseObject> {
@@ -251,7 +247,7 @@ Server.prototype.getBackup = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // backupDownload streams the daemon's snapshot and removes it afterwards. It
 // answers in place of the generated response so it can lift the server's

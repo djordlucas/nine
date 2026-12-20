@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 
 import { Store, errorMessage } from "./db.js";
 import { nowText } from "./time.js";
+import { patchClass } from "../util/patch.js";
 
 // ToolModuleMaxBytes caps a pushed module at 10 MB (adr/wasm-agent-tools.md §9.1).
 export const ToolModuleMaxBytes = 10 << 20;
@@ -72,8 +73,7 @@ declare module "./db.js" {
 
 // ToolPush stores module and source under their content hash, refusing to
 // overwrite an existing or revoked entry. Returns the hash.
-Store.prototype.toolPush = function (
-  this: Store,
+patchClass(() => Store, "toolPush", function (this: Store,
   author: string,
   source: string,
   module: Uint8Array,
@@ -96,10 +96,10 @@ Store.prototype.toolPush = function (
   this.set("toolsrc:" + hash, source);
   this.set(metaKey, mb);
   return hash;
-};
+});
 
 // ToolMetaGet returns the metadata for a hash, or false if absent.
-Store.prototype.toolMetaGet = function (this: Store, hash: string): [ToolMeta, boolean] {
+patchClass(() => Store, "toolMetaGet", function (this: Store, hash: string): [ToolMeta, boolean] {
   if (!validToolHash(hash)) {
     throw new Error(`bad tool hash ${JSON.stringify(hash)}`);
   }
@@ -108,11 +108,11 @@ Store.prototype.toolMetaGet = function (this: Store, hash: string): [ToolMeta, b
     return [zeroToolMeta(), false];
   }
   return [JSON.parse(raw) as ToolMeta, true];
-};
+});
 
 // ToolPull returns the verified module for a hash: the stored bytes must hash
 // to the key and the entry must not be tombstoned.
-Store.prototype.toolPull = function (this: Store, hash: string): Uint8Array {
+patchClass(() => Store, "toolPull", function (this: Store, hash: string): Uint8Array {
   if (!validToolHash(hash)) {
     throw new Error(`bad tool hash ${JSON.stringify(hash)}`);
   }
@@ -137,10 +137,10 @@ Store.prototype.toolPull = function (this: Store, hash: string): Uint8Array {
     throw new Error(`tool module fails hash verification for tools:${hash}`);
   }
   return module;
-};
+});
 
 // ToolSource returns the source for a hash (toolsrc:<hash>).
-Store.prototype.toolSource = function (this: Store, hash: string): string {
+patchClass(() => Store, "toolSource", function (this: Store, hash: string): string {
   if (!validToolHash(hash)) {
     throw new Error(`bad tool hash ${JSON.stringify(hash)}`);
   }
@@ -149,10 +149,10 @@ Store.prototype.toolSource = function (this: Store, hash: string): string {
     throw new Error(`no tool source toolsrc:${hash}`);
   }
   return src;
-};
+});
 
 // ToolList returns every tool's metadata, newest first.
-Store.prototype.toolList = function (this: Store): ToolMeta[] | null {
+patchClass(() => Store, "toolList", function (this: Store,): ToolMeta[] | null {
   const keys = this.list("toolmeta:");
   let out: ToolMeta[] | null = null; // Go: var out []ToolMeta — nil when none
   for (const k of keys ?? []) {
@@ -172,10 +172,10 @@ Store.prototype.toolList = function (this: Store): ToolMeta[] | null {
   // (JS sort is stable; Go's is not — equal timestamps may order differently.)
   out?.sort((a, b) => (a.created_at > b.created_at ? -1 : a.created_at < b.created_at ? 1 : 0));
   return out;
-};
+});
 
 // ToolRevoke tombstones a tool: the hash is kept for audit and never reused.
-Store.prototype.toolRevoke = function (this: Store, hash: string): void {
+patchClass(() => Store, "toolRevoke", function (this: Store, hash: string): void {
   if (!validToolHash(hash)) {
     throw new Error(`bad tool hash ${JSON.stringify(hash)}`);
   }
@@ -185,10 +185,10 @@ Store.prototype.toolRevoke = function (this: Store, hash: string): void {
   }
   meta.revoked = true;
   this.set("toolmeta:" + hash, JSON.stringify(meta));
-};
+});
 
 // ToolRecordRun increments the run count on a tool's metadata (best-effort).
-Store.prototype.toolRecordRun = function (this: Store, hash: string): void {
+patchClass(() => Store, "toolRecordRun", function (this: Store, hash: string): void {
   let meta: ToolMeta;
   let ok: boolean;
   try {
@@ -205,7 +205,7 @@ Store.prototype.toolRecordRun = function (this: Store, hash: string): void {
   } catch {
     // Go: _ = s.Set(...) — best-effort
   }
-};
+});
 
 // validToolHash accepts exactly what WasmToolHash produces: 64 lowercase hex
 // chars. Tightening beyond length/charset keeps a caller-controlled hash from

@@ -13,6 +13,7 @@ import { derefBool, errNotFound, errorBody, page } from "./strict.js";
 import { paginate, type pageParams } from "./params.js";
 import { toPluginInfo } from "./handlers_system.js";
 import { decodeBase64 } from "./handlers_agents.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -29,8 +30,7 @@ declare module "./server.js" {
   }
 }
 
-Server.prototype.listTools = async function (
-  this: Server,
+patchClass(() => Server, "listTools", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListToolsRequestObject,
 ): Promise<apigen.ListToolsResponseObject> {
@@ -54,10 +54,9 @@ Server.prototype.listTools = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.getTool = async function (
-  this: Server,
+patchClass(() => Server, "getTool", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetToolRequestObject,
 ): Promise<apigen.GetToolResponseObject> {
@@ -97,10 +96,9 @@ Server.prototype.getTool = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.callTool = async function (
-  this: Server,
+patchClass(() => Server, "callTool", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.CallToolRequestObject,
 ): Promise<apigen.CallToolResponseObject> {
@@ -140,10 +138,9 @@ Server.prototype.callTool = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.reloadTools = async function (
-  this: Server,
+patchClass(() => Server, "reloadTools", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ReloadToolsRequestObject,
 ): Promise<apigen.ReloadToolsResponseObject> {
@@ -165,10 +162,9 @@ Server.prototype.reloadTools = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.listPlugins = async function (
-  this: Server,
+patchClass(() => Server, "listPlugins", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListPluginsRequestObject,
 ): Promise<apigen.ListPluginsResponseObject> {
@@ -193,10 +189,9 @@ Server.prototype.listPlugins = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.reloadPlugins = async function (
-  this: Server,
+patchClass(() => Server, "reloadPlugins", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ReloadPluginsRequestObject,
 ): Promise<apigen.ReloadPluginsResponseObject> {
@@ -225,14 +220,13 @@ Server.prototype.reloadPlugins = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // installPlugin lands a plugin's files in [plugins].user_dir and reloads, so
 // its tools reach running sessions from their next turn (adr/agents-concept.md
 // A7, Q20/Q32). Operator-only: the route sits behind the same auth as every
 // write, and no model tool maps to it.
-Server.prototype.installPlugin = async function (
-  this: Server,
+patchClass(() => Server, "installPlugin", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.InstallPluginRequestObject,
 ): Promise<apigen.InstallPluginResponseObject> {
@@ -281,7 +275,7 @@ Server.prototype.installPlugin = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // toToolInfo builds a tool summary. Capabilities and the input schema are not
 // on the wire, so they are left absent.
@@ -321,8 +315,7 @@ async function toolRoster(cl: protocol.Client): Promise<apigen.ToolInfo[]> {
 
 // deleteTool deletes a tool Nine wrote. The daemon decides what may be deleted;
 // its refusal text says why, and is mapped to a status here.
-Server.prototype.deleteTool = async function (
-  this: Server,
+patchClass(() => Server, "deleteTool", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.DeleteToolRequestObject,
 ): Promise<apigen.DeleteToolResponseObject> {
@@ -354,11 +347,10 @@ Server.prototype.deleteTool = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // getToolVersions lists a tool Nine wrote and the versions it keeps.
-Server.prototype.getToolVersions = async function (
-  this: Server,
+patchClass(() => Server, "getToolVersions", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetToolVersionsRequestObject,
 ): Promise<apigen.GetToolVersionsResponseObject> {
@@ -397,11 +389,10 @@ Server.prototype.getToolVersions = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // restoreToolVersion makes a kept version of a tool Nine wrote current again.
-Server.prototype.restoreToolVersion = async function (
-  this: Server,
+patchClass(() => Server, "restoreToolVersion", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.RestoreToolVersionRequestObject,
 ): Promise<apigen.RestoreToolVersionResponseObject> {
@@ -429,4 +420,4 @@ Server.prototype.restoreToolVersion = async function (
   } finally {
     cl.close();
   }
-};
+});

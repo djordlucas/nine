@@ -13,6 +13,7 @@ import * as protocol from "../protocol/index.js";
 import * as skills from "../skills/skills.js";
 import { Server } from "./server.js";
 import { derefBool, errNotFound, errorBody } from "./strict.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -23,8 +24,7 @@ declare module "./server.js" {
   }
 }
 
-Server.prototype.listRoles = async function (
-  this: Server,
+patchClass(() => Server, "listRoles", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListRolesRequestObject,
 ): Promise<apigen.ListRolesResponseObject> {
@@ -43,7 +43,7 @@ Server.prototype.listRoles = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // --- operator role writes (adr/agents-concept.md A8, Q23) ---
 //
@@ -124,8 +124,7 @@ async function findRole(cl: protocol.Client, name: string): Promise<protocol.Rol
   throw new Error("role not found: " + name);
 }
 
-Server.prototype.createRole = async function (
-  this: Server,
+patchClass(() => Server, "createRole", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.CreateRoleRequestObject,
 ): Promise<apigen.CreateRoleResponseObject> {
@@ -174,10 +173,9 @@ Server.prototype.createRole = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.updateRole = async function (
-  this: Server,
+patchClass(() => Server, "updateRole", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.UpdateRoleRequestObject,
 ): Promise<apigen.UpdateRoleResponseObject> {
@@ -259,10 +257,9 @@ Server.prototype.updateRole = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.deleteRole = async function (
-  this: Server,
+patchClass(() => Server, "deleteRole", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.DeleteRoleRequestObject,
 ): Promise<apigen.DeleteRoleResponseObject> {
@@ -299,4 +296,4 @@ Server.prototype.deleteRole = async function (
   } finally {
     cl.close();
   }
-};
+});

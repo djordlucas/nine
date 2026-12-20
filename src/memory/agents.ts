@@ -6,6 +6,7 @@ import { ErrNoRows, Store, errorMessage } from "./db.js";
 import { nowText } from "./time.js";
 import { newID } from "../util/ids.js";
 import { ContextModeTrim, ContextModeCompact } from "../protocol/index.js";
+import { patchClass } from "../util/patch.js";
 
 // Stored agent definitions (adr/agents-concept.md A5, phase 1): an agent is a
 // composable bundle — name, role, skills, self-model, reflection — persisted in
@@ -143,8 +144,7 @@ declare module "./db.js" {
 }
 
 // AgentCreate inserts a new active agent at version 1 and records that version.
-Store.prototype.agentCreate = function (
-  this: Store,
+patchClass(() => Store, "agentCreate", function (this: Store,
   name: string,
   role: string,
   skills: string,
@@ -153,12 +153,11 @@ Store.prototype.agentCreate = function (
   context: string,
 ): Agent {
   return this.agentCreateWithStatus(name, role, skills, selfModel, reflection, context, AgentActive);
-};
+});
 
 // AgentCreateWithStatus is AgentCreate with an explicit status — an imported
 // bundle lands staged (adr/agents-concept.md Q30), operator-created active.
-Store.prototype.agentCreateWithStatus = function (
-  this: Store,
+patchClass(() => Store, "agentCreateWithStatus", function (this: Store,
   name: string,
   role: string,
   skills: string,
@@ -200,20 +199,20 @@ Store.prototype.agentCreateWithStatus = function (
   }
   this.agentRecordVersion(a);
   return a;
-};
+});
 
 // AgentGet returns one agent by id.
-Store.prototype.agentGet = function (this: Store, id: string): [Agent | null, boolean] {
+patchClass(() => Store, "agentGet", function (this: Store, id: string): [Agent | null, boolean] {
   try {
     return [scanAgent(this.db.queryRow(`SELECT ` + agentCols + ` FROM agents WHERE id = ?`, id)), true];
   } catch (e) {
     if (e === ErrNoRows) return [null, false];
     throw e;
   }
-};
+});
 
 // AgentList returns every agent, oldest first.
-Store.prototype.agentList = function (this: Store): Agent[] | null {
+patchClass(() => Store, "agentList", function (this: Store,): Agent[] | null {
   const rows = this.db.query(`SELECT ` + agentCols + ` FROM agents ORDER BY created_at, id`);
   let out: Agent[] | null = null;
   while (rows.next()) {
@@ -223,10 +222,10 @@ Store.prototype.agentList = function (this: Store): Agent[] | null {
   rows.close();
   if (err) throw err;
   return out;
-};
+});
 
 // AgentUpdate applies a patch, bumps the version and records the new version.
-Store.prototype.agentUpdate = function (this: Store, id: string, p: AgentPatch): [Agent | null, boolean] {
+patchClass(() => Store, "agentUpdate", function (this: Store, id: string, p: AgentPatch): [Agent | null, boolean] {
   const sets = ["updated_at = ?"];
   const args: unknown[] = [nowText()];
   if (p.name != null) {
@@ -277,11 +276,11 @@ Store.prototype.agentUpdate = function (this: Store, id: string, p: AgentPatch):
   }
   this.agentRecordVersion(a);
   return [a, true];
-};
+});
 
 // AgentApprove moves a staged agent to active (Q30 review gate). It is a no-op
 // for an already-active agent and reports false for an unknown id.
-Store.prototype.agentApprove = function (this: Store, id: string): [Agent | null, boolean] {
+patchClass(() => Store, "agentApprove", function (this: Store, id: string): [Agent | null, boolean] {
   const res = this.db.exec(
     `UPDATE agents SET status = ?, updated_at = ? WHERE id = ? AND status = ?`,
     AgentActive,
@@ -301,17 +300,17 @@ Store.prototype.agentApprove = function (this: Store, id: string): [Agent | null
     return [a, true];
   }
   return this.agentGet(id);
-};
+});
 
 // AgentDelete removes an agent and its version history.
-Store.prototype.agentDelete = function (this: Store, id: string): boolean {
+patchClass(() => Store, "agentDelete", function (this: Store, id: string): boolean {
   this.db.exec(`DELETE FROM agent_versions WHERE agent_id = ?`, id);
   const res = this.db.exec(`DELETE FROM agents WHERE id = ?`, id);
   return res.rowsAffected() > 0;
-};
+});
 
 // AgentVersions returns an agent's version history, oldest first.
-Store.prototype.agentVersions = function (this: Store, id: string): AgentVersion[] | null {
+patchClass(() => Store, "agentVersions", function (this: Store, id: string): AgentVersion[] | null {
   const rows = this.db.query(
     `SELECT agent_id, version, definition, created_at FROM agent_versions WHERE agent_id = ? ORDER BY version`,
     id,
@@ -325,10 +324,10 @@ Store.prototype.agentVersions = function (this: Store, id: string): AgentVersion
   rows.close();
   if (err) throw err;
   return out;
-};
+});
 
 // agentRecordVersion appends the agent's current row to agent_versions.
-Store.prototype.agentRecordVersion = function (this: Store, a: Agent): void {
+patchClass(() => Store, "agentRecordVersion", function (this: Store, a: Agent): void {
   const blob = goMarshal(a);
   this.db.exec(
     `INSERT OR REPLACE INTO agent_versions (agent_id, version, definition) VALUES (?, ?, ?)`,
@@ -336,4 +335,4 @@ Store.prototype.agentRecordVersion = function (this: Store, a: Agent): void {
     a.version,
     blob,
   );
-};
+});

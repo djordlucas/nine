@@ -5,6 +5,7 @@
 import { ErrNoRows, Store } from "./db.js";
 import { nowText, parseStoredTime, writeTime } from "./time.js";
 import "./journal_state.js"; // installs journalWritten, called by sessionEventsAppend
+import { patchClass } from "../util/patch.js";
 
 // SessionEvent is one row of the append-only session execution journal
 // (adr/event-log.md §6). It captures a single step of a session's execution —
@@ -71,7 +72,7 @@ function parsePayload(raw: string): unknown {
 // SessionEventsAppend inserts a batch of events in one round-trip. Seq is
 // database-assigned and TS is stamped here; the passed values for those fields
 // are ignored. An empty batch is a no-op.
-Store.prototype.sessionEventsAppend = function (this: Store, evs: SessionEvent[]): void {
+patchClass(() => Store, "sessionEventsAppend", function (this: Store, evs: SessionEvent[]): void {
   if (evs.length === 0) return;
   let b = `INSERT INTO session_events(agent_id, turn, span_id, parent_span_id, type, payload, ts) VALUES `;
   const args: unknown[] = [];
@@ -89,7 +90,7 @@ Store.prototype.sessionEventsAppend = function (this: Store, evs: SessionEvent[]
   }
   this.db.exec(b, ...args);
   this.journalWritten();
-};
+});
 
 // SessionEventsScrub bounds journal growth (adr/event-log.md §9, v4). It prunes,
 // per agent, every event that falls outside the most recent keepTurns turns, and
@@ -97,7 +98,7 @@ Store.prototype.sessionEventsAppend = function (this: Store, evs: SessionEvent[]
 // either bound. keepTurns <= 0 disables turn-based pruning; maxAgeMs <= 0 disables
 // age-based pruning. Returns the total number of rows deleted. Intended to run at
 // boot, like WorkflowScrub. (maxAge is a Go time.Duration, in milliseconds here.)
-Store.prototype.sessionEventsScrub = function (this: Store, keepTurns: number, maxAgeMs: number): number {
+patchClass(() => Store, "sessionEventsScrub", function (this: Store, keepTurns: number, maxAgeMs: number): number {
   let total = 0;
   if (keepTurns > 0) {
     // Keep the last keepTurns turns per agent; drop everything below that.
@@ -117,14 +118,14 @@ Store.prototype.sessionEventsScrub = function (this: Store, keepTurns: number, m
     total += res.rowsAffected();
   }
   return total;
-};
+});
 
 // LatestTurnResult returns the answer text of the most recent completed turn
 // (the last turn_end event) for agentID, or "" if it has none. It backs the
 // related-session enrichment the context builder surfaces on a later turn
 // (adr/reactive-events.md §5): a one-line gist of what a linked prior session
 // concluded, so the surfaced link is meaningful rather than an opaque id.
-Store.prototype.latestTurnResult = function (this: Store, agentID: string): string {
+patchClass(() => Store, "latestTurnResult", function (this: Store, agentID: string): string {
   let payload: string;
   try {
     [payload] = this.db
@@ -146,19 +147,19 @@ Store.prototype.latestTurnResult = function (this: Store, agentID: string): stri
     return ""; // malformed payload is not fatal to a turn
   }
   return (p.result ?? "").trim();
-};
+});
 
 // LastEventSeq returns the seq of agentID's latest journaled event, or 0 when
 // it has none.
-Store.prototype.lastEventSeq = function (this: Store, agentID: string): number {
+patchClass(() => Store, "lastEventSeq", function (this: Store, agentID: string): number {
   const [seq] = this.db
     .queryRow(`SELECT max(seq) FROM session_events WHERE agent_id = ?`, agentID)
     .scan() as [number | null];
   return seq ?? 0; // sql.NullInt64: 0 when NULL
-};
+});
 
 // SessionAgents returns the distinct agent ids present in the journal, sorted.
-Store.prototype.sessionAgents = function (this: Store): string[] | null {
+patchClass(() => Store, "sessionAgents", function (this: Store,): string[] | null {
   const rows = this.db.query(`SELECT DISTINCT agent_id FROM session_events ORDER BY agent_id`);
   let agents: string[] | null = null;
   while (rows.next()) {
@@ -169,12 +170,12 @@ Store.prototype.sessionAgents = function (this: Store): string[] | null {
   rows.close();
   if (err) throw err;
   return agents;
-};
+});
 
 // SessionEventsByAgent returns every journaled event for agentID in causal
 // (seq) order. It is the read path behind observational replay (adr/event-log.md
 // §3, §10).
-Store.prototype.sessionEventsByAgent = function (this: Store, agentID: string): SessionEvent[] | null {
+patchClass(() => Store, "sessionEventsByAgent", function (this: Store, agentID: string): SessionEvent[] | null {
   const rows = this.db.query(
     `SELECT seq, agent_id, turn, span_id, parent_span_id, type, ts, payload
 		 FROM session_events WHERE agent_id = ? ORDER BY seq`,
@@ -212,4 +213,4 @@ Store.prototype.sessionEventsByAgent = function (this: Store, agentID: string): 
   rows.close();
   if (err) throw err;
   return evs;
-};
+});

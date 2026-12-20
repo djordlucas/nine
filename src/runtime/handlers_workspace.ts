@@ -27,6 +27,7 @@ import * as protocol from "../protocol/index.js";
 import { Daemon, type MsgEncoder } from "./daemon.js";
 import { errMsg } from "./handlers_operator.js";
 import { WorkspaceStateDir, WorkspaceTrashDir } from "./workspace_trash.js";
+import { patchClass } from "../util/patch.js";
 
 // The workspace verb is also attached to the Daemon class (augmentation +
 // prototype assignment) for daemon.ts's method-style dispatch; the standalone
@@ -475,6 +476,6 @@ function notFound(p: string, err: unknown): Error {
 }
 
 // Method-style attachment on Daemon, delegating to the standalone function.
-Daemon.prototype.handleWorkspace = function (this: Daemon, enc: MsgEncoder, r: protocol.WorkspaceReq): Promise<void> {
+patchClass(() => Daemon, "handleWorkspace", function (this: Daemon, enc: MsgEncoder, r: protocol.WorkspaceReq): Promise<void> {
   return handleWorkspace(this, enc, r);
-};
+});

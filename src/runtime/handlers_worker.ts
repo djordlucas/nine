@@ -37,6 +37,7 @@ import { Mutex } from "../util/mutex.js";
 import { Daemon, type MsgEncoder } from "./daemon.js";
 import { errMsg } from "./handlers_operator.js";
 import { llmCompleteToolName } from "./llm_tool.js";
+import { patchClass } from "../util/patch.js";
 
 // WorkerSpawner is the daemon surface the agent builder uses to run a sub-agent
 // as a child process (adr/agent-processes.md §3, §7 P1). The Daemon implements it.
@@ -350,11 +351,10 @@ export function registerWorkerWait(d: Daemon, agentID: string): Channel<protocol
 
 // Daemon implements WorkerSpawner through these prototype attachments, and the
 // other helpers are attached the same way for the method-style call sites.
-Daemon.prototype.workerRegistered = function (this: Daemon, agentID: string): boolean {
+patchClass(() => Daemon, "workerRegistered", function (this: Daemon, agentID: string): boolean {
   return workerRegistered(this, agentID);
-};
-Daemon.prototype.sendWorkerTask = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "sendWorkerTask", function (this: Daemon,
   agentID: string,
   taskID: string,
   system: string,
@@ -362,10 +362,10 @@ Daemon.prototype.sendWorkerTask = function (
   role: string,
 ): void {
   sendWorkerTask(this, agentID, taskID, system, task, role);
-};
-Daemon.prototype.registerWorkerWait = function (this: Daemon, agentID: string): Channel<protocol.WorkerResultReq> {
+});
+patchClass(() => Daemon, "registerWorkerWait", function (this: Daemon, agentID: string): Channel<protocol.WorkerResultReq> {
   return registerWorkerWait(this, agentID);
-};
+});
 
 // workerAgentID resolves the agent id a connection registered with, or "" if
 // it never did. worker_event and worker_result refuse unregistered
@@ -642,78 +642,71 @@ export function workerVerbAllowed(d: Daemon, conn: Socket, token: string): boole
 }
 
 // Method-style attachments on Daemon for the helpers above.
-Daemon.prototype.workerAgentID = function (this: Daemon, conn: Socket): string {
+patchClass(() => Daemon, "workerAgentID", function (this: Daemon, conn: Socket): string {
   return workerAgentID(this, conn);
-};
-Daemon.prototype.workerDispatcher = function (this: Daemon, agentID: string): Dispatcher | null {
+});
+patchClass(() => Daemon, "workerDispatcher", function (this: Daemon, agentID: string): Dispatcher | null {
   return workerDispatcher(this, agentID);
-};
-Daemon.prototype.toolAllowedOnConn = function (this: Daemon, conn: Socket, tool: string, token: string): boolean {
+});
+patchClass(() => Daemon, "toolAllowedOnConn", function (this: Daemon, conn: Socket, tool: string, token: string): boolean {
   return toolAllowedOnConn(this, conn, tool, token);
-};
-Daemon.prototype.workerVerbAllowed = function (this: Daemon, conn: Socket, token: string): boolean {
+});
+patchClass(() => Daemon, "workerVerbAllowed", function (this: Daemon, conn: Socket, token: string): boolean {
   return workerVerbAllowed(this, conn, token);
-};
-Daemon.prototype.sweepWorkerPids = function (this: Daemon): Promise<string[] | null> {
+});
+patchClass(() => Daemon, "sweepWorkerPids", function (this: Daemon,): Promise<string[] | null> {
   return sweepWorkerPids(this);
-};
-Daemon.prototype.requeueOrphanClaims = function (this: Daemon, orphanIDs: string[] | null): Promise<void> {
+});
+patchClass(() => Daemon, "requeueOrphanClaims", function (this: Daemon, orphanIDs: string[] | null): Promise<void> {
   return requeueOrphanClaims(this, orphanIDs);
-};
-Daemon.prototype.handleAgentWorkerRegister = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "handleAgentWorkerRegister", function (this: Daemon,
   conn: Socket,
   enc: MsgEncoder,
   r: protocol.AgentWorkerRegisterReq,
 ): Promise<void> {
   return handleAgentWorkerRegister(this, conn, enc, r);
-};
-Daemon.prototype.handleWorkerEvent = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "handleWorkerEvent", function (this: Daemon,
   conn: Socket,
   enc: MsgEncoder,
   r: protocol.WorkerEventReq,
 ): void {
   handleWorkerEvent(this, conn, enc, r);
-};
-Daemon.prototype.handleWorkerResult = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "handleWorkerResult", function (this: Daemon,
   conn: Socket,
   enc: MsgEncoder,
   r: protocol.WorkerResultReq,
 ): void {
   handleWorkerResult(this, conn, enc, r);
-};
-Daemon.prototype.handleWorkerToken = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "handleWorkerToken", function (this: Daemon,
   conn: Socket,
   enc: MsgEncoder,
   r: protocol.WorkerTokenReq,
 ): void {
   handleWorkerToken(this, conn, enc, r);
-};
-Daemon.prototype.handleWorkerTokenValidate = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "handleWorkerTokenValidate", function (this: Daemon,
   enc: MsgEncoder,
   r: protocol.WorkerTokenValidateReq,
 ): void {
   handleWorkerTokenValidate(this, enc, r);
-};
-Daemon.prototype.handleWorkerAsk = function (this: Daemon, conn: Socket, enc: MsgEncoder, r: protocol.WorkerAskReq): void {
+});
+patchClass(() => Daemon, "handleWorkerAsk", function (this: Daemon, conn: Socket, enc: MsgEncoder, r: protocol.WorkerAskReq): void {
   handleWorkerAsk(this, conn, enc, r);
-};
-Daemon.prototype.handleIndexTurn = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "handleIndexTurn", function (this: Daemon,
   conn: Socket,
   enc: MsgEncoder,
   r: protocol.IndexTurnReq,
 ): Promise<void> {
   return handleIndexTurn(this, conn, enc, r);
-};
-Daemon.prototype.handleSupervisorEvent = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "handleSupervisorEvent", function (this: Daemon,
   enc: MsgEncoder,
   r: protocol.SupervisorEventReq,
 ): Promise<void> {
   return handleSupervisorEvent(this, enc, r);
-};
+});

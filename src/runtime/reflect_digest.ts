@@ -6,6 +6,7 @@ import { evProcessPaused } from "./process_budget.js";
 import type { liveProc } from "./process_live.js";
 import { clipDetail, evStandingFailing, evStandingStopped } from "./standing_observe.js";
 import { StandingRunner } from "./standing_tools.js";
+import { patchClass } from "../util/patch.js";
 
 // Reflection's digest (docs/self-model.md): a reflect process's tick used to
 // ask the session to "reflect on your recent sessions" while giving it nothing
@@ -34,7 +35,7 @@ declare module "./standing_tools.js" {
   }
 }
 
-StandingRunner.prototype.activityDigest = function (this: StandingRunner, self: string, after: number): [string, number, Error | null] {
+patchClass(() => StandingRunner, "activityDigest", function (this: StandingRunner, self: string, after: number): [string, number, Error | null] {
   let last = after;
   const turns = new Map<string, number>();
   const tokens = new Map<string, number>();
@@ -138,13 +139,13 @@ StandingRunner.prototype.activityDigest = function (this: StandingRunner, self: 
     }
   }
   return [b, last, null];
-};
+});
 
 // reflectionDigest is the digest a reflect process's tick carries, and false
 // when there is nothing new to reflect on. The first tick after a start reads
 // from the end of the session's own last turn. A journal the runner cannot
 // read is reflected on without a digest, as before.
-StandingRunner.prototype.reflectionDigest = async function (this: StandingRunner, lp: liveProc): Promise<[string, boolean]> {
+patchClass(() => StandingRunner, "reflectionDigest", async function (this: StandingRunner, lp: liveProc): Promise<[string, boolean]> {
   const session = lp.row.session_id ?? "";
   let after = await lp.mu.withLock(() => lp.reflectedSeq);
   if (after === 0) {
@@ -170,9 +171,9 @@ StandingRunner.prototype.reflectionDigest = async function (this: StandingRunner
     return ["", false];
   }
   return [digest, true];
-};
+});
 
-StandingRunner.prototype.sessionLabel = function (this: StandingRunner, id: string): string {
+patchClass(() => StandingRunner, "sessionLabel", function (this: StandingRunner, id: string): string {
   try {
     const g = this.store.goalGet(id);
     if (g !== null) {
@@ -183,7 +184,7 @@ StandingRunner.prototype.sessionLabel = function (this: StandingRunner, id: stri
     // Go: err == nil && g != nil — a read failure falls back to the id.
   }
   return id;
-};
+});
 
 // payloadObject reads an event payload as the object map the Go code unmarshals
 // into: a non-object payload reads as empty.

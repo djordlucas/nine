@@ -7,6 +7,7 @@ import { oneLine, orDash } from "./board.js";
 import { CLI } from "./commands.js";
 import { goErrText, goFprint, goFprintln, asError } from "./index.js";
 import "./processes.js"; // installs dialDaemon on CLI
+import { patchClass } from "../util/patch.js";
 
 declare module "./commands.js" {
   interface CLI {
@@ -30,7 +31,7 @@ declare module "./commands.js" {
 const agentUsage = "usage: nine agent [list | show <id> | create <name> [--role R] [--skill S]... [--self-model JSON] [--reflection JSON] | edit <id> [--name N] [--role R] [--skill S]... [--self-model JSON] [--reflection JSON] | delete <id> | run <id> | export <id> <path> | import <path> | approve <id>]";
 
 // agentCommand runs `nine agent …`; with no subcommand it lists.
-CLI.prototype.agentCommand = async function (this: CLI, cfg: Config, args: string[]): Promise<Error | null> {
+patchClass(() => CLI, "agentCommand", async function (this: CLI, cfg: Config, args: string[]): Promise<Error | null> {
   if (args.length === 0 || args[0] === "list") {
     return this.agentList(cfg);
   }
@@ -92,7 +93,7 @@ CLI.prototype.agentCommand = async function (this: CLI, cfg: Config, args: strin
       return this.agentApprove(cfg, args[1]!);
   }
   return new Error(agentUsage);
-};
+});
 
 // agentFlags parses the --key value flags an agent create/edit takes; --skill
 // may repeat and collects into "skills" as a JSON array.
@@ -131,7 +132,7 @@ function agentFlags(rest: string[]): [Record<string, string>, Error | null] {
 }
 
 // AgentList prints the stored agent definitions.
-CLI.prototype.agentList = async function (this: CLI, cfg: Config): Promise<Error | null> {
+patchClass(() => CLI, "agentList", async function (this: CLI, cfg: Config): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -159,10 +160,10 @@ CLI.prototype.agentList = async function (this: CLI, cfg: Config): Promise<Error
   } finally {
     done();
   }
-};
+});
 
 // AgentShow prints one agent definition in full, as JSON.
-CLI.prototype.agentShow = async function (this: CLI, cfg: Config, id: string): Promise<Error | null> {
+patchClass(() => CLI, "agentShow", async function (this: CLI, cfg: Config, id: string): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -174,10 +175,10 @@ CLI.prototype.agentShow = async function (this: CLI, cfg: Config, id: string): P
   } finally {
     done();
   }
-};
+});
 
 // AgentCreate composes a stored agent definition.
-CLI.prototype.agentCreate = async function (this: CLI, cfg: Config, name: string, flags: Record<string, string>): Promise<Error | null> {
+patchClass(() => CLI, "agentCreate", async function (this: CLI, cfg: Config, name: string, flags: Record<string, string>): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -216,10 +217,10 @@ CLI.prototype.agentCreate = async function (this: CLI, cfg: Config, name: string
   } finally {
     done();
   }
-};
+});
 
 // AgentEdit patches one stored agent definition.
-CLI.prototype.agentEdit = async function (this: CLI, cfg: Config, id: string, flags: Record<string, string>): Promise<Error | null> {
+patchClass(() => CLI, "agentEdit", async function (this: CLI, cfg: Config, id: string, flags: Record<string, string>): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -254,10 +255,10 @@ CLI.prototype.agentEdit = async function (this: CLI, cfg: Config, id: string, fl
   } finally {
     done();
   }
-};
+});
 
 // AgentDelete removes one stored agent definition and its versions.
-CLI.prototype.agentDelete = async function (this: CLI, cfg: Config, id: string): Promise<Error | null> {
+patchClass(() => CLI, "agentDelete", async function (this: CLI, cfg: Config, id: string): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -271,10 +272,10 @@ CLI.prototype.agentDelete = async function (this: CLI, cfg: Config, id: string):
   } finally {
     done();
   }
-};
+});
 
 // AgentExport writes an agent's bundle tar to path.
-CLI.prototype.agentExport = async function (this: CLI, cfg: Config, id: string, outPath: string): Promise<Error | null> {
+patchClass(() => CLI, "agentExport", async function (this: CLI, cfg: Config, id: string, outPath: string): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -299,11 +300,11 @@ CLI.prototype.agentExport = async function (this: CLI, cfg: Config, id: string, 
   } finally {
     done();
   }
-};
+});
 
 // AgentImport imports a bundle tar from path; the agent lands staged until
 // `nine agent approve` (adr/agents-concept.md Q30).
-CLI.prototype.agentImport = async function (this: CLI, cfg: Config, inPath: string): Promise<Error | null> {
+patchClass(() => CLI, "agentImport", async function (this: CLI, cfg: Config, inPath: string): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -324,10 +325,10 @@ CLI.prototype.agentImport = async function (this: CLI, cfg: Config, inPath: stri
   } finally {
     done();
   }
-};
+});
 
 // AgentApprove approves a staged (imported) agent.
-CLI.prototype.agentApprove = async function (this: CLI, cfg: Config, id: string): Promise<Error | null> {
+patchClass(() => CLI, "agentApprove", async function (this: CLI, cfg: Config, id: string): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -341,10 +342,10 @@ CLI.prototype.agentApprove = async function (this: CLI, cfg: Config, id: string)
   } finally {
     done();
   }
-};
+});
 
 // AgentRun starts a conversation from a stored agent and prints its id.
-CLI.prototype.agentRun = async function (this: CLI, cfg: Config, id: string): Promise<Error | null> {
+patchClass(() => CLI, "agentRun", async function (this: CLI, cfg: Config, id: string): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -359,4 +360,4 @@ CLI.prototype.agentRun = async function (this: CLI, cfg: Config, id: string): Pr
   } finally {
     done();
   }
-};
+});

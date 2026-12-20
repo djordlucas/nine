@@ -3,6 +3,7 @@ import { socketPath, type Config } from "../config/index.js";
 import { canConnect, Client, type SessionInfo } from "../protocol/index.js";
 import { CLI, type Reader } from "./commands.js";
 import { asError, goErrText, goFprint, goFprintln } from "./index.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./commands.js" {
   interface CLI {
@@ -17,7 +18,7 @@ declare module "./commands.js" {
 // Sessions prints the session roster: every conversation the store holds, its
 // age, how much journal it carries, and whether the retention reaper may take
 // it. It requires a running daemon — the attached column is live state.
-CLI.prototype.sessions = async function (this: CLI, cfg: Config): Promise<Error | null> {
+patchClass(() => CLI, "sessions", async function (this: CLI, cfg: Config): Promise<Error | null> {
   const [sessions, err] = await this.sessionRoster(cfg);
   if (err !== null || sessions === null) {
     return err;
@@ -54,10 +55,10 @@ CLI.prototype.sessions = async function (this: CLI, cfg: Config): Promise<Error 
       idW, s.id, s.status, humanAgeShort(s.age_seconds), s.events ?? 0, note);
   }
   return null;
-};
+});
 
 // SessionShow prints one session in full.
-CLI.prototype.sessionShow = async function (this: CLI, cfg: Config, id: string): Promise<Error | null> {
+patchClass(() => CLI, "sessionShow", async function (this: CLI, cfg: Config, id: string): Promise<Error | null> {
   const [sessions, err] = await this.sessionRoster(cfg);
   if (err !== null || sessions === null) {
     return err;
@@ -78,7 +79,7 @@ CLI.prototype.sessionShow = async function (this: CLI, cfg: Config, id: string):
     return null;
   }
   return new Error(`no session matching ${JSON.stringify(id)}`);
-};
+});
 
 function retentionNote(protected_: boolean): string {
   if (protected_) {
@@ -93,7 +94,7 @@ function retentionNote(protected_: boolean): string {
 // asking a bare "are you sure?" — the whole risk here is that the operator does
 // not realise a transcript and its journal are about to be destroyed. Stopping a
 // session (`nine stop`) keeps all of that; this does not.
-CLI.prototype.sessionDelete = async function (this: CLI, cfg: Config, id: string, force: boolean): Promise<Error | null> {
+patchClass(() => CLI, "sessionDelete", async function (this: CLI, cfg: Config, id: string, force: boolean): Promise<Error | null> {
   const sock = socketPath(cfg);
   if (!(await canConnect(sock))) {
     goFprintln(this.out, "no daemon running; sessions can only be deleted through it");
@@ -139,7 +140,7 @@ CLI.prototype.sessionDelete = async function (this: CLI, cfg: Config, id: string
   } finally {
     cl.close(); // defer cl.Close() //nolint:errcheck
   }
-};
+});
 
 // matchSession resolves an exact id or an unambiguous prefix.
 function matchSession(sessions: SessionInfo[], id: string): [SessionInfo, boolean] {
@@ -160,7 +161,7 @@ function matchSession(sessions: SessionInfo[], id: string): [SessionInfo, boolea
 }
 
 // confirmDelete describes what is about to be destroyed and waits for a yes.
-CLI.prototype.confirmDelete = async function (this: CLI, s: SessionInfo): Promise<[boolean, Error | null]> {
+patchClass(() => CLI, "confirmDelete", async function (this: CLI, s: SessionInfo): Promise<[boolean, Error | null]> {
   goFprint(this.out, "About to permanently delete session %s", s.id);
   if (s.name !== undefined && s.name !== "") {
     goFprint(this.out, " (%s)", s.name);
@@ -191,7 +192,7 @@ CLI.prototype.confirmDelete = async function (this: CLI, s: SessionInfo): Promis
     return [false, asError(e)];
   }
   return [line.trim() === s.id, null];
-};
+});
 
 // readStringDelim is bufio.Reader.ReadString('\n') over the CLI's Reader: it
 // resolves with the line including the delimiter, or with the partial data at
@@ -223,7 +224,7 @@ async function readStringDelim(r: Reader): Promise<string> {
   }
 }
 
-CLI.prototype.sessionRoster = async function (this: CLI, cfg: Config): Promise<[SessionInfo[] | null, Error | null]> {
+patchClass(() => CLI, "sessionRoster", async function (this: CLI, cfg: Config): Promise<[SessionInfo[] | null, Error | null]> {
   const sock = socketPath(cfg);
   if (!(await canConnect(sock))) {
     goFprintln(this.out, "no daemon running; start one with `nine serve`");
@@ -243,7 +244,7 @@ CLI.prototype.sessionRoster = async function (this: CLI, cfg: Config): Promise<[
   } finally {
     cl.close(); // defer cl.Close() //nolint:errcheck
   }
-};
+});
 
 // humanAgeShort renders an age compactly for a table column.
 function humanAgeShort(seconds: number): string {

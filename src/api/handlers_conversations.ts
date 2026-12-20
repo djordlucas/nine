@@ -18,6 +18,7 @@ import { Server } from "./server.js";
 import { derefBool, errNotFound, errorBody, page } from "./strict.js";
 import { paginate } from "./params.js";
 import { nonEmpty } from "./handlers_journal.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -47,8 +48,7 @@ function toSignal(ctx: AbortSignal | undefined): AbortSignal {
   return s ?? neverAbort;
 }
 
-Server.prototype.listConversations = async function (
-  this: Server,
+patchClass(() => Server, "listConversations", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListConversationsRequestObject,
 ): Promise<apigen.ListConversationsResponseObject> {
@@ -92,10 +92,9 @@ Server.prototype.listConversations = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.createConversation = async function (
-  this: Server,
+patchClass(() => Server, "createConversation", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.CreateConversationRequestObject,
 ): Promise<apigen.CreateConversationResponseObject> {
@@ -125,10 +124,9 @@ Server.prototype.createConversation = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.getConversation = async function (
-  this: Server,
+patchClass(() => Server, "getConversation", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetConversationRequestObject,
 ): Promise<apigen.GetConversationResponseObject> {
@@ -183,11 +181,10 @@ Server.prototype.getConversation = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // setPlanMode changes a loaded session's plan mode for that session only.
-Server.prototype.setPlanMode = async function (
-  this: Server,
+patchClass(() => Server, "setPlanMode", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.SetPlanModeRequestObject,
 ): Promise<apigen.SetPlanModeResponseObject> {
@@ -226,12 +223,11 @@ Server.prototype.setPlanMode = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // renameConversation gives a conversation a display name. The daemon checks
 // the name, so its refusal is the 400's message.
-Server.prototype.renameConversation = async function (
-  this: Server,
+patchClass(() => Server, "renameConversation", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.RenameConversationRequestObject,
 ): Promise<apigen.RenameConversationResponseObject> {
@@ -262,10 +258,9 @@ Server.prototype.renameConversation = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.deleteConversation = async function (
-  this: Server,
+patchClass(() => Server, "deleteConversation", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.DeleteConversationRequestObject,
 ): Promise<apigen.DeleteConversationResponseObject> {
@@ -294,10 +289,9 @@ Server.prototype.deleteConversation = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.stopConversation = async function (
-  this: Server,
+patchClass(() => Server, "stopConversation", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.StopConversationRequestObject,
 ): Promise<apigen.StopConversationResponseObject> {
@@ -326,10 +320,9 @@ Server.prototype.stopConversation = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.sendMessage = async function (
-  this: Server,
+patchClass(() => Server, "sendMessage", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.SendMessageRequestObject,
 ): Promise<apigen.SendMessageResponseObject> {
@@ -361,10 +354,9 @@ Server.prototype.sendMessage = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.getConversationContext = async function (
-  this: Server,
+patchClass(() => Server, "getConversationContext", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetConversationContextRequestObject,
 ): Promise<apigen.GetConversationContextResponseObject> {
@@ -393,7 +385,7 @@ Server.prototype.getConversationContext = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // streamMessages opens the SSE stream.
 //
@@ -406,8 +398,7 @@ Server.prototype.getConversationContext = async function (
 //
 // The daemon accepts the watch before any status is written, so an unknown
 // conversation is a 404 rather than a 200 followed by silence.
-Server.prototype.streamMessages = async function (
-  this: Server,
+patchClass(() => Server, "streamMessages", async function (this: Server,
   ctx: AbortSignal | undefined,
   request: apigen.StreamMessagesRequestObject,
 ): Promise<apigen.StreamMessagesResponseObject> {
@@ -433,7 +424,7 @@ Server.prototype.streamMessages = async function (
   // Closed by the stream once the client disconnects, not here: the
   // connection has to outlive this function.
   return new sseStream(request.id, cl, toSignal(ctx), sseKeepaliveMs);
-};
+});
 
 // sseKeepaliveMs is how often an idle stream writes an SSE comment, in
 // milliseconds (Go: 15 * time.Second). A session can sit between turns for
@@ -701,8 +692,7 @@ export function ptrIfPositive(n: number): number | undefined {
 }
 
 // cancelTurn cancels the turn a conversation is running, keeping the session.
-Server.prototype.cancelTurn = async function (
-  this: Server,
+patchClass(() => Server, "cancelTurn", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.CancelTurnRequestObject,
 ): Promise<apigen.CancelTurnResponseObject> {
@@ -729,4 +719,4 @@ Server.prototype.cancelTurn = async function (
   } finally {
     cl.close();
   }
-};
+});

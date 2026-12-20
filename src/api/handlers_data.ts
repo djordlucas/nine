@@ -11,6 +11,7 @@ import * as apigen from "./apigen/api.gen.js";
 import * as protocol from "../protocol/index.js";
 import { Server } from "./server.js";
 import { errorBody } from "./strict.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -90,8 +91,7 @@ function toAPIListing(l: protocol.WorkspaceListing): apigen.WorkspaceListing {
   return { path: l.path, entries: l.entries.map(toAPIEntry) };
 }
 
-Server.prototype.listWorkspaceFiles = async function (
-  this: Server,
+patchClass(() => Server, "listWorkspaceFiles", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListWorkspaceFilesRequestObject,
 ): Promise<apigen.ListWorkspaceFilesResponseObject> {
@@ -127,10 +127,9 @@ Server.prototype.listWorkspaceFiles = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.getWorkspaceFile = async function (
-  this: Server,
+patchClass(() => Server, "getWorkspaceFile", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetWorkspaceFileRequestObject,
 ): Promise<apigen.GetWorkspaceFileResponseObject> {
@@ -163,7 +162,7 @@ Server.prototype.getWorkspaceFile = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // workspaceFile answers in place of the generated response, for the headers it
 // does not set. A workspace file is whatever an agent or a person put there,
@@ -226,8 +225,7 @@ async function readLimited(body: NodeJS.ReadableStream, cap: number): Promise<Bu
   return Buffer.concat(chunks);
 }
 
-Server.prototype.putWorkspaceFile = async function (
-  this: Server,
+patchClass(() => Server, "putWorkspaceFile", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.PutWorkspaceFileRequestObject,
 ): Promise<apigen.PutWorkspaceFileResponseObject> {
@@ -276,10 +274,9 @@ Server.prototype.putWorkspaceFile = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.deleteWorkspaceFile = async function (
-  this: Server,
+patchClass(() => Server, "deleteWorkspaceFile", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.DeleteWorkspaceFileRequestObject,
 ): Promise<apigen.DeleteWorkspaceFileResponseObject> {
@@ -315,10 +312,9 @@ Server.prototype.deleteWorkspaceFile = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.listDatabaseTables = async function (
-  this: Server,
+patchClass(() => Server, "listDatabaseTables", async function (this: Server,
   _ctx: AbortSignal | undefined,
   _request: apigen.ListDatabaseTablesRequestObject,
 ): Promise<apigen.ListDatabaseTablesResponseObject> {
@@ -344,10 +340,9 @@ Server.prototype.listDatabaseTables = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.listDatabaseRows = async function (
-  this: Server,
+patchClass(() => Server, "listDatabaseRows", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListDatabaseRowsRequestObject,
 ): Promise<apigen.ListDatabaseRowsResponseObject> {
@@ -383,7 +378,7 @@ Server.prototype.listDatabaseRows = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // databaseWrite runs a row change or a statement and sorts its failure.
 async function databaseWrite(
@@ -408,8 +403,7 @@ async function databaseWrite(
   }
 }
 
-Server.prototype.insertDatabaseRow = async function (
-  this: Server,
+patchClass(() => Server, "insertDatabaseRow", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.InsertDatabaseRowRequestObject,
 ): Promise<apigen.InsertDatabaseRowResponseObject> {
@@ -431,10 +425,9 @@ Server.prototype.insertDatabaseRow = async function (
       return errorBody("invalid_request", msg, null); // 400
   }
   return errorBody("server_error", msg, null); // 500
-};
+});
 
-Server.prototype.updateDatabaseRow = async function (
-  this: Server,
+patchClass(() => Server, "updateDatabaseRow", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.UpdateDatabaseRowRequestObject,
 ): Promise<apigen.UpdateDatabaseRowResponseObject> {
@@ -455,10 +448,9 @@ Server.prototype.updateDatabaseRow = async function (
       return errorBody("invalid_request", msg, null); // 400
   }
   return errorBody("server_error", msg, null); // 500
-};
+});
 
-Server.prototype.deleteDatabaseRow = async function (
-  this: Server,
+patchClass(() => Server, "deleteDatabaseRow", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.DeleteDatabaseRowRequestObject,
 ): Promise<apigen.DeleteDatabaseRowResponseObject> {
@@ -478,10 +470,9 @@ Server.prototype.deleteDatabaseRow = async function (
       return errorBody("invalid_request", msg, null); // 400
   }
   return errorBody("server_error", msg, null); // 500
-};
+});
 
-Server.prototype.runDatabaseSQL = async function (
-  this: Server,
+patchClass(() => Server, "runDatabaseSQL", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.RunDatabaseSQLRequestObject,
 ): Promise<apigen.RunDatabaseSQLResponseObject> {
@@ -501,4 +492,4 @@ Server.prototype.runDatabaseSQL = async function (
       return errorBody("invalid_request", msg, null); // 400
   }
   return errorBody("server_error", msg, null); // 500
-};
+});

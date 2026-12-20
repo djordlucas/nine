@@ -12,6 +12,7 @@
 // bit-identical.
 import { Store } from "./db.js";
 import { nowText } from "./time.js";
+import { patchClass } from "../util/patch.js";
 
 // MemoriesNamespace is the shared vector namespace that agent key-value
 // memories are mirrored into (one vector per KV key, embedding of the value).
@@ -163,7 +164,7 @@ declare module "./db.js" {
 }
 
 // VectorStore saves or replaces a vector in the given namespace under id/key.
-Store.prototype.vectorStore = function (this: Store, id: string, namespace: string, key: string, vector: ArrayLike<number>): void {
+patchClass(() => Store, "vectorStore", function (this: Store, id: string, namespace: string, key: string, vector: ArrayLike<number>): void {
   const v = Float32Array.from(vector); // float32 rounding, as Go's []float32 parameter
   if (v.length === 0) {
     throw new Error("vector must not be empty");
@@ -182,22 +183,22 @@ Store.prototype.vectorStore = function (this: Store, id: string, namespace: stri
     v.length,
     nowText(),
   );
-};
+});
 
 // VectorDelete removes the vector with the given id, if present.
-Store.prototype.vectorDelete = function (this: Store, id: string): void {
+patchClass(() => Store, "vectorDelete", function (this: Store, id: string): void {
   this.db.exec(`DELETE FROM vectors WHERE id = ?`, id);
-};
+});
 
 // VectorDeleteNamespace removes every vector in namespace, returning how many
 // were deleted. It backs wholesale reindexing of a derived namespace — one
 // whose contents are a pure function of some other source of truth (the docs
 // embedded in the binary), where rebuilding is cheaper and less error-prone
 // than diffing against what is already stored.
-Store.prototype.vectorDeleteNamespace = function (this: Store, namespace: string): number {
+patchClass(() => Store, "vectorDeleteNamespace", function (this: Store, namespace: string): number {
   const res = this.db.exec(`DELETE FROM vectors WHERE namespace = ?`, namespace);
   return res.rowsAffected();
-};
+});
 
 // VectorQuery returns the topK most similar vectors in namespace, ranked by
 // cosine similarity. Only vectors of matching dimensionality are considered.
@@ -207,7 +208,7 @@ Store.prototype.vectorDeleteNamespace = function (this: Store, namespace: string
 // ranking has always been a filtered sequential scan — the arithmetic has
 // simply moved to this side of the driver boundary, where it costs one blob
 // decode per candidate and no round trip.
-Store.prototype.vectorQuery = function (this: Store, namespace: string, vector: ArrayLike<number>, topK: number): VectorResult[] {
+patchClass(() => Store, "vectorQuery", function (this: Store, namespace: string, vector: ArrayLike<number>, topK: number): VectorResult[] {
   if (topK <= 0) {
     topK = 5;
   }
@@ -240,13 +241,13 @@ Store.prototype.vectorQuery = function (this: Store, namespace: string, vector: 
   rows.close();
   if (err) throw err;
   return sel.results();
-};
+});
 
 // VectorCount returns the number of vectors stored in namespace. It backs
 // count-based assertions (e.g. eval side-effects: "at least one vector was
 // indexed into the skills namespace") that need a total rather than a ranked
 // nearest-neighbour result.
-Store.prototype.vectorCount = function (this: Store, namespace: string): number {
+patchClass(() => Store, "vectorCount", function (this: Store, namespace: string): number {
   const [n] = this.db.queryRow(`SELECT count(*) FROM vectors WHERE namespace = ?`, namespace).scan() as [number | bigint];
   return Number(n);
-};
+});

@@ -16,6 +16,7 @@ import * as apigen from "./apigen/api.gen.js"; // TS2307 until apigen lands
 import * as protocol from "../protocol/index.js";
 import { Server } from "./server.js";
 import { errorBody } from "./strict.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -24,8 +25,7 @@ declare module "./server.js" {
   }
 }
 
-Server.prototype.listCapabilities = async function (
-  this: Server,
+patchClass(() => Server, "listCapabilities", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListCapabilitiesRequestObject,
 ): Promise<apigen.ListCapabilitiesResponseObject> {
@@ -64,10 +64,9 @@ Server.prototype.listCapabilities = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.decideCapability = async function (
-  this: Server,
+patchClass(() => Server, "decideCapability", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.DecideCapabilityRequestObject,
 ): Promise<apigen.DecideCapabilityResponseObject> {
@@ -96,7 +95,7 @@ Server.prototype.decideCapability = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // optional returns s, or undefined when s is empty, for the generated
 // structs' optional string fields (Go: a nil *string).
