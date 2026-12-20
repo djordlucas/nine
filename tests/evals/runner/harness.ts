@@ -691,7 +691,20 @@ async function driveTurns(
       }
       let ans: string;
       try {
-        ans = await client.turnWithProgress(agentID, prompts[i]!, onProgress);
+        // Go kills the daemon child at the case timeout, which unblocks a
+        // waiting client with EOF; this port runs the daemon in-process, so
+        // race the turn against the run signal instead — when it aborts, the
+        // harness tears the daemon down (r.close()) and the next case starts.
+        ans = await Promise.race([
+          client.turnWithProgress(agentID, prompts[i]!, onProgress),
+          signal === undefined
+            ? new Promise<never>(() => {})
+            : new Promise<never>((_res, rej) =>
+                signal.aborted
+                  ? rej(abortError(signal))
+                  : signal.addEventListener("abort", () => rej(abortError(signal)), { once: true }),
+              ),
+        ]);
       } catch (err) {
         throw new Error(`turn ${i + 1}: ${errMsg(err)}`, { cause: err });
       }
