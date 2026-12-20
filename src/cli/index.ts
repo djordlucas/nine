@@ -1,33 +1,20 @@
-// Port of internal/cli (package barrel). One Go file → one TS file; the CLI
-// class itself is declared in commands.ts (port of commands.go) and the
-// subcommand methods in the sibling files hang off it the same way the
-// memory package's Store methods do: interface merging via `declare module`
-// plus prototype assignment. This barrel re-exports every module so
-// cmd/nine/main.ts can `import { newCLI } from "../../cli/index.js"`.
-//
-// The small fmt stand-ins below live here (not in a fmt.go, which does not
-// exist in Go) because every cli file needs them; they are function
-// declarations, so the circular import through this barrel is safe — ESM
-// hoists function declarations before any module body runs.
-
-// TS2307 until the sibling agents land commands.ts / output.ts / api.ts / trace.ts.
-export * from "./commands.js";
-export * from "./output.js";
-export * from "./api.js";
-export * from "./trace.js";
 export * from "./agents.js";
+export * from "./api.js";
 export * from "./archive.js";
 export * from "./backup.js";
 export * from "./board.js";
+export * from "./commands.js";
 export * from "./grants.js";
 export * from "./help.js";
 export * from "./mcp.js";
+export * from "./output.js";
 export * from "./plugins.js";
 export * from "./processes.js";
 export * from "./restore.js";
 export * from "./sessions.js";
 export * from "./skills.js";
 export * from "./topics.js";
+export * from "./trace.js";
 
 /** The slice of io.Writer / NodeJS.WritableStream the CLI prints through. */
 export interface WriteLike {
@@ -124,4 +111,5 @@ export function goErrText(err: unknown): string {
 export function asError(err: unknown): Error {
   return err instanceof Error ? err : new Error(String(err));
 }
-import { applyPatches } from "../util/patch.js"; applyPatches();
+import { applyPatches } from "../util/patch.js";
+applyPatches();

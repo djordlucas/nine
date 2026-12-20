@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { spawnMaybeJs } from "../util/ids.js";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -79,7 +80,7 @@ patchClass(() => Assembly, "startIndexer", function (this: Assembly, signal: Abo
 // sweep reaps it if the daemon crashes (adr/agent-processes.md §5).
 export function spawnWorkerChild(bin: string, subcommand: string, socketPath: string, pidName: string): Error | null {
   //nolint:gosec // bin is this binary or NINE_BINARY in tests
-  const cmd = spawn(bin, [subcommand, "--socket", socketPath], {
+  const cmd = spawnMaybeJs(bin, [subcommand, "--socket", socketPath], {
     stdio: "ignore",
     detached: true, // the child is a daemon client, not tied to this process's lifetime
   });

@@ -1,0 +1,58 @@
+# Default configuration baked into the published image at /nine.toml.
+#
+# It exists so `docker run ghcr.io/djordlucas/nine` works without cloning the
+# repository. It is deliberately more conservative than the repo's own nine.toml,
+# which is a development config: no user plugin directory is loaded, self
+# reflection runs at a quarter of the rate, and every path points at the /data
+# volume rather than the source tree. The built-in tools (shell, file, http,
+# web, time) ship inside the binary; anything beyond them is an MCP server you
+# declare yourself under [[mcp.server]] (adr/modular_nine.md).
+#
+# To change anything here, mount your own file over it:
+#
+#   docker run -v ./my-nine.toml:/nine.toml:ro ghcr.io/djordlucas/nine
+#
+# The LLM settings also take environment overrides without a mounted file —
+# NINE_LLM_PROVIDER, NINE_LLM_MODEL, NINE_LLM_ENDPOINT. Full reference:
+# docs/configuration.md.
+
+[llm]
+provider = "ollama"
+model    = "qwen3.5:4b"
+# host.docker.internal resolves on Docker Desktop. On plain Linux, either run
+# with --add-host host.docker.internal:host-gateway (what the README shows) or
+# set NINE_LLM_ENDPOINT to the host's address.
+endpoint       = "http://host.docker.internal:11434"
+num_ctx        = 32768
+max_concurrent = 1
+
+[daemon]
+# How often the idle self-reflection session wakes and thinks. It maintains
+# Nine's self-model, so it ships on — but every tick is an LLM call, and a
+# published image runs unattended against whatever endpoint it is pointed at.
+# At the 2m default an idle container bills a metered API around the clock and
+# monopolises a single-slot local model; 30m keeps the behaviour without that.
+# "off" removes it entirely.
+self_reflection = "30m"
+
+[memory]
+# The /data volume holds every durable thing: this database and the workspace.
+path = "/data/nine.db"
+
+[workspace]
+# The filesystem root the workspace file tools are scoped to, mounted at /work
+# inside the sandbox. Keeping it inside /data
+# means a `docker run -v nine-data:/data` keeps the agent's files across
+# restarts, and nothing it writes escapes the volume.
+root = "/data/workspace"
+
+[embeddings]
+# The built-in feature-hashing embedder: no model, no network, no VRAM. Tool
+# and skill ranking work out of the box with it. Set provider = "ollama" and a
+# model to rank semantically instead.
+provider = "keyword"
+
+[hitl]
+# Tools that need an explicit yes before each call, in an interactive session.
+# A background session has nobody to ask, so these gate interactive conversations only.
+require_approval = ["shell", "write_file"]

@@ -2,6 +2,7 @@
  * Port of internal/plugin/manager.go.
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { spawnMaybeJs, nineBin } from "../util/ids.js";
 import { mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -439,7 +440,7 @@ export class Manager {
       return override;
     }
     // os.Executable(); process.execPath cannot fail the way Go's can.
-    return process.execPath;
+    return nineBin();
   }
 
   async track(p: Plugin): Promise<void> {
@@ -707,7 +708,7 @@ export function spawnPluginProcess(
   stdinPipe = false,
 ): Promise<ChildProcess> {
   return new Promise((resolve, reject) => {
-    const cmd = spawn(binPath, args, {
+    const cmd = spawnMaybeJs(binPath, args, {
       env: envRecord(env),
       stdio: [stdinPipe ? "pipe" : "ignore", "ignore", "inherit"],
     });

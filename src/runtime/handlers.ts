@@ -234,10 +234,8 @@ export async function handleStatus(d: Daemon, enc: MsgEncoder): Promise<void> {
 
   let queue: protocol.QueueStat | undefined;
   if (d.queueDepth != null) {
-    // The field is typed as a sync tuple; the setter stores the builder's async
-    // fn, so await handles both.
-    const qd = (await d.queueDepth()) as unknown as [number, number, number];
-    queue = { pending: qd[0], inflight: qd[1], max_concurrent: qd[2] };
+    const qd = await d.queueDepth();
+    queue = { pending: qd.pending, inflight: qd.inflight, max_concurrent: qd.maxConcurrent };
   }
 
   const info: protocol.StatusInfo = {
