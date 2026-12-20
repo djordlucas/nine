@@ -13,7 +13,7 @@ declare module "./daemon.js" {
       text: string,
       opt: TurnOptions,
     ): Promise<[reply: string, tokens: number]>;
-    processWorker(id: string, p: RoleParams): AgentWorker;
+    processWorker(id: string, p: RoleParams): Promise<AgentWorker>;
   }
 }
 
@@ -32,7 +32,7 @@ export async function processTurn(
   text: string,
   opt: TurnOptions,
 ): Promise<[reply: string, tokens: number]> {
-  const res = await processWorker(d, id, p).turnCounted(signal, text, opt);
+  const res = await (await processWorker(d, id, p)).turnCounted(signal, text, opt);
   if (res.err !== null) {
     throw res.err;
   }
@@ -44,7 +44,7 @@ export async function processTurn(
 // racing the first keeps the worker that won and stops its own. (The Go mutex
 // sections are Map operations, which are atomic in single-threaded JS, so the
 // check-then-set below is the same race window.)
-export function processWorker(d: Daemon, id: string, p: RoleParams): AgentWorker {
+export async function processWorker(d: Daemon, id: string, p: RoleParams): Promise<AgentWorker> {
   const existing = d.sessions[id];
   if (existing !== undefined) {
     return existing;
@@ -59,7 +59,7 @@ export function processWorker(d: Daemon, id: string, p: RoleParams): AgentWorker
       // a missing checkpoint starts the session fresh
     }
   }
-  const w = buildWorker(d, id, data, p);
+  const w = await buildWorker(d, id, data, p);
 
   const raced = d.sessions[id];
   if (raced !== undefined) {

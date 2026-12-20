@@ -12,7 +12,7 @@ export interface Agent {
   // newSession builds the loop for conversation id and the hooks its worker
   // runs around turns. It is called once per new conversation and once per
   // resume from a checkpoint.
-  newSession(id: string, p: RoleParams): Session;
+  newSession(id: string, p: RoleParams): Promise<Session>;
   // roles lists the role registry (adr/orchestrator-board.md §2.2.1); null or
   // empty means no role listing/validation beyond the default.
   roles(): RoleInfo[] | null;
@@ -62,10 +62,10 @@ export class InternalAgent implements Agent {
   }
 
   // NewSession implements Agent.
-  newSession(id: string, p: RoleParams): Session {
-    // LoopFactory's return is a union (daemon.ts); the builder's factory is
-    // synchronous, so the loop is ready here.
-    const s: Session = { loop: this.build!(id, p) as Loop, stall: this.stall, notifications: null, onComplete: null };
+  async newSession(id: string, p: RoleParams): Promise<Session> {
+    // The builder's build is async (tool-description embedding), so the loop
+    // is awaited here.
+    const s: Session = { loop: await this.build!(id, p), stall: this.stall, notifications: null, onComplete: null };
     if (this.notifications !== null) {
       const notif = this.notifications;
       s.notifications = (id) => notif.fetch(id);

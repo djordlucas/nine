@@ -18,6 +18,7 @@
 // and use server.ts's values only inside function bodies.
 import { Buffer } from "node:buffer";
 import { patchClassAssign } from "../util/patch.js";
+import { nineBin } from "../util/ids.js";
 import http from "node:http";
 import https from "node:https";
 import { readFile } from "node:fs/promises";
@@ -217,6 +218,18 @@ export class ResponseWriter {
     readonly upgradeSocket: Duplex | null = null,
   ) {}
 
+  // Handlers treat the writer as the raw stream for lifecycle events
+  // (w.on("error")/w.on("close")); delegate to the underlying socket/response.
+  on(event: string, fn: (...args: unknown[]) => void): void {
+    (this.raw ?? this.upgradeSocket)?.on(event, fn);
+  }
+  once(event: string, fn: (...args: unknown[]) => void): void {
+    (this.raw ?? this.upgradeSocket)?.once(event, fn);
+  }
+  off(event: string, fn: (...args: unknown[]) => void): void {
+    (this.raw ?? this.upgradeSocket)?.off(event, fn);
+  }
+
   get header(): HeaderAccessor {
     const raw = this.raw;
     if (!raw) {
@@ -234,7 +247,9 @@ export class ResponseWriter {
     return headerAccessor(
       (lower) => raw.getHeader(lower) as string | string[] | undefined,
       (name, value) => {
-        raw.setHeader(name, value);
+        // Go's net/http ignores Set after WriteHeader (logs "superfluous
+        // SetHeader"); Node throws. Mirror Go: no-op once headers are sent.
+        if (!raw.headersSent) raw.setHeader(name, value);
       },
     );
   }
@@ -902,7 +917,7 @@ export class Server {
 
   constructor(cfg: Config) {
     let webUI = cfg.webUI;
-    if (webUI === "") webUI = "v1";
+    if (webUI === "") webUI = "v2"; // ninev2 ships only web2
     this.addr = `${getHost(cfg.apiConfig)}:${getPort(cfg.apiConfig)}`;
     this.config = cfg.apiConfig;
     this.socketPath = cfg.socketPath;
@@ -1022,7 +1037,7 @@ export class Server {
     if (!(await protocol.canConnect(this.socketPath))) {
       // Try to start the daemon if it's not running
       try {
-        await protocol.ensureDaemon(this.socketPath, process.argv[0] ?? ""); // os.Args[0]
+        await protocol.ensureDaemon(this.socketPath, nineBin()); // Go's os.Args[0] is the nine entry, i.e. argv[1] here
       } catch (err) {
         log.error("daemon not running and could not be started", "err", err);
         throw err;
@@ -1159,9 +1174,11 @@ export class Server {
     // outside auth and the rate limiter: a page load fetches several files,
     // and counting them would spend the budget its API calls need. Everything
     // it does goes through the API paths, which keep the full chain.
-    let uiHandler: Handler = webuiV1Handler();
-    if (this.webUI === "v2") {
-      uiHandler = webui2Handler();
+    // ninev2 ships only web2, so it is the default UI (the Go default "v1"
+    // served the old UI, which is not part of this port).
+    let uiHandler: Handler = webui2Handler();
+    if (this.webUI === "v1") {
+      uiHandler = webuiV1Handler();
     }
     const ui = loggingMiddleware(this, recoveryMiddleware(this, uiHandler));
     return (w, r) => {

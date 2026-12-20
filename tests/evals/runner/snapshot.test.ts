@@ -38,7 +38,14 @@ import type { SessionEvent } from "../../../src/memory/events.js";
 // installed — "this.store.workspaceListJSON is not a function". In Go the method
 // is just there (one package); in the port it needs its module loaded. (Reported
 // as a src/ bug: src/runtime/workspace_search.ts should import it.)
-import "../../../src/memory/workspace_index.js";
+// Side-effect import: the harness's module graph loads only some memory
+// modules, so Store methods defined in the others (workspaceListJSON,
+// drainQueuedMessage, sessionEventsAfter, relatedSessions,
+// notificationListPending, ...) are never installed and tools/subscribers
+// crash with "x is not a function". In Go they are all just there (one
+// package). Loading the memory barrel here installs them all. (Reported as a
+// src/ bug: the consumers should import the modules they use.)
+import "../../../src/memory/index.js";
 
 // ---------------------------------------------------------------------------
 // Runtime shims for two src/ port bugs hit while porting these tests. src/
@@ -440,6 +447,54 @@ function goMarshalIndent(value: unknown): string {
     .replace(/\u2029/g, "\\u2029");
 }
 
+
+// Go field orders for the journal payload types these sessions emit
+// (internal/runtime/journal.go; the map payloads Go marshals with sorted keys).
+// The TS port builds the same payloads as object literals in a different key
+// order — reordering here reproduces "key order as Go structs emit", which the
+// golden files are byte-exact about.
+const payloadKeyOrder: Record<string, string[]> = {
+  session_created: ["interactive", "role"], // Go map payload: keys sorted
+  task_posted: ["id", "source", "status", "title"], // Go map payload: keys sorted
+  supervisor: ["kind", "agent_id"],
+  turn_start: ["input", "trigger", "depth"],
+  turn_end: ["result", "error", "tool_count", "duration_ms"],
+  llm_request: ["system", "messages", "tool_names", "tool_index", "tool_picked", "tool_tokens", "max_tokens", "tokens_used", "budget", "llm_call_n"],
+  llm_response: ["text", "tool_calls", "stop_reason", "llm_call_n", "input_tokens", "output_tokens"],
+  tool_start: ["name", "input"],
+  tool_end: ["name", "input", "output", "truncated", "spill_path", "output_chars", "duration_ms", "attempts", "error"],
+  tool_promoted: ["name", "reason"],
+  tool_demoted: ["name", "reason"],
+  context_update: ["used", "budget"],
+  thinking: ["llm_call_n", "think"],
+  sub_agent_start: ["sub_id", "task", "status", "role"],
+  sub_agent_end: ["sub_id", "task", "status", "role"],
+};
+
+// reorderPayload rebuilds a journal payload with the Go struct's key order
+// (unknown keys keep their relative order at the end), and normalizes the
+// embedded llm.Message / llm.ToolCall structs the same way the request side does.
+function reorderPayload(type: string, payload: unknown): unknown {
+  if (payload === null || typeof payload !== "object" || Array.isArray(payload)) return payload;
+  const order = payloadKeyOrder[type];
+  const obj = payload as Record<string, unknown>;
+  if (order === undefined) return obj;
+  const out: Record<string, unknown> = {};
+  for (const k of order) {
+    if (k in obj) out[k] = obj[k];
+  }
+  for (const k of Object.keys(obj)) {
+    if (!(k in out)) out[k] = obj[k];
+  }
+  if (type === "llm_request" && Array.isArray(out.messages)) {
+    out.messages = (out.messages as llm.Message[]).map(renderMessage);
+  }
+  if (type === "llm_response" && Array.isArray(out.tool_calls)) {
+    out.tool_calls = (out.tool_calls as llm.ToolCall[]).map(renderToolCall);
+  }
+  return out;
+}
+
 // Values that differ between runs of the same code: ids, temporary paths, clock
 // readings and durations. Each becomes a stable placeholder.
 const uuidPattern = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
@@ -465,7 +520,7 @@ function renderSnapshot(calls: llm.Request[], res: RunResult): string {
   const journal: SnapshotEvent[] = (res.events ?? []).map((ev) => {
     const out: SnapshotEvent = { turn: ev.turn ?? 0, type: ev.type };
     // Go json.RawMessage omitempty: nil (or empty) dropped.
-    if (ev.payload !== undefined && ev.payload !== null && ev.payload !== "") out.payload = ev.payload;
+    if (ev.payload !== undefined && ev.payload !== null && ev.payload !== "") out.payload = reorderPayload(ev.type, ev.payload);
     return out;
   });
   let s = goMarshalIndent({ requests, journal } satisfies Snapshot);

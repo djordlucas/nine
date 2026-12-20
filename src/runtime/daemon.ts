@@ -811,7 +811,7 @@ export class Daemon {
         const r = req as protocol.NewConversationReq;
         let id: string;
         try {
-          id = newConversation(this, r.interactive, r.role);
+          id = await newConversation(this, r.interactive, r.role);
         } catch (err) {
           enc.encode(protocol.newErrorMsg(errorMessage(err)));
           return;
@@ -831,7 +831,7 @@ export class Daemon {
       case protocol.TypeAttach: {
         const r = req as protocol.AttachReq;
         const resolved = resolveID(this, r.agentID);
-        const aerr = attach(this, resolved);
+        const aerr = await attach(this, resolved);
         if (aerr !== null) {
           enc.encode(protocol.newErrorMsg(aerr.message));
           return;

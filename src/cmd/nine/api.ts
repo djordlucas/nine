@@ -1,5 +1,6 @@
 // Port of cmd/nine/api.go — the `nine api serve` child: the HTTP API server
 // process, which talks to the daemon over its Unix socket.
+import { nineBin } from "../../util/ids.js";
 import {
   DefaultAPIHost,
   DefaultAPIMaxConnections,
@@ -70,7 +71,7 @@ export async function serveAPIAndExit(): Promise<void> {
   if (!(await canConnect(sockPath))) {
     // Try to start the daemon if it's not running
     try {
-      await ensureDaemon(sockPath, process.argv[1]!); // os.Args[0]
+      await ensureDaemon(sockPath, nineBin());
     } catch (err) {
       log.error("daemon not running and could not be started", "err", err);
       process.exit(1);
