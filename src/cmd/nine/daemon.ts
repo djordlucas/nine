@@ -48,6 +48,7 @@ import type { ServerSpec } from "../../mcp/mcp.js";
 import { newManager, type Manager } from "../../plugin/manager.js";
 import { open as sqldbOpen, type DB } from "../../sqldb/index.js";
 import { log } from "../../util/logger.js";
+import { nineBin } from "../../util/ids.js";
 import { bootInternalAgent, startInternalAgent } from "./internal_agent.js";
 import { errText, Version } from "./main.js";
 
@@ -499,7 +500,7 @@ async function openProcessDatabase(cfg: Config): Promise<DB> {
 // exePath is the binary P4 worker children (supervisor-worker, indexer-worker)
 // and agent-worker children are exec'd from.
 function exePath(): string {
-  // os.Executable() failing is not representable here; process.execPath is
-  // always set.
-  return process.execPath;
+  // The nine entry script (worker children re-exec it as `nine <subcommand>`;
+  // spawnMaybeJs routes the .js through node).
+  return nineBin();
 }

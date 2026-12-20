@@ -3,6 +3,7 @@
 // prototype assignment (commands.ts's merged CLI interface declares
 // apiServe/apiStatus/apiStop).
 import { spawn, type ChildProcess } from "node:child_process";
+import { spawnMaybeJs, nineBin } from "../util/ids.js";
 import { readFile, rm, writeFile } from "node:fs/promises";
 
 import {
@@ -73,7 +74,7 @@ patchClass(() => CLI, "apiServe", async function (this: CLI, cfg: Config, flags:
   // session with stdout/stderr wired straight through.
   let cmd: ChildProcess;
   try {
-    cmd = spawn(process.argv[1]!, args, {
+    cmd = spawnMaybeJs(nineBin(), args, {
       detached: true, // Setsid: new session, no SIGHUP from the terminal
       stdio: ["ignore", process.stdout, process.stderr], // cmd.Stdout/Stderr = os.Stdout/Stderr
     });
@@ -238,7 +239,7 @@ export function startAPIProcess(cfg: Config): [ChildProcess | null, Error | null
 
   let cmd: ChildProcess;
   try {
-    cmd = spawn(process.argv[1]!, args, {
+    cmd = spawnMaybeJs(nineBin(), args, {
       detached: true, // SysProcAttr.Setsid
       stdio: "ignore",
     });

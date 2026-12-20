@@ -11,6 +11,13 @@ import { newCLI } from "../../cli/index.js";
 import { loadDefault } from "../../config/index.js";
 import { SocketEnv, TransportEnv, TransportStdio } from "../../mcp/server.js";
 import { log, setJSON, setLevel, setOutput, type LogLevel } from "../../util/logger.js";
+import { applyPatches } from "../../util/patch.js";
+// Pull in every package barrel so their deferred prototype patches register,
+// then flush them once the whole module graph has evaluated.
+import "../../memory/index.js";
+import "../../runtime/index.js";
+import "../../api/index.js";
+applyPatches();
 import { serveAPIAndExit, apiServeArgs } from "./api.js";
 import { runDaemon } from "./daemon.js";
 import { indexerWorkerAndExit, indexerWorkerArgs } from "./indexer_worker.js";

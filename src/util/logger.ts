@@ -32,15 +32,21 @@ function emit(l: LogLevel, msg: string, kv: unknown[]): void {
   if (order[l] < order[level]) return;
   const fields: Record<string, unknown> = {};
   for (let i = 0; i + 1 < kv.length; i += 2) {
-    fields[String(kv[i])] = kv[i + 1];
+    let v = kv[i + 1];
+    if (v instanceof Error) v = v.stack ?? v.message; // Go slog renders err as its message
+    fields[String(kv[i])] = v;
   }
-  if (kv.length % 2 === 1) fields._ = kv[kv.length - 1];
+  if (kv.length % 2 === 1) {
+    let v = kv[kv.length - 1];
+    if (v instanceof Error) v = v.stack ?? v.message;
+    fields._ = v;
+  }
   let line: string;
   if (json) {
     line = JSON.stringify({ ts: new Date().toISOString(), level: l, msg, ...fields });
   } else {
     const kvStr = Object.entries(fields)
-      .map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`)
+      .map(([k, v]) => `${k}=${typeof v === "string" && /^[\w./:@-]*$/.test(v) ? v : JSON.stringify(v)}`)
       .join(" ");
     line = `${new Date().toISOString()} ${l.toUpperCase()} ${msg}${kvStr ? " " + kvStr : ""}`;
   }

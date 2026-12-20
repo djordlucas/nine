@@ -80,10 +80,18 @@ export async function canConnect(sock: string): Promise<boolean> {
  */
 export async function ensureDaemon(sock: string, binary: string): Promise<ChildProcess | null> {
   if (await canConnect(sock)) return null;
-  const cmd = spawn(binary, ["daemon"], {
-    detached: true, // Setsid: new session, no SIGHUP from the terminal
-    stdio: "ignore", // the daemon owns its log destination
-  });
+  // A .js entry (the TS port's dist/cmd/nine/main.js) is not directly
+  // executable — run it through the node binary instead.
+  const throughNode = /\.(js|mjs|cjs)$/.test(binary);
+  const cmd = throughNode
+    ? spawn(process.execPath, [binary, "daemon"], {
+        detached: true, // Setsid: new session, no SIGHUP from the terminal
+        stdio: "ignore", // the daemon owns its log destination
+      })
+    : spawn(binary, ["daemon"], {
+        detached: true,
+        stdio: "ignore",
+      });
   cmd.unref();
   for (let i = 0; i < 50; i++) {
     await new Promise((r) => setTimeout(r, 100));

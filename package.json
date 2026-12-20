@@ -1,18 +1,19 @@
 {
   "name": "nine",
   "version": "0.1.0",
-  "description": "Nine — daemon/client AI agent system (TypeScript/Node.js port)",
+  "description": "Nine \u2014 daemon/client AI agent system (TypeScript/Node.js port)",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
     "dev": "tsc -p tsconfig.json --watch",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "nine": "node dist/cmd/nine/main.js"
+    "nine": "node dist/cmd/nine/main.js",
+    "eval": "vitest run tests/evals"
   },
   "dependencies": {
     "better-sqlite3": "^11.0.0",
@@ -28,5 +29,8 @@
     "@types/ws": "^8.18.2",
     "typescript": "^5.9.0",
     "vitest": "^3.0.0"
+  },
+  "bin": {
+    "nine": "dist/cmd/nine/main.js"
   }
 }

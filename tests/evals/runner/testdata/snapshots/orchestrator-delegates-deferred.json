@@ -1,0 +1,1393 @@
+{
+  "requests": [
+    {
+      "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## More tools\nCall any of these by name. Load the full schema first with\ntool_search(names=[...]) if you are unsure of the arguments.\n\nworkspace: copy_file, diff_file, edit_file, move_file, restore_file, trash_list\nweb: http_get, http_post, web_page_read, web_search\ntime: time\nmemory: memory_delete, memory_list\nskills: skill_list, skill_write, skill_modify, skill_search\ncatalog: capability_request, doc_search, doc_read, tool_list\nmessages: queued_messages_get, queued_message_mark_consumed, queued_messages_mark_all_consumed, queued_messages_count, queued_messages_unconsumed_count\ndelegation: run_agents, workflow_create, workflow_get, workflow_update, workflow_list, workflow_retry_step\ngoals: goal_create, goal_get, goal_update_status\njobs: job_wait, job_check, job_list, job_cancel\nprocesses: process_show, process_send, process_stop\nother: board_post, board_list, board_get, board_claim, board_complete, board_fail, board_cancel, role_list, role_search, agent_stop\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
+      "max_tokens": 8192,
+      "think": true,
+      "messages": [
+        {
+          "Role": "user",
+          "Text": "Have a sub-agent list the workspace files.",
+          "ToolCalls": null,
+          "ToolResults": null
+        }
+      ],
+      "tools": [
+        {
+          "name": "delete_file",
+          "description": "Delete one file, or one empty directory, from the WORKSPACE FILESYSTEM. The file is moved to Nine's trash rather than destroyed, so a mistake can be undone with trash_list and restore_file until the trash is swept. There is no recursive delete: delete a directory's contents first. Prefer this over `rm` in the shell, which destroys a file outright.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "read_file",
+          "description": "Read a file from the WORKSPACE FILESYSTEM. Paths resolve under /work; a relative path is taken as relative to it. Read part of a large file with lines (\"120-180\") or with offset and limit, rather than pulling the whole thing into context. Pass line_numbers when you intend to edit, so you can name the exact text for edit_file. A windowed read also returns a version token for write_file's if_unchanged. A spill/... path from a truncated tool result is read with this same tool.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Path under the workspace, e.g. notes.txt or /work/notes.txt"
+              },
+              "lines": {
+                "type": "string",
+                "description": "1-based inclusive line range, e.g. \"120-180\" or \"120\". Preferred over offset/limit for text."
+              },
+              "offset": {
+                "type": "integer",
+                "description": "Byte offset to start at (default 0)."
+              },
+              "limit": {
+                "type": "integer",
+                "description": "Maximum bytes to return; omit or 0 for the rest of the file."
+              },
+              "line_numbers": {
+                "type": "boolean",
+                "description": "Prefix each line with its number."
+              }
+            }
+          }
+        },
+        {
+          "name": "write_file",
+          "description": "Write content to a file on the WORKSPACE FILESYSTEM, creating parent directories as needed. To copy a large payload — a spilled tool result, typically — pass content_ref with its path instead of content, and the bytes never enter your context. Paths resolve under /work. Replaces the file whole: to change part of an existing file use edit_file, and to add to the end pass mode=append. A file written here is full-text searchable with file_search_text once the workspace scan sees it.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "content"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "replace",
+                  "append"
+                ],
+                "description": "replace (default) rewrites the file; append adds to the end without reading it."
+              },
+              "if_unchanged": {
+                "type": "string",
+                "description": "A version token from read_file. The write fails if the file changed since then."
+              },
+              "preview": {
+                "type": "boolean",
+                "description": "Return the diff this write would make and write nothing."
+              },
+              "content_ref": {
+                "type": "string",
+                "x-nine-ref": true,
+                "description": "A path whose content to write here — a spill/... path from a truncated tool result, or another workspace file. Used instead of content; the data never passes through your context."
+              }
+            }
+          }
+        },
+        {
+          "name": "memory_get",
+          "description": "Retrieve a value from the key-value store by key.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "key"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "memory_set",
+          "description": "Store a value in the key-value store.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "key",
+              "value"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "file_search_text",
+          "description": "Full-text search over stored file content. Pass path to search inside one file (or one directory prefix) — the way to find the relevant region of a large spilled tool output.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "query"
+            ],
+            "properties": {
+              "query": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string",
+                "description": "Restrict the search to paths starting with this prefix; omit to search all files."
+              },
+              "limit": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        {
+          "name": "skill_read",
+          "description": "Read the full content of a skill by name.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "list_files",
+          "description": "List files in the workspace. Filter by prefix (a directory), by pattern (a glob such as *_test.go, matched against the whole path), or by changed_since (an ISO-8601 timestamp) to see what appeared or changed — including files created outside Nine, by a git pull or dropped in by a person. Each entry reports its size and whether its text is searchable.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "prefix": {
+                "type": "string",
+                "description": "Only paths under this directory."
+              },
+              "pattern": {
+                "type": "string",
+                "description": "Glob over the whole path, e.g. *_test.go or src/*.md."
+              },
+              "changed_since": {
+                "type": "string",
+                "description": "ISO-8601 timestamp; only files changed at or after it."
+              },
+              "limit": {
+                "type": "integer",
+                "description": "Maximum entries (default 200)."
+              }
+            }
+          }
+        },
+        {
+          "name": "run_agent",
+          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents. The run is recorded on the board; with wait=false the call returns at once with the board task id and the result is delivered to you when it finishes.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "task"
+            ],
+            "properties": {
+              "task": {
+                "type": "string",
+                "description": "A clear, self-contained description of the task for the sub-agent."
+              },
+              "context": {
+                "type": "string",
+                "description": "Optional background the sub-agent needs. Keep concise."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Default true: block until the sub-agent finishes and return its answer. false: return immediately with the board task id; the result arrives as a restricted turn when the task completes."
+              },
+              "role": {
+                "type": "string",
+                "description": "Optional worker role for the sub-agent. One of: code-reviewer: Review code without changing it — file reads, text search, and diffs. No shell, no writes | executor (default): Default leaf worker for delegated tasks — full toolset, may sub-delegate within the depth cap | monitor: Read-only standing-agent worker — web, HTTP GET, file reads, and memory; no shell, no writes | report-writer: Research and write — web search, page reading, and workspace files; no shell | software-dev: Implement and modify code — edit files, run builds and tests via shell | sysadmin: Inspect and operate the system — shell, file edits, and HTTP calls for ops tasks. Pick the narrowest role that fits the task; omit for executor. Unknown roles fall back to executor."
+              }
+            }
+          }
+        },
+        {
+          "name": "goal_list",
+          "description": "List all goals. Call this at the start of any turn that involves open-ended, persistent work to check for active goals and recover after a restart.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "tool_search",
+          "description": "Load the full schema of tools listed under More tools, by name or toolkit, or find tools by what they do. Loaded tools stay available for the rest of the session.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "names": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Tool or toolkit names to load"
+              },
+              "query": {
+                "type": "string",
+                "description": "What capability you are looking for"
+              },
+              "top_k": {
+                "type": "integer",
+                "description": "Number of query results (default 3)"
+              }
+            }
+          }
+        },
+        {
+          "name": "process_list",
+          "description": "List the processes running in the background — goal sessions, standing agents, reflection, watchers, standing tools — with each one's state, trigger and budget use. Use it to see what runs between conversations. The process-management skill (skill_read) explains stopping versus removing, and each refusal.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "process_start",
+          "description": "Start a stopped process. It runs under its own grants, role and budget, so starting it grants nothing new. Refused for a process the operator stopped, one its goal stopped (reactivate the goal instead), one paused by its budget until the budget resets, and at the running-process cap.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The process id, as process_list shows it."
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n",
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "Role": "user",
+          "Text": "List the workspace files.",
+          "ToolCalls": null,
+          "ToolResults": null
+        }
+      ],
+      "tools": [
+        {
+          "name": "memory_get",
+          "description": "Retrieve a value from the key-value store by key.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "key"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "memory_set",
+          "description": "Store a value in the key-value store.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "key",
+              "value"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "memory_delete",
+          "description": "Delete a key from the key-value store.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "key"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "memory_list",
+          "description": "List keys in the key-value store, optionally filtered by prefix.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "prefix": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "file_search_text",
+          "description": "Full-text search over stored file content. Pass path to search inside one file (or one directory prefix) — the way to find the relevant region of a large spilled tool output.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "query"
+            ],
+            "properties": {
+              "query": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string",
+                "description": "Restrict the search to paths starting with this prefix; omit to search all files."
+              },
+              "limit": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        {
+          "name": "memory_embed",
+          "description": "Embed text and store the resulting vector in the memory store under a namespace and key.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "id",
+              "namespace",
+              "key",
+              "text"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "namespace": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "memory_query",
+          "description": "Embed a query and return the most semantically similar stored items from a namespace.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "namespace",
+              "query"
+            ],
+            "properties": {
+              "namespace": {
+                "type": "string"
+              },
+              "query": {
+                "type": "string"
+              },
+              "top_k": {
+                "type": "integer",
+                "description": "Number of results (default 5)"
+              }
+            }
+          }
+        },
+        {
+          "name": "skill_list",
+          "description": "List all available skills with their names, descriptions, and tags.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "skill_read",
+          "description": "Read the full content of a skill by name.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "skill_search",
+          "description": "Semantically search available skills by a natural-language query, returning the most relevant skill names and descriptions. Use this to find a skill when you do not know its exact name or when the task changes; then skill_read the one you want.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "query"
+            ],
+            "properties": {
+              "query": {
+                "type": "string"
+              },
+              "top_k": {
+                "type": "integer",
+                "description": "Number of results (default 5)"
+              }
+            }
+          }
+        },
+        {
+          "name": "skill_write",
+          "description": "Create or replace one of your own skills (a markdown how-to note). Built-in skills are read-only and cannot be overwritten.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "name",
+              "description",
+              "content"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "content": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "skill_modify",
+          "description": "Update one of your own skills, replacing description, tags, and/or content as provided. Built-in skills cannot be modified.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "content": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "doc_search",
+          "description": "Semantically search Nine's own bundled documentation and specification by a natural-language query, returning the most relevant section addresses with snippets. Use this whenever a question is about how Nine itself works — its architecture, configuration, tools, wire protocol, or terminology — before answering from memory. Then doc_read the address for the exact text.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "query"
+            ],
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "What you want to know about Nine"
+              },
+              "top_k": {
+                "type": "integer",
+                "description": "Number of results (default 5)"
+              },
+              "bundle": {
+                "type": "string",
+                "enum": [
+                  "docs",
+                  "spec"
+                ],
+                "description": "Restrict to the user documentation or the specification; omit to search both"
+              }
+            }
+          }
+        },
+        {
+          "name": "doc_read",
+          "description": "Read a section or a whole document from Nine's bundled documentation and specification. Accepts an address from doc_search (\"docs/skills.md#tools\"), a topic name (\"agent-loop\"), or a bundle path (\"spec/contracts/wire-protocol\"). Quote what you find rather than paraphrasing when the answer turns on exact behavior: these documents are the source of truth, and a wrong reference is a bug worth reporting.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "ref"
+            ],
+            "properties": {
+              "ref": {
+                "type": "string",
+                "description": "Section address, topic name, or bundle path"
+              }
+            }
+          }
+        },
+        {
+          "name": "gap_report",
+          "description": "Report a capability gap to the supervisor when no available tool can accomplish the task. The supervisor will attempt to resolve it autonomously.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "description"
+            ],
+            "properties": {
+              "description": {
+                "type": "string",
+                "description": "What capability is missing and why"
+              }
+            }
+          }
+        },
+        {
+          "name": "capability_request",
+          "description": "Ask the operator for a capability the generated-tool ceiling refused when you wrote a tool. A human approves or denies it; after an approval, retry the write.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "capability",
+              "reason"
+            ],
+            "properties": {
+              "capability": {
+                "type": "string",
+                "enum": [
+                  "fs.read",
+                  "fs.write",
+                  "net.http",
+                  "env",
+                  "state",
+                  "sql"
+                ],
+                "description": "As the refusal named it."
+              },
+              "reason": {
+                "type": "string",
+                "description": "What the tool does with it; the operator decides on this alone."
+              },
+              "tool_name": {
+                "type": "string"
+              },
+              "params": {
+                "type": "object",
+                "description": "The narrowest scope that works, e.g. {\"allow_hosts\":[\"api.example.com\"],\"methods\":[\"GET\"]} for net.http, {\"env\":[\"TZ\"]} for env."
+              }
+            }
+          }
+        },
+        {
+          "name": "run_agent",
+          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents. The run is recorded on the board; with wait=false the call returns at once with the board task id and the result is delivered to you when it finishes.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "task"
+            ],
+            "properties": {
+              "task": {
+                "type": "string",
+                "description": "A clear, self-contained description of the task for the sub-agent."
+              },
+              "context": {
+                "type": "string",
+                "description": "Optional background the sub-agent needs. Keep concise."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Default true: block until the sub-agent finishes and return its answer. false: return immediately with the board task id; the result arrives as a restricted turn when the task completes."
+              },
+              "role": {
+                "type": "string",
+                "description": "Optional worker role for the sub-agent. One of: executor (default; full toolset), software-dev (implement/modify code: shell + files), sysadmin (operate the system: shell, files, http), report-writer (web research and writing; no shell), monitor (read-only: web, http GET, file reads, memory; no shell or writes), code-reviewer (read and judge code: file reads, search, diffs; no shell, no writes). Pick the narrowest role that fits the task; omit for executor. Unknown roles fall back to executor."
+              }
+            }
+          }
+        },
+        {
+          "name": "run_agents",
+          "description": "Spawn multiple sub-agents in parallel and wait for all results. Use this when tasks are independent and can run concurrently. Returns when all agents finish or the timeout expires.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "tasks"
+            ],
+            "properties": {
+              "tasks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "task"
+                  ],
+                  "properties": {
+                    "task": {
+                      "type": "string",
+                      "description": "Self-contained."
+                    },
+                    "context": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "description": "Optional worker role: one of run_agent's roles; omit for executor."
+                    }
+                  }
+                }
+              },
+              "timeout_seconds": {
+                "type": "integer",
+                "description": "For the whole group; defaults to the daemon's task timeout. Agents still running then are cancelled."
+              }
+            }
+          }
+        },
+        {
+          "name": "workflow_create",
+          "description": "Create a named workflow with an ordered list of step labels. Use this before delegating multi-step work to sub-agents. Returns a workflow_id and step IDs to reference in subsequent workflow_update calls.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "name",
+              "steps"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Short human-readable workflow name."
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Ordered list of step labels describing the work to be done."
+              }
+            }
+          }
+        },
+        {
+          "name": "workflow_get",
+          "description": "Get the full plan and current step statuses for a workflow by ID.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "workflow_id"
+            ],
+            "properties": {
+              "workflow_id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## More tools\nCall any of these by name. Load the full schema first with\ntool_search(names=[...]) if you are unsure of the arguments.\n\nworkspace: copy_file, diff_file, edit_file, move_file, restore_file, trash_list\nweb: http_get, http_post, web_page_read, web_search\ntime: time\nmemory: memory_delete, memory_list\nskills: skill_list, skill_write, skill_modify, skill_search\ncatalog: capability_request, doc_search, doc_read, tool_list\nmessages: queued_messages_get, queued_message_mark_consumed, queued_messages_mark_all_consumed, queued_messages_count, queued_messages_unconsumed_count\ndelegation: run_agents, workflow_create, workflow_get, workflow_update, workflow_list, workflow_retry_step\ngoals: goal_create, goal_get, goal_update_status\njobs: job_wait, job_check, job_list, job_cancel\nprocesses: process_show, process_send, process_stop\nother: board_post, board_list, board_get, board_claim, board_complete, board_fail, board_cancel, role_list, role_search, agent_stop\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
+      "max_tokens": 8192,
+      "think": false,
+      "messages": [
+        {
+          "Role": "user",
+          "Text": "Have a sub-agent list the workspace files.",
+          "ToolCalls": null,
+          "ToolResults": null
+        },
+        {
+          "Role": "assistant",
+          "Text": "",
+          "ToolCalls": [
+            {
+              "ID": "call-1",
+              "Name": "run_agent",
+              "input": {
+                "role": "executor",
+                "task": "List the workspace files."
+              }
+            }
+          ],
+          "ToolResults": null
+        },
+        {
+          "Role": "user",
+          "Text": "",
+          "ToolCalls": null,
+          "ToolResults": [
+            {
+              "ToolCallID": "call-1",
+              "Content": "done",
+              "IsError": false
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "name": "delete_file",
+          "description": "Delete one file, or one empty directory, from the WORKSPACE FILESYSTEM. The file is moved to Nine's trash rather than destroyed, so a mistake can be undone with trash_list and restore_file until the trash is swept. There is no recursive delete: delete a directory's contents first. Prefer this over `rm` in the shell, which destroys a file outright.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "read_file",
+          "description": "Read a file from the WORKSPACE FILESYSTEM. Paths resolve under /work; a relative path is taken as relative to it. Read part of a large file with lines (\"120-180\") or with offset and limit, rather than pulling the whole thing into context. Pass line_numbers when you intend to edit, so you can name the exact text for edit_file. A windowed read also returns a version token for write_file's if_unchanged. A spill/... path from a truncated tool result is read with this same tool.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Path under the workspace, e.g. notes.txt or /work/notes.txt"
+              },
+              "lines": {
+                "type": "string",
+                "description": "1-based inclusive line range, e.g. \"120-180\" or \"120\". Preferred over offset/limit for text."
+              },
+              "offset": {
+                "type": "integer",
+                "description": "Byte offset to start at (default 0)."
+              },
+              "limit": {
+                "type": "integer",
+                "description": "Maximum bytes to return; omit or 0 for the rest of the file."
+              },
+              "line_numbers": {
+                "type": "boolean",
+                "description": "Prefix each line with its number."
+              }
+            }
+          }
+        },
+        {
+          "name": "write_file",
+          "description": "Write content to a file on the WORKSPACE FILESYSTEM, creating parent directories as needed. To copy a large payload — a spilled tool result, typically — pass content_ref with its path instead of content, and the bytes never enter your context. Paths resolve under /work. Replaces the file whole: to change part of an existing file use edit_file, and to add to the end pass mode=append. A file written here is full-text searchable with file_search_text once the workspace scan sees it.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "content"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "replace",
+                  "append"
+                ],
+                "description": "replace (default) rewrites the file; append adds to the end without reading it."
+              },
+              "if_unchanged": {
+                "type": "string",
+                "description": "A version token from read_file. The write fails if the file changed since then."
+              },
+              "preview": {
+                "type": "boolean",
+                "description": "Return the diff this write would make and write nothing."
+              },
+              "content_ref": {
+                "type": "string",
+                "x-nine-ref": true,
+                "description": "A path whose content to write here — a spill/... path from a truncated tool result, or another workspace file. Used instead of content; the data never passes through your context."
+              }
+            }
+          }
+        },
+        {
+          "name": "memory_get",
+          "description": "Retrieve a value from the key-value store by key.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "key"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "memory_set",
+          "description": "Store a value in the key-value store.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "key",
+              "value"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "file_search_text",
+          "description": "Full-text search over stored file content. Pass path to search inside one file (or one directory prefix) — the way to find the relevant region of a large spilled tool output.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "query"
+            ],
+            "properties": {
+              "query": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string",
+                "description": "Restrict the search to paths starting with this prefix; omit to search all files."
+              },
+              "limit": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        {
+          "name": "skill_read",
+          "description": "Read the full content of a skill by name.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "list_files",
+          "description": "List files in the workspace. Filter by prefix (a directory), by pattern (a glob such as *_test.go, matched against the whole path), or by changed_since (an ISO-8601 timestamp) to see what appeared or changed — including files created outside Nine, by a git pull or dropped in by a person. Each entry reports its size and whether its text is searchable.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "prefix": {
+                "type": "string",
+                "description": "Only paths under this directory."
+              },
+              "pattern": {
+                "type": "string",
+                "description": "Glob over the whole path, e.g. *_test.go or src/*.md."
+              },
+              "changed_since": {
+                "type": "string",
+                "description": "ISO-8601 timestamp; only files changed at or after it."
+              },
+              "limit": {
+                "type": "integer",
+                "description": "Maximum entries (default 200)."
+              }
+            }
+          }
+        },
+        {
+          "name": "run_agent",
+          "description": "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents. The run is recorded on the board; with wait=false the call returns at once with the board task id and the result is delivered to you when it finishes.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "task"
+            ],
+            "properties": {
+              "task": {
+                "type": "string",
+                "description": "A clear, self-contained description of the task for the sub-agent."
+              },
+              "context": {
+                "type": "string",
+                "description": "Optional background the sub-agent needs. Keep concise."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Default true: block until the sub-agent finishes and return its answer. false: return immediately with the board task id; the result arrives as a restricted turn when the task completes."
+              },
+              "role": {
+                "type": "string",
+                "description": "Optional worker role for the sub-agent. One of: code-reviewer: Review code without changing it — file reads, text search, and diffs. No shell, no writes | executor (default): Default leaf worker for delegated tasks — full toolset, may sub-delegate within the depth cap | monitor: Read-only standing-agent worker — web, HTTP GET, file reads, and memory; no shell, no writes | report-writer: Research and write — web search, page reading, and workspace files; no shell | software-dev: Implement and modify code — edit files, run builds and tests via shell | sysadmin: Inspect and operate the system — shell, file edits, and HTTP calls for ops tasks. Pick the narrowest role that fits the task; omit for executor. Unknown roles fall back to executor."
+              }
+            }
+          }
+        },
+        {
+          "name": "goal_list",
+          "description": "List all goals. Call this at the start of any turn that involves open-ended, persistent work to check for active goals and recover after a restart.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "tool_search",
+          "description": "Load the full schema of tools listed under More tools, by name or toolkit, or find tools by what they do. Loaded tools stay available for the rest of the session.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "names": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Tool or toolkit names to load"
+              },
+              "query": {
+                "type": "string",
+                "description": "What capability you are looking for"
+              },
+              "top_k": {
+                "type": "integer",
+                "description": "Number of query results (default 3)"
+              }
+            }
+          }
+        },
+        {
+          "name": "process_list",
+          "description": "List the processes running in the background — goal sessions, standing agents, reflection, watchers, standing tools — with each one's state, trigger and budget use. Use it to see what runs between conversations. The process-management skill (skill_read) explains stopping versus removing, and each refusal.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "process_start",
+          "description": "Start a stopped process. It runs under its own grants, role and budget, so starting it grants nothing new. Refused for a process the operator stopped, one its goal stopped (reactivate the goal instead), one paused by its budget until the budget resets, and at the running-process cap.",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The process id, as process_list shows it."
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "journal": [
+    {
+      "turn": 0,
+      "type": "task_posted",
+      "payload": {
+        "id": "task_<uuid>",
+        "source": "run_agent",
+        "status": "queued",
+        "title": "List the workspace files."
+      }
+    },
+    {
+      "turn": 0,
+      "type": "supervisor",
+      "payload": {
+        "kind": "agent_completes",
+        "agent_id": "<uuid>"
+      }
+    },
+    {
+      "turn": 0,
+      "type": "session_created",
+      "payload": {
+        "interactive": false,
+        "role": ""
+      }
+    },
+    {
+      "turn": 1,
+      "type": "turn_start",
+      "payload": {
+        "input": "Have a sub-agent list the workspace files.",
+        "trigger": "user"
+      }
+    },
+    {
+      "turn": 1,
+      "type": "thinking",
+      "payload": {
+        "llm_call_n": 1
+      }
+    },
+    {
+      "turn": 1,
+      "type": "context_update",
+      "payload": {
+        "used": 2675,
+        "budget": 100000
+      }
+    },
+    {
+      "turn": 1,
+      "type": "llm_request",
+      "payload": {
+        "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## More tools\nCall any of these by name. Load the full schema first with\ntool_search(names=[...]) if you are unsure of the arguments.\n\nworkspace: copy_file, diff_file, edit_file, move_file, restore_file, trash_list\nweb: http_get, http_post, web_page_read, web_search\ntime: time\nmemory: memory_delete, memory_list\nskills: skill_list, skill_write, skill_modify, skill_search\ncatalog: capability_request, doc_search, doc_read, tool_list\nmessages: queued_messages_get, queued_message_mark_consumed, queued_messages_mark_all_consumed, queued_messages_count, queued_messages_unconsumed_count\ndelegation: run_agents, workflow_create, workflow_get, workflow_update, workflow_list, workflow_retry_step\ngoals: goal_create, goal_get, goal_update_status\njobs: job_wait, job_check, job_list, job_cancel\nprocesses: process_show, process_send, process_stop\nother: board_post, board_list, board_get, board_claim, board_complete, board_fail, board_cancel, role_list, role_search, agent_stop\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
+        "messages": [
+          {
+            "Role": "user",
+            "Text": "Have a sub-agent list the workspace files.",
+            "ToolCalls": null,
+            "ToolResults": null
+          }
+        ],
+        "tool_names": [
+          "delete_file",
+          "read_file",
+          "write_file",
+          "memory_get",
+          "memory_set",
+          "file_search_text",
+          "skill_read",
+          "list_files",
+          "run_agent",
+          "goal_list",
+          "tool_search",
+          "process_list",
+          "process_start"
+        ],
+        "tool_index": [
+          "copy_file",
+          "diff_file",
+          "edit_file",
+          "http_get",
+          "http_post",
+          "move_file",
+          "restore_file",
+          "time",
+          "trash_list",
+          "web_page_read",
+          "web_search",
+          "memory_delete",
+          "memory_list",
+          "skill_list",
+          "skill_write",
+          "skill_modify",
+          "capability_request",
+          "queued_messages_get",
+          "queued_message_mark_consumed",
+          "queued_messages_mark_all_consumed",
+          "queued_messages_count",
+          "queued_messages_unconsumed_count",
+          "skill_search",
+          "doc_search",
+          "doc_read",
+          "run_agents",
+          "workflow_create",
+          "workflow_get",
+          "workflow_update",
+          "workflow_list",
+          "workflow_retry_step",
+          "goal_create",
+          "goal_get",
+          "goal_update_status",
+          "tool_list",
+          "job_wait",
+          "job_check",
+          "job_list",
+          "job_cancel",
+          "process_show",
+          "process_send",
+          "process_stop",
+          "board_post",
+          "board_list",
+          "board_get",
+          "board_claim",
+          "board_complete",
+          "board_fail",
+          "board_cancel",
+          "role_list",
+          "role_search",
+          "agent_stop"
+        ],
+        "tool_tokens": 2458,
+        "max_tokens": 8192,
+        "tokens_used": 2675,
+        "budget": 100000,
+        "llm_call_n": 1
+      }
+    },
+    {
+      "turn": 1,
+      "type": "llm_response",
+      "payload": {
+        "text": "",
+        "tool_calls": [
+          {
+            "ID": "call-1",
+            "Name": "run_agent",
+            "input": {
+              "role": "executor",
+              "task": "List the workspace files."
+            }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "llm_call_n": 1
+      }
+    },
+    {
+      "turn": 1,
+      "type": "tool_start",
+      "payload": {
+        "name": "run_agent",
+        "input": {
+          "role": "executor",
+          "task": "List the workspace files."
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "type": "sub_agent_start",
+      "payload": {
+        "sub_id": "<uuid>",
+        "task": "List the workspace files.",
+        "role": "executor"
+      }
+    },
+    {
+      "turn": 1,
+      "type": "sub_agent_end",
+      "payload": {
+        "sub_id": "<uuid>",
+        "task": "List the workspace files.",
+        "status": "done",
+        "role": "executor"
+      }
+    },
+    {
+      "turn": 1,
+      "type": "tool_end",
+      "payload": {
+        "name": "run_agent",
+        "input": {
+          "role": "executor",
+          "task": "List the workspace files."
+        },
+        "output": "done",
+        "duration_ms": 0,
+        "attempts": 1
+      }
+    },
+    {
+      "turn": 1,
+      "type": "thinking",
+      "payload": {
+        "llm_call_n": 2
+      }
+    },
+    {
+      "turn": 1,
+      "type": "context_update",
+      "payload": {
+        "used": 2696,
+        "budget": 100000
+      }
+    },
+    {
+      "turn": 1,
+      "type": "llm_request",
+      "payload": {
+        "system": "Current time: <time>\nSession ID: <uuid>\n\n\nYou are Nine operating in sub-agent mode.\nYou have a specific, finite task to complete. Use the available tools to\naccomplish it. When done, provide a brief confirmation of what was completed.\nDo not ask clarifying questions — make reasonable assumptions and proceed.\n\n\nWhen delegating with run_agent or run_agents, pick the narrowest role that fits the task (code-reviewer, monitor, report-writer, software-dev, sysadmin); use executor only when no narrower role matches. Each role's description is in the run_agent tool schema.\n\n## More tools\nCall any of these by name. Load the full schema first with\ntool_search(names=[...]) if you are unsure of the arguments.\n\nworkspace: copy_file, diff_file, edit_file, move_file, restore_file, trash_list\nweb: http_get, http_post, web_page_read, web_search\ntime: time\nmemory: memory_delete, memory_list\nskills: skill_list, skill_write, skill_modify, skill_search\ncatalog: capability_request, doc_search, doc_read, tool_list\nmessages: queued_messages_get, queued_message_mark_consumed, queued_messages_mark_all_consumed, queued_messages_count, queued_messages_unconsumed_count\ndelegation: run_agents, workflow_create, workflow_get, workflow_update, workflow_list, workflow_retry_step\ngoals: goal_create, goal_get, goal_update_status\njobs: job_wait, job_check, job_list, job_cancel\nprocesses: process_show, process_send, process_stop\nother: board_post, board_list, board_get, board_claim, board_complete, board_fail, board_cancel, role_list, role_search, agent_stop\n\n## Environment\n\n## Relevant skills\n- file-management\n- report-writer\n- software-dev\n",
+        "messages": [
+          {
+            "Role": "user",
+            "Text": "Have a sub-agent list the workspace files.",
+            "ToolCalls": null,
+            "ToolResults": null
+          },
+          {
+            "Role": "assistant",
+            "Text": "",
+            "ToolCalls": [
+              {
+                "ID": "call-1",
+                "Name": "run_agent",
+                "input": {
+                  "role": "executor",
+                  "task": "List the workspace files."
+                }
+              }
+            ],
+            "ToolResults": null
+          },
+          {
+            "Role": "user",
+            "Text": "",
+            "ToolCalls": null,
+            "ToolResults": [
+              {
+                "ToolCallID": "call-1",
+                "Content": "done",
+                "IsError": false
+              }
+            ]
+          }
+        ],
+        "tool_names": [
+          "delete_file",
+          "read_file",
+          "write_file",
+          "memory_get",
+          "memory_set",
+          "file_search_text",
+          "skill_read",
+          "list_files",
+          "run_agent",
+          "goal_list",
+          "tool_search",
+          "process_list",
+          "process_start"
+        ],
+        "tool_index": [
+          "copy_file",
+          "diff_file",
+          "edit_file",
+          "http_get",
+          "http_post",
+          "move_file",
+          "restore_file",
+          "time",
+          "trash_list",
+          "web_page_read",
+          "web_search",
+          "memory_delete",
+          "memory_list",
+          "skill_list",
+          "skill_write",
+          "skill_modify",
+          "capability_request",
+          "queued_messages_get",
+          "queued_message_mark_consumed",
+          "queued_messages_mark_all_consumed",
+          "queued_messages_count",
+          "queued_messages_unconsumed_count",
+          "skill_search",
+          "doc_search",
+          "doc_read",
+          "run_agents",
+          "workflow_create",
+          "workflow_get",
+          "workflow_update",
+          "workflow_list",
+          "workflow_retry_step",
+          "goal_create",
+          "goal_get",
+          "goal_update_status",
+          "tool_list",
+          "job_wait",
+          "job_check",
+          "job_list",
+          "job_cancel",
+          "process_show",
+          "process_send",
+          "process_stop",
+          "board_post",
+          "board_list",
+          "board_get",
+          "board_claim",
+          "board_complete",
+          "board_fail",
+          "board_cancel",
+          "role_list",
+          "role_search",
+          "agent_stop"
+        ],
+        "tool_tokens": 2458,
+        "max_tokens": 8192,
+        "tokens_used": 2696,
+        "budget": 100000,
+        "llm_call_n": 2
+      }
+    },
+    {
+      "turn": 1,
+      "type": "llm_response",
+      "payload": {
+        "text": "done",
+        "stop_reason": "end_turn",
+        "llm_call_n": 2
+      }
+    },
+    {
+      "turn": 1,
+      "type": "turn_end",
+      "payload": {
+        "result": "done",
+        "tool_count": 1,
+        "duration_ms": 0
+      }
+    }
+  ]
+}

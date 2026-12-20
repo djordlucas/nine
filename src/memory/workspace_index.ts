@@ -5,6 +5,7 @@
 // synchronous, so these are synchronous and throw on error where Go returns
 // error.
 import { ErrNoRows, Store, errorMessage } from "./db.js";
+import { patchClass } from "../util/patch.js";
 import { nowText, parseStoredTime, writeTime } from "./time.js";
 import { ftsQuery } from "./fts.js";
 import "./kv.js"; // installs get/set, called by workspaceScanTime/setWorkspaceScanTime
@@ -88,7 +89,7 @@ declare module "./db.js" {
 // oversized file, a binary, an unreadable one — which still lists, with the
 // reason, because a file missing from a listing reads as a file that is not
 // there.
-Store.prototype.workspaceIndexUpsert = function (
+patchClass(() => Store, "workspaceIndexUpsert", function (
   this: Store,
   path: string,
   size: number,
@@ -142,10 +143,10 @@ Store.prototype.workspaceIndexUpsert = function (
     tx.rollback(); // no-op once Commit succeeded (Go's deferred tx.Rollback())
     throw e;
   }
-};
+})
 
 // WorkspaceIndexDelete drops a path that no longer exists on disk.
-Store.prototype.workspaceIndexDelete = function (this: Store, path: string): void {
+patchClass(() => Store, "workspaceIndexDelete", function (this: Store, path: string): void {
   const tx = this.db.beginWrite();
   try {
     let rowid: number | null = null;
@@ -165,11 +166,11 @@ Store.prototype.workspaceIndexDelete = function (this: Store, path: string): voi
     tx.rollback(); // no-op once Commit succeeded
     throw e;
   }
-};
+})
 
 // WorkspaceIndexState returns the size and mtime recorded for a path, so a scan
 // can skip a file that has not changed. found=false means the path is new.
-Store.prototype.workspaceIndexState = function (this: Store, path: string): [number, number, boolean] {
+patchClass(() => Store, "workspaceIndexState", function (this: Store, path: string): [number, number, boolean] {
   try {
     const [size, mtimeMS] = this.db.queryRow(`SELECT size, mtime_ms FROM workspace_files WHERE path = ?`, path).scan() as [
       number,
@@ -180,11 +181,11 @@ Store.prototype.workspaceIndexState = function (this: Store, path: string): [num
     if (e === ErrNoRows) return [0, 0, false];
     throw e;
   }
-};
+})
 
 // WorkspaceIndexPaths lists every indexed path under a prefix, for a scan to
 // find the rows whose files have disappeared.
-Store.prototype.workspaceIndexPaths = function (this: Store, prefix: string): string[] | null {
+patchClass(() => Store, "workspaceIndexPaths", function (this: Store, prefix: string): string[] | null {
   const rows = this.db.query(
     `SELECT path FROM workspace_files WHERE ? = '' OR path LIKE ? || '%' ORDER BY path`,
     prefix,
@@ -199,14 +200,14 @@ Store.prototype.workspaceIndexPaths = function (this: Store, prefix: string): st
   rows.close();
   if (err) throw err;
   return out;
-};
+})
 
 // WorkspaceList lists indexed files, optionally under a path prefix, matching a
 // glob, or changed since a timestamp.
 //
 // The glob is matched in SQL with LIKE after translating `*` and `?`, so a
 // pattern never pulls the whole index into memory to filter it.
-Store.prototype.workspaceList = function (
+patchClass(() => Store, "workspaceList", function (
   this: Store,
   prefix: string,
   pattern: string,
@@ -255,7 +256,7 @@ Store.prototype.workspaceList = function (
   rows.close();
   if (err) throw err;
   return out;
-};
+})
 
 // globToLike translates a shell-style glob into a LIKE pattern. `*` matches any
 // run of characters including `/`, so `*_test.go` finds a test file at any
@@ -288,7 +289,7 @@ function globToLike(pattern: string): string {
 // Snippets are not produced by FTS5 here: a contentless table has no text to
 // snippet from. The caller reads the region out of the file, which is also what
 // keeps a snippet honest when the file changed after it was indexed.
-Store.prototype.workspaceSearch = function (this: Store, query: string, pathPrefix: string, limit: number): WorkspaceHit[] | null {
+patchClass(() => Store, "workspaceSearch", function (this: Store, query: string, pathPrefix: string, limit: number): WorkspaceHit[] | null {
   if (limit <= 0) {
     limit = 10;
   }
@@ -318,13 +319,13 @@ Store.prototype.workspaceSearch = function (this: Store, query: string, pathPref
   rows.close();
   if (err) throw err;
   return out;
-};
+})
 
 // WorkspaceSkipped counts files under a prefix that are known but not indexed,
 // so a search can say how much it could not look at. A search that reports
 // "no matches" when it never read half the tree teaches the agent the text is
 // not there.
-Store.prototype.workspaceSkipped = function (this: Store, prefix: string): number {
+patchClass(() => Store, "workspaceSkipped", function (this: Store, prefix: string): number {
   const [n] = this.db
     .queryRow(
       `SELECT COUNT(*) FROM workspace_files WHERE indexed = 0 AND (? = '' OR path LIKE ? || '%')`,
@@ -333,17 +334,17 @@ Store.prototype.workspaceSkipped = function (this: Store, prefix: string): numbe
     )
     .scan() as [number | bigint];
   return Number(n);
-};
+})
 
 // WorkspaceIndexedCount reports how many files carry postings, for the scan's
 // own logging and for `nine` diagnostics.
-Store.prototype.workspaceIndexedCount = function (this: Store): number {
+patchClass(() => Store, "workspaceIndexedCount", function (this: Store): number {
   const [n] = this.db.queryRow(`SELECT COUNT(*) FROM workspace_files WHERE indexed = 1`).scan() as [number | bigint];
   return Number(n);
-};
+})
 
 // WorkspaceListJSON is WorkspaceList ready to hand to a tool boundary.
-Store.prototype.workspaceListJSON = function (
+patchClass(() => Store, "workspaceListJSON", function (
   this: Store,
   prefix: string,
   pattern: string,
@@ -355,12 +356,12 @@ Store.prototype.workspaceListJSON = function (
     return `{"files":[]}`;
   }
   return JSON.stringify({ files });
-};
+})
 
 // WorkspaceScanTime records when a full scan last completed, so a search issued
 // before the first one can say so rather than reporting an empty index as an
 // empty workspace.
-Store.prototype.workspaceScanTime = function (this: Store): [Date, boolean] {
+patchClass(() => Store, "workspaceScanTime", function (this: Store): [Date, boolean] {
   // get throws on a database error, where Go returns it as err.
   const [v, found] = this.get(workspaceScanKey);
   if (!found) {
@@ -373,12 +374,12 @@ Store.prototype.workspaceScanTime = function (this: Store): [Date, boolean] {
     return [new Date(NaN), false];
   }
   return [t, true];
-};
+})
 
 // SetWorkspaceScanTime stamps the completion of a full scan.
-Store.prototype.setWorkspaceScanTime = function (this: Store, t: Date): void {
+patchClass(() => Store, "setWorkspaceScanTime", function (this: Store, t: Date): void {
   this.set(workspaceScanKey, writeTime(t));
-};
+})
 
 // workspaceScanKey is daemon-private bookkeeping in the KV table. It shares the
 // `self/` protection prefix so memory_delete cannot remove it.
@@ -387,7 +388,7 @@ const workspaceScanKey = "self/workspace/last_scan";
 // WorkspaceIndexReset drops the whole index. Used when the workspace root
 // changes underneath the daemon, where every recorded path describes a
 // directory that is no longer the workspace.
-Store.prototype.workspaceIndexReset = function (this: Store): void {
+patchClass(() => Store, "workspaceIndexReset", function (this: Store): void {
   try {
     this.db.exec(`DELETE FROM workspace_fts`);
   } catch (e) {
@@ -398,4 +399,4 @@ Store.prototype.workspaceIndexReset = function (this: Store): void {
   } catch (e) {
     throw new Error(`clear workspace index: ${errorMessage(e)}`);
   }
-};
+})
