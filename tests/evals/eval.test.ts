@@ -69,8 +69,13 @@ describe("evals", () => {
   //   NINE_EVALS_LIVE=1 NINE_EVAL_MODELS=mlx-community/Qwen3.5-4B-MLX-4bit \
   //   NINE_EVAL_PROVIDER=mlx NINE_LLM_ENDPOINT=http://localhost:8000/v1 \
   //   NINE_BINARY=$PWD/dist/cmd/nine/main.js npx vitest run tests/evals -t TestLiveMatrix
-  // (Go: TestLiveMatrix, driven by `make eval-live`.)
-  it("TestLiveMatrix", async () => {
+  // (Go: TestLiveMatrix, driven by `make eval-live`. NINE_EVAL_TIMEOUT is the
+  // per-matrix timeout in seconds, Go's -timeout flag; vitest's own test
+  // timeout must cover it.)
+  it(
+    "TestLiveMatrix",
+    { timeout: Math.max(120, Number.parseInt(process.env.NINE_EVAL_TIMEOUT ?? "7200", 10) || 7200) * 1000 },
+    async () => {
     if (process.env.NINE_EVALS_LIVE !== "1") {
       console.log("live matrix skipped (set NINE_EVALS_LIVE=1 to run)");
       return;
@@ -139,7 +144,8 @@ describe("evals", () => {
     if (report.fatal()) {
       throw new Error("eval suite failed: an at-or-above-class case missed its threshold, or a replay diverged");
     }
-  });
+    },
+  );
 });
 
 function splitList(s: string): string[] {
