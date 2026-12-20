@@ -242,7 +242,7 @@ export async function runDaemon(): Promise<void> {
       scanIntervalOrDefaultMs(cfg.workspace),
     );
 
-    const asm = runtime.assemble({
+    const asm = await runtime.assemble({
       workspace: runtime.newWorkspaceBackend(store, workspaceScanner, cfg.workspace.root),
       workspaceRoot: cfg.workspace.root,
       socketPath: socketPath(cfg),
@@ -260,10 +260,10 @@ export async function runDaemon(): Promise<void> {
       // Index and pull-surface stored key-value memories relevant to the turn.
       surfaceMemories: surfaceMemoriesEnabled(cfg.memory),
       maxToolOutputTokens: cfg.tools.max_output_tokens,
-      toolExposition: cfg.context.tool_exposition,
-      residentTools: cfg.context.resident_tools,
+      toolExposition: cfg.context.tool_exposition ?? [],
+      residentTools: cfg.context.resident_tools ?? [],
       promotedBudget: cfg.context.promoted_budget,
-      hybridPicks: cfg.context.hybrid_picks,
+      hybridPicks: cfg.context.hybrid_picks ?? [],
       toolTopN: cfg.context.tool_top_n,
       contextMode: cfg.context.mode,
       maxJobsPerConversation: cfg.plugins.max_jobs_per_conversation,
@@ -272,7 +272,7 @@ export async function runDaemon(): Promise<void> {
       queue: buildQueue(cfg),
       taskTimeoutSeconds: cfg.daemon.task_timeout_seconds,
       hitl: hitl,
-      approvalTools: cfg.hitl.require_approval,
+      approvalTools: cfg.hitl.require_approval ?? [],
       gateSubAgents: gateSubAgentsEnabled(cfg.hitl),
       planApproval: planApprovalMode(cfg.planning),
       planMode: planningMode(cfg.planning),
@@ -285,7 +285,7 @@ export async function runDaemon(): Promise<void> {
       supervisorProcess: supervisorProcessEnabled(cfg.daemon),
       selfReflectionIntervalMs: selfReflectionIntervalMs(cfg),
       indexerProcess: relatedSessionsIndexProcessEnabled(cfg.daemon),
-      notificationSinks: cfg.notifications.sink,
+      notificationSinks: cfg.notifications.sink ?? [],
       maxRunning: maxRunningOrDefault(cfg.processes),
       processBudget: cfg.processes.budget,
       maxDepth: maxDepthOrDefault(cfg.processes),
@@ -331,7 +331,7 @@ export async function runDaemon(): Promise<void> {
     // caller (Go builtins via the dispatcher, MCP plugin tools via the manager);
     // goal sessions, standing agents and self-reflection run the built-in live
     // programs pursue/reflect (adr/process-sessions.md).
-    runtime.reconcileProcesses(store, cfg.process);
+    runtime.reconcileProcesses(store, cfg.process ?? []);
     // The process runner, built by Assemble: standing tools, goal sessions,
     // standing agents and self-reflection all run through it
     // (adr/process-sessions.md).
@@ -383,7 +383,7 @@ export async function runDaemon(): Promise<void> {
     // A large workspace must not hold up startup, and a search before the first
     // scan finishes says so rather than reporting an empty index as an empty
     // directory.
-    void workspaceScanner.run(signal);
+    void workspaceScanner?.run(signal);
 
     // Deleted and overwritten workspace files are kept under .nine/trash/ so a
     // mistake in an ungated session is recoverable. That directory is on the

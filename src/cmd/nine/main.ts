@@ -73,7 +73,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const c = newCLI(process.argv[1]); // os.Args[0]
+  const c = newCLI(process.argv[1] ?? ""); // os.Args[0]
   c.version = Version;
   c.startDaemon = runDaemon;
 

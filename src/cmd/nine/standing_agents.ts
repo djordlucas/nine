@@ -12,7 +12,7 @@ import { log } from "../../util/logger.js";
 // configGoalOrigin is the goals.parent_type sentinel marking a goal seeded from
 // a goal [[process]] block rather than a conversation. Reconciliation touches
 // only these, never a conversation-created goal (adr/predefined-agents-design.md §3.3).
-const configGoalOrigin = runtime.configGoalOrigin;
+const configGoalOrigin = runtime.ConfigGoalOrigin;
 
 // defaultStandingRole is the role a goal [[process]] runs when none is configured: the
 // read-only monitor (adr/predefined-agents-design.md §6).
