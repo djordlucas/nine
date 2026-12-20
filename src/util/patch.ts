@@ -44,3 +44,24 @@ export function patchClassAssign<T>(getClass: () => T, obj: Record<string, unkno
     });
   }
 }
+
+/**
+ * Like patchClassAssign, but wraps every function value so it is called with
+ * the instance as `this` bound to the first parameter — the Go method shape:
+ * `d.foo(a)` runs `foo(d, a)`. Use this for maps of standalone functions whose
+ * first parameter is the receiver (the port's `f(d, ...)` convention); call
+ * sites that already pass the receiver explicitly must import the standalone,
+ * not the prototype method.
+ */
+export function patchClassAssignMethods<T>(getClass: () => T, obj: Record<string, unknown>): void {
+  const wrapped: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    wrapped[k] =
+      typeof v === "function"
+        ? function (this: unknown, ...args: unknown[]) {
+            return (v as (...a: unknown[]) => unknown).call(null, this, ...args);
+          }
+        : v;
+  }
+  patchClassAssign(getClass, wrapped);
+}

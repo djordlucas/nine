@@ -59,11 +59,6 @@ import "../../../src/memory/index.js";
 //    Proxy — behavior-neutral, because all real loop use is async and happens
 //    after the build's microtasks resolve.
 //
-// 2. src/runtime/process_sessions.ts — processTurn/processWorker are installed
-//    on Daemon.prototype raw via patchClassAssign, but their signatures take
-//    the daemon as their first argument, so method calls
-//    (daemon.processTurn(signal, id, ...)) misbind (`d` receives the signal).
-//    The shim rebinds `this` as the first argument, as the port should.
 // ---------------------------------------------------------------------------
 function shimAsyncLoopFactory(): void {
   const proto = InternalAgent.prototype as unknown as Record<string, unknown>;
@@ -117,26 +112,7 @@ function forwardLoop(promise: Promise<Loop>, p: RoleParams): Loop {
   });
 }
 
-function shimDaemonProcessTurn(): void {
-  const proto = Daemon.prototype as unknown as Record<string, unknown>;
-  const rawTurn = proto.processTurn as
-    | ((d: Daemon, signal: AbortSignal | undefined, id: string, p: RoleParams, text: string, opt: TurnOptions) => Promise<[string, number]>)
-    | undefined;
-  if (rawTurn !== undefined) {
-    proto.processTurn = function (this: Daemon, signal: AbortSignal | undefined, id: string, p: RoleParams, text: string, opt: TurnOptions) {
-      return rawTurn.call(this, this, signal, id, p, text, opt);
-    };
-  }
-  const rawWorker = proto.processWorker as ((d: Daemon, id: string, p: RoleParams) => unknown) | undefined;
-  if (rawWorker !== undefined) {
-    proto.processWorker = function (this: Daemon, id: string, p: RoleParams) {
-      return rawWorker.call(this, this, id, p);
-    };
-  }
-}
-
 shimAsyncLoopFactory();
-shimDaemonProcessTurn();
 
 // 3. src/runtime/prompts.ts — NineSystemPromptBase says "assume it is —" where
 //    the Go original (internal/runtime/prompts.go) and therefore every golden

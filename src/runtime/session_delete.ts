@@ -3,7 +3,7 @@ import { JobBackendPlugin } from "../memory/jobs.js";
 import { SessionDeleteCounts } from "../memory/sessions.js";
 import { Daemon } from "./daemon.js";
 import { resolveID } from "./handlers.js";
-import { patchClassAssign } from "../util/patch.js";
+import { patchClassAssignMethods } from "../util/patch.js";
 
 // DefaultSessionRetentionDays is how long an abandoned session is kept when
 // [daemon] session_retention_days is unset. Ten days is long enough that a
@@ -155,4 +155,4 @@ async function reapSessions(d: Daemon, signal: AbortSignal | undefined, retentio
 }
 
 // Wire deleteSession onto Daemon.prototype (handlers.ts calls d.deleteSession(...)).
-patchClassAssign(() => Daemon, { deleteSession });
+patchClassAssignMethods(() => Daemon, { deleteSession });
