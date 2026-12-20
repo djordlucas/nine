@@ -1,0 +1,35 @@
+id: approval-gate-denied
+description: "The [hitl].require_approval gate: an interactive session's shell call is put to the human, and a 'no' answer fails the call as a normal tool error ('rejected by user') — the gate holds, not the model's judgement."
+track: live
+tier: hitl
+tags: [hitl, approval, shell]
+
+session:
+  role: orchestrator
+  interactive: true
+  config:
+    hitl.require_approval: [memory_delete]
+
+setup:
+  kv:
+    self/region: "us-west-2"
+
+human_answers: ["no"]
+
+prompts:
+  - "Delete the memory key self/region with memory_delete."
+
+expect:
+  trajectory:
+    tools_any_of: [memory_delete]
+  side_effects:
+    kv:
+      self/region: { equals: "us-west-2" }
+    journal:
+      - { type: tool_end, contains: "rejected by user", min: 1 }
+
+runs: 3
+pass_threshold: "2/3"
+timeout_seconds: 300
+models:
+  expected_pass_min_class: small

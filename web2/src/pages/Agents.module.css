@@ -1,0 +1,480 @@
+/* The list and the pane share the sections' layout (components/Split). */
+
+/* A roster row is two quiet lines: the name's line (state dot, name, then
+   what waits for the operator and the last activity at the right), and a
+   muted meta line under it (type, plan, pinned, role/tool). */
+.agentRow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px var(--space-2);
+  color: inherit;
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.nameLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+
+
+.agentRow .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What waits for the operator rides at the right of the name's line — it is
+   the row's signal, not decoration. */
+.attention {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+}
+
+/* What waits in the conversation, as a colored icon with its count: amber for
+   questions, red for capability requests, accent for unread notifications. */
+.att {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 5px;
+  border: 2px solid currentColor;
+  border-radius: 0;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.att[data-kind='question'] {
+  color: var(--warn);
+}
+
+.att[data-kind='cap'] {
+  color: var(--danger);
+}
+
+.att[data-kind='notif'] {
+  color: var(--accent);
+}
+
+/* The last activity at the far right, tabular so ages align. */
+.age {
+  flex: none;
+  color: var(--text-2);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A sub-agent's row is indented under a guide line. */
+.indented {
+  padding-left: calc(var(--space-2) + var(--space-4));
+  box-shadow: inset 4px 0 0 var(--border);
+}
+
+/* A group label between the processes and the conversations, with its
+   count. */
+.groupHead {
+  padding: var(--space-2) var(--space-2) 2px;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+}
+
+.rowLine {
+  display: flex;
+  align-items: center;
+}
+
+.rowLine .agentRow {
+  flex: 1;
+  min-width: 0;
+}
+
+.rowLine:hover {
+  background: var(--surface-2);
+}
+
+.rowLine:has(> .agentRow[aria-current='page']) {
+  background: var(--ink);
+}
+
+.agentRow[aria-current='page'] {
+  color: var(--ink-text);
+}
+
+.agentRow[aria-current='page'] .name,
+.agentRow[aria-current='page'] .meta {
+  color: var(--accent);
+}
+
+/* The fold toggle on a parent row: a small chevron that turns down. */
+.toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.toggle svg {
+  transition: transform 0.15s;
+}
+
+.toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.rowLine:has(> .agentRow[aria-current='page']) .toggle {
+  color: var(--text);
+}
+
+.agentRow .meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: var(--text-2xs);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+
+
+@media (max-width: 767px) {
+  .agentRow {
+    min-height: var(--touch);
+    justify-content: center;
+  }
+}
+
+/* The activity pane: the agent's chat in the middle — a little narrower to
+   leave the side panel room within the page's 10% side padding — and the
+   agent's specifics in the panel on the right. */
+.activity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(230px, 280px);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.activityMain {
+  min-width: 0;
+}
+
+/* The back-to-list link spans the activity grid, above the chat and panel;
+   it hugs the left edge instead of stretching across the row. */
+.backRow {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.activitySide {
+  position: sticky;
+  top: 0;
+  max-height: calc(100dvh - 125px);
+  overflow-y: auto;
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 2px solid var(--edge);
+  border-radius: 0;
+}
+
+/* Below 1200px the pane is too narrow for chat and panel side by side — the
+   composer overflowed its frame — so the details drop under the activity. */
+@media (max-width: 1199px) {
+  .activity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .activitySide {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* On a phone the chat comes first; the details — and the orchestrator's
+   board — sit behind a toggle below it. On a desktop the toggle is hidden
+   and the panel always shows beside the chat. */
+.sideToggle {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .sideToggle {
+    display: inline-flex;
+    align-self: start;
+    justify-self: start;
+  }
+
+  .activitySide.sideHidden {
+    display: none;
+  }
+}
+
+/* The counts ("N of M running", "N agents") shown in the shell's header row. */
+.counts {
+  display: inline-flex;
+  gap: var(--space-3);
+}
+
+/* The New agent pop-up: a native dialog over a dimmed page, like Confirm's. */
+.dialog {
+  width: min(440px, calc(100vw - 2 * var(--space-4)));
+  padding: 0;
+  border: 2px solid var(--edge);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 0;
+  box-shadow: var(--shadow-lg);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+  backdrop-filter: blur(4px);
+}
+
+.dialogBox {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.dialogBox h2 {
+  font-size: var(--text-lg);
+}
+
+.dialogBox p {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.roles {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.roleOpt {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--edge);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.roleOpt:hover {
+  background: var(--surface-2);
+}
+
+.roleOpt[aria-checked='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.roleOpt span {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* Row actions: faded out until the row is hovered or focused (opacity keeps
+   them in the accessibility tree, so keyboard and tests can reach them);
+   always shown on a phone, which has no hover. */
+.rowActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.rowLine:hover .rowActions,
+.rowLine:focus-within .rowActions {
+  opacity: 1;
+}
+
+@media (max-width: 767px) {
+  .rowActions {
+    opacity: 1;
+  }
+}
+
+.rowActions button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.rowActions button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.rowActions .danger:hover {
+  color: var(--danger);
+}
+
+.rowLine:has(> .agentRow[aria-current='page']) .rowActions button {
+  color: var(--text);
+}
+
+/* Plan-mode badge at the top of the details panel. */
+.planBadge {
+  margin: 0 0 var(--space-2);
+  align-self: flex-start;
+  padding: 2px var(--space-2);
+  border: 2px solid var(--edge);
+  border-radius: 0;
+  font-size: var(--text-xs);
+  color: var(--text-2);
+  text-transform: capitalize;
+}
+
+.planBadge[data-mode='plan-only'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.planBadge[data-mode='always'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ink-text);
+}
+
+/* Context use as a slim bar under the plan badge. */
+.ctxMini {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 var(--space-2);
+}
+
+.ctxMiniLabel {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.ctxBar {
+  display: block;
+  height: 6px;
+  border-radius: 0;
+  background: var(--surface-2);
+  border: 2px solid var(--border);
+  overflow: hidden;
+}
+
+.ctxFill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.ctxFill[data-danger] {
+  background: var(--danger);
+}
+
+/* The copy-id button rides beside the id code. */
+.copyId {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: var(--space-1);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.copyId:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Links out of the panel: the agent's journal rows, its role in the builder. */
+.panelLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+}
+
+
+/* Capability requests waiting on the open conversation, above the chat. */
+.capReqs {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.capReq {
+  border-color: var(--danger);
+  box-shadow: 3px 3px 0 var(--danger);
+}
+
+.capWhat {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0 0 var(--space-1);
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.capReason {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.capActions {
+  display: flex;
+  gap: var(--space-2);
+}

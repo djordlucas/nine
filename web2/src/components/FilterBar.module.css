@@ -1,0 +1,161 @@
+/* The filter bar: a search field and a segmented option row, one block. */
+.bar {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* The first row: search takes the free width, the action rides at the end. */
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.top .search {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The search field with its icon inside the left edge and a clear button at
+   the right edge. */
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search > svg {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--text-2);
+  pointer-events: none;
+}
+
+.search .input {
+  padding-left: calc(var(--space-3) + 14px + var(--space-2));
+  padding-right: 36px;
+}
+
+/* The clear button sits inside the field's right edge. */
+.clear {
+  position: absolute;
+  right: var(--space-2);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  min-height: 26px;
+  border: 2px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.clear:hover {
+  background: var(--danger);
+  border-color: var(--ink);
+  color: #ffffff;
+}
+
+/* The segmented row: options joined into one control, borders collapsed with
+   a negative margin so the group reads as a single bar. It never wraps — on
+   a narrow list it scrolls sideways instead of stacking tall. */
+.segment {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  overflow-x: auto;
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 2px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.option[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--ink-text);
+  position: relative;
+  z-index: 1;
+}
+
+/* The count rides in a small square at the option's right. */
+.count {
+  padding: 0 5px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 10px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.option[aria-pressed='true'] .count {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.option {
+  flex: none;
+}
+
+/* Inside a ListHead the bar takes the row's free width. */
+.bar {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Dropdown layout for the options: a full-width select that always respects
+   the list's width, with a chevron at its right edge. */
+.selectWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.selectWrap > svg {
+  position: absolute;
+  right: var(--space-3);
+  color: var(--text-2);
+  pointer-events: none;
+}
+
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 32px 0 var(--space-3);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.select:focus {
+  border-color: var(--accent);
+  box-shadow: 3px 3px 0 var(--accent);
+  outline: none;
+}

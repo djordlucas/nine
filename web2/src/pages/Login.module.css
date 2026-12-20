@@ -1,0 +1,82 @@
+.page {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: var(--space-4);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 380px;
+  padding: var(--space-5);
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 0;
+  box-shadow: var(--shadow-md);
+}
+
+.form h1 {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.02em;
+}
+
+.form p {
+  margin: 0;
+}
+
+.brand {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 0;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+  font-size: 28px;
+  box-shadow: var(--shadow-accent);
+}
+
+.label {
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+/* The token field with its show/hide toggle inside the right edge. */
+.tokenField {
+  position: relative;
+  display: flex;
+}
+
+.tokenField .input {
+  padding-right: 40px;
+}
+
+.showToggle {
+  position: absolute;
+  right: var(--space-1);
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.showToggle:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.showToggle[aria-pressed='true'] {
+  color: var(--accent);
+}

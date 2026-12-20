@@ -1,0 +1,398 @@
+/* Design tokens for UI v2 — brutalist (adr/web-ui.md §7 contract: the variable
+   names are the contract; only the values changed). Paper + ink, one accent,
+   square corners, 2px rules, hard offset shadows, monospace throughout.
+   Light is the default; dark is the override (data-theme='dark', or system
+   on a dark OS). */
+:root {
+  --bg: #f6f4ee;
+  --surface: #ffffff;
+  --surface-2: #eceae2;
+  --border: #141414;
+  --edge: var(--border);
+  --ink: #141414;
+  --ink-text: #f6f4ee;
+  --text: #141414;
+  --text-2: #5c5952;
+  --accent: #ff4d00;
+  --accent-strong: #d63f00;
+  --accent-text: #ffffff;
+  --ok: #0a7d3b;
+  --warn: #b45309;
+  --danger: #d21c1c;
+  --focus: var(--accent);
+  --ring: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent);
+  --syntax-key: #7c3aed;
+  --syntax-string: #0a7d3b;
+  --syntax-number: #b45309;
+  --syntax-literal: #be185d;
+  --syntax-keyword: #1d4ed8;
+  --syntax-comment: #8a877e;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius: 0;
+  --radius-lg: 0;
+  --radius-full: 0;
+  --shadow-sm: 3px 3px 0 var(--ink);
+  --shadow-md: 5px 5px 0 var(--ink);
+  --shadow-lg: 8px 8px 0 var(--ink);
+  --shadow-accent: 3px 3px 0 var(--ink);
+  --touch: 44px;
+
+  --font: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, 'Liberation Mono', monospace;
+  --font-display: var(--font);
+  --mono: var(--font);
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 26px;
+
+  --tabbar: 64px;
+  color-scheme: light;
+}
+
+/* Dark is the override: inverted paper, same accent. */
+:root[data-theme='dark'] {
+  --bg: #121212;
+  --surface: #1b1b1b;
+  --surface-2: #262626;
+  --border: #f2f0ea;
+  --edge: var(--border);
+  --ink: #f2f0ea;
+  --ink-text: #121212;
+  --text: #f2f0ea;
+  --text-2: #a3a099;
+  --accent: #ff5c1a;
+  --accent-strong: #ff7a42;
+  --ok: #4ade80;
+  --warn: #fbbf24;
+  --danger: #f87171;
+  --syntax-key: #c4b5fd;
+  --syntax-string: #86efac;
+  --syntax-number: #fcd34d;
+  --syntax-literal: #f9a8d4;
+  --syntax-keyword: #93c5fd;
+  --syntax-comment: #77746c;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #121212;
+    --surface: #1b1b1b;
+    --surface-2: #262626;
+    --border: #f2f0ea;
+    --edge: var(--border);
+    --ink: #f2f0ea;
+    --ink-text: #121212;
+    --text: #f2f0ea;
+    --text-2: #a3a099;
+    --accent: #ff5c1a;
+    --accent-strong: #ff7a42;
+    --ok: #4ade80;
+    --warn: #fbbf24;
+    --danger: #f87171;
+    --syntax-key: #c4b5fd;
+    --syntax-string: #86efac;
+    --syntax-number: #fcd34d;
+    --syntax-literal: #f9a8d4;
+    --syntax-keyword: #93c5fd;
+    --syntax-comment: #77746c;
+    color-scheme: dark;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
+}
+
+#app {
+  height: 100%;
+}
+
+/* Scrollbars stay visible but thin: a brutalist UI keeps its rails. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--border);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+::selection {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: var(--ring);
+}
+
+/* One motion rule for every interactive element; reduced motion opts out. */
+@media (prefers-reduced-motion: no-preference) {
+  body,
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  .card {
+    transition:
+      background-color 0.12s ease,
+      border-color 0.12s ease,
+      color 0.12s ease,
+      box-shadow 0.12s ease,
+      transform 0.12s ease,
+      opacity 0.12s ease;
+  }
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  font-weight: 700;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--mono);
+}
+
+/* Shared building blocks — square, 2px ink rules, hard offset shadow. */
+.card {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 0;
+  padding: var(--space-4);
+  box-shadow: var(--shadow-sm);
+}
+
+/* The primary call to action: accent block on an ink rule, hard shadow that
+   grows on hover and collapses on press. inline-flex so an <a> styled as a
+   button renders exactly like a <button>. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  padding: 0 var(--space-4);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--accent);
+  box-shadow: 3px 3px 0 var(--ink);
+  color: var(--accent-text);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: var(--text-sm);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* The compact button of a list's head row (Run agent, New agent): the
+   height of the filter beside it, on a phone too. */
+.buttonCompact {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--accent-strong);
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.button:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--ink);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  box-shadow: none;
+}
+
+/* The button's quieter kinds: secondary is paper with an ink rule, ghost is
+   bare until hovered, danger inverts to red on hover. Only the primary call
+   to action carries the accent. */
+.buttonSecondary {
+  background: var(--surface);
+  border-color: var(--ink);
+  color: var(--text);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.buttonSecondary:hover:not(:disabled) {
+  background: var(--surface-2);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.buttonGhost {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+}
+
+.buttonGhost:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+.buttonDanger {
+  background: var(--surface);
+  border-color: var(--ink);
+  color: var(--danger);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.buttonDanger:hover:not(:disabled) {
+  background: var(--danger);
+  border-color: var(--ink);
+  color: #ffffff;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+/* Fields are paper blocks on a 2px ink rule; focus swaps the rule for the
+   accent and keeps a hard shadow. */
+.input {
+  min-height: var(--touch);
+  width: 100%;
+  padding: 0 var(--space-3);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--surface);
+}
+
+.input::placeholder {
+  color: var(--text-2);
+  opacity: 0.7;
+}
+
+.input:focus {
+  border-color: var(--accent);
+  box-shadow: 3px 3px 0 var(--accent);
+  outline: none;
+}
+
+textarea.input {
+  padding: var(--space-3);
+  min-height: 120px;
+}
+
+/* A pointer needs less than a finger: on a desktop, fields and buttons are the
+   height of the actions beside them. */
+@media (min-width: 768px) {
+  .input,
+  .button {
+    min-height: 36px;
+  }
+}
+
+/* Nothing to show yet, or nothing chosen: one look everywhere, a 2px dashed
+   ink box that holds the place of what will be there, its line centered. */
+.empty {
+  margin: 0;
+  padding: var(--space-6);
+  min-height: 180px;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border: 2px dashed var(--border);
+  border-radius: 0;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.muted {
+  color: var(--text-2);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.standalone {
+  margin: var(--space-4);
+}
+
+/* The main landmark takes focus from the skip link without showing a ring. */
+main:focus {
+  outline: none;
+}
+
+/* The skip-link focus moves to main without painting a ring. */
+main:focus,
+main:focus-visible {
+  outline: none;
+  box-shadow: none;
+}

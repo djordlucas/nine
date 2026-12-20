@@ -1,0 +1,307 @@
+/* The Builder's forms, as the board's post-a-task form. */
+.form {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Short fields side by side on a desktop. */
+@media (min-width: 768px) {
+  .formRow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+  }
+}
+
+/* A builder list row, shaped like the roster's: the name's line (status dot
+   for agents, name, age at the right) and a muted meta line under it. */
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px var(--space-2);
+  border-radius: 0;
+  color: inherit;
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.row:hover {
+  background: var(--surface-2);
+}
+
+.row[aria-current='page'] {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--text);
+}
+
+.nameLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The agent's status as a dot: accent active, warn staged, muted the rest. */
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 0;
+  background: var(--text-2);
+}
+
+.dot[data-state='active'] {
+  background: var(--accent);
+}
+
+.dot[data-state='staged'] {
+  background: var(--warn);
+}
+
+.age {
+  flex: none;
+  color: var(--text-2);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: var(--text-2xs);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 767px) {
+  .row {
+    min-height: var(--touch);
+    justify-content: center;
+  }
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+}
+
+/* Badges in a detail header: leaf, unsaved changes. */
+.headBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* A warning badge: the form holds unsaved changes. */
+.badgeWarn {
+  padding: 0 8px;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+/* A bordered group inside a form, e.g. the role's tool grant. */
+.panel {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 2px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+}
+
+.panel label {
+  font-size: var(--text-sm);
+}
+
+/* The structural toggles of a role, two columns on a desktop. */
+.toggleGrid {
+  display: grid;
+  gap: var(--space-1) var(--space-3);
+}
+
+@media (min-width: 768px) {
+  .toggleGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.field > label:first-child {
+  font-size: var(--text-sm);
+}
+
+.field textarea {
+  font-family: var(--mono);
+  resize: none;
+}
+
+/* The skills picker on the agent form: a scrollable box of toggle chips. */
+.fieldLabel {
+  font-size: var(--text-sm);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  max-height: 132px;
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 2px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+}
+
+.chip {
+  border: 2px solid var(--edge);
+  border-radius: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  padding: 2px var(--space-2);
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ink-text);
+}
+
+/* Iter 5: Goals view. */
+.goals {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.goalForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.goalForm .input {
+  flex: 1 1 220px;
+}
+
+.goalList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.goalRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+}
+
+.goalMain {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.goalDesc {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The skills an agent carries, as small chips under its meta line. */
+.skillChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.skillChip {
+  padding: 1px var(--space-2);
+  border: 2px solid var(--border);
+  border-radius: 0;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--text-2xs, 0.72rem);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The source filter row above the skills list. */
+.sourceFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.sourceChip {
+  padding: 2px var(--space-2);
+  border: 2px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--text-2xs, 0.72rem);
+  cursor: pointer;
+}
+
+.sourceChip[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* A goal's status as a tinted chip: active green, paused amber, done and
+   archived quiet. */
+.goalStatus {
+  padding: 1px var(--space-2);
+  border-radius: 0;
+  border: 2px solid var(--border);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.status_active {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--border));
+  background: color-mix(in srgb, var(--ok) 10%, var(--surface));
+}
+
+.status_paused {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--border));
+  background: color-mix(in srgb, var(--warn) 10%, var(--surface));
+}
+
+.status_done,
+.status_archived {
+  color: var(--text-2);
+  background: var(--surface-2);
+}

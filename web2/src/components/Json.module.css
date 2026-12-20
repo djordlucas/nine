@@ -1,0 +1,46 @@
+/* JSON's parts (components/Json.tsx). The key is what a reader looks for, so
+   it is the strongest. */
+.key {
+  color: var(--syntax-key);
+  font-weight: 600;
+}
+
+.string {
+  color: var(--syntax-string);
+}
+
+.number,
+.literal {
+  color: var(--syntax-number);
+}
+
+.punct {
+  color: var(--text-2);
+}
+
+/* The copy button floats at the block's top-right corner. */
+.wrap {
+  position: relative;
+}
+
+.wrap pre {
+  padding-right: var(--space-6);
+}
+
+.copy {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  padding: 2px var(--space-2);
+  border: 2px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--text-2xs);
+  cursor: pointer;
+}
+
+.copy:hover {
+  color: var(--text);
+  border-color: var(--text-2);
+}

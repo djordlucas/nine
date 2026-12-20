@@ -1,0 +1,140 @@
+.overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+/* The at-a-glance strip spans the full width above the cards: one surface,
+   cells divided by hairlines, big tabular numbers over uppercase labels. */
+.stats {
+  grid-column: 1 / -1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 0;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.stat {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-4) var(--space-5);
+  border-left: 2px solid var(--border);
+}
+
+.stat:first-child {
+  border-left: none;
+}
+
+.statValue {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat .muted {
+  font-size: var(--text-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+
+/* The strip pointing at the Inbox when something waits there. */
+.needsYou {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.title {
+  font-size: var(--text-lg);
+}
+
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.agent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  max-width: 480px;
+}
+
+.reflections {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.reflections li + li {
+  border-top: 2px solid var(--border);
+  padding-top: var(--space-4);
+}
+
+.doc {
+  min-width: 0;
+}
+
+/* Long-form Markdown: docs, spec topics and reflections. */
+.prose {
+  line-height: 1.55;
+}
+
+/* The Config view: the configuration as TOML. */
+.config {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 900px;
+}
+
+.config p {
+  margin: 0;
+}
+
+.toml {
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  background: var(--surface-2);
+  border: 2px solid var(--border);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+  border-radius: 0;
+}
+
+/* The copy-id button beside a session id. */
+.copyId {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: var(--space-1);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.copyId:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
