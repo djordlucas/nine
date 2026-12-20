@@ -1,0 +1,507 @@
+// Ported from internal/runtime/handlers_agents.go.
+//
+// Stored agent definitions over the wire (adr/agents-concept.md A5, phase 1):
+// the agent_* verbs compose, read, change and remove an agent definition in the
+// daemon's store, and agent_run starts a conversation from one. Per-agent
+// scoping of the definition's parts lands in phase 2 (A3); phase 3 (A4) moves
+// the rows into per-agent databases.
+//
+// Go methods on *Daemon are ported as exported functions taking the daemon as
+// their first argument — the shape daemon.ts's dispatch calls them in:
+// handleAgentList(d, enc), await handleAgentRun(d, enc, id, interactive), etc.
+
+import { Buffer } from "node:buffer";
+import { readFile } from "node:fs/promises";
+
+import { agentBundleTarWithDB, parseAgentBundleTar, type AgentManifest } from "../memory/agent_bundle.js";
+import { AgentStaged, type Agent, type AgentPatch } from "../memory/agents.js";
+import type { AgentStores } from "../memory/agent_stores.js";
+import type { SessionEvent } from "../memory/events.js";
+import * as protocol from "../protocol/index.js";
+import type { AgentWorker } from "./agent_worker.js";
+import { Daemon, type MsgEncoder } from "./daemon.js";
+import { errMsg } from "./handlers_operator.js";
+import { knownRole, newConversationFromAgent } from "./handlers.js";
+
+// The agent_* verbs are also attached to the Daemon class (augmentation +
+// prototype assignment) for daemon.ts's method-style dispatch; the standalone
+// functions above are the same handlers with the daemon as first argument.
+declare module "./daemon.js" {
+  interface Daemon {
+    handleAgentList(enc: MsgEncoder): void;
+    handleAgentGet(enc: MsgEncoder, id: string): void;
+    handleAgentCreate(enc: MsgEncoder, payload: unknown): void;
+    handleAgentUpdate(enc: MsgEncoder, id: string, payload: unknown): void;
+    handleAgentDelete(enc: MsgEncoder, id: string): void;
+    handleAgentRun(enc: MsgEncoder, id: string, interactive: boolean): Promise<void>;
+    handleAgentExport(enc: MsgEncoder, id: string): Promise<void>;
+    handleAgentImport(enc: MsgEncoder, payload: unknown): void;
+    handleAgentApprove(enc: MsgEncoder, id: string): void;
+  }
+}
+
+// replyErr encodes err as an error message, the way the Go handlers do with
+// enc.Encode(protocol.NewErrorMsg(err.Error())).
+function replyErr(enc: MsgEncoder, err: unknown): void {
+  enc.encode(protocol.newErrorMsg(errMsg(err)));
+}
+
+// goJSONType names a parsed JSON value the way Go's encoding/json error text
+// does ("array", "number", …), for the invalid-payload messages.
+function goJSONType(v: unknown): string {
+  if (v === null) return "null";
+  if (Array.isArray(v)) return "array";
+  return typeof v; // "string" | "number" | "boolean" | "object"
+}
+
+// parseRawJSON is Go's `json.RawMessage(text)`: the parsed JSON value, which
+// JSON.stringify re-embeds raw on the wire, same as Go. A stored value is
+// always json.Marshal output, so the parse cannot fail in practice; on failure
+// the field is left unset (Go would fail the whole marshal, yielding "").
+function parseRawJSON(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+// toWireAgent converts a store row to its wire form; the JSON-text columns
+// become the definition's raw fields.
+function toWireAgent(a: Agent): protocol.Agent {
+  const def: protocol.AgentDefinition = { name: a.name, role: a.role, context: a.context };
+  if (a.skills !== "") {
+    // Go: _ = json.Unmarshal([]byte(a.Skills), &def.Skills) — a failed parse
+    // leaves the nil slice, which omitempty drops from the wire.
+    try {
+      const v: unknown = JSON.parse(a.skills);
+      if (v !== null && Array.isArray(v) && v.every((x) => typeof x === "string" || x === null)) {
+        def.skills = v.map((x) => (typeof x === "string" ? x : ""));
+      }
+      // v === null unmarshals to the nil slice successfully: field omitted
+    } catch {
+      // leave unset
+    }
+  }
+  if (a.self_model !== "") {
+    def.self_model = parseRawJSON(a.self_model);
+  }
+  if (a.reflection !== "") {
+    def.reflection = parseRawJSON(a.reflection);
+  }
+  return {
+    id: a.id,
+    version: a.version,
+    status: a.status,
+    definition: def,
+    created_at: a.created_at,
+    updated_at: a.updated_at,
+  };
+}
+
+function agentStoreErr(enc: MsgEncoder): void {
+  enc.encode(protocol.newErrorMsg("agent store is not enabled here"));
+}
+
+export function handleAgentList(d: Daemon, enc: MsgEncoder): void {
+  const store = d.store;
+  if (store == null) {
+    agentStoreErr(enc);
+    return;
+  }
+  let agents: Agent[] | null;
+  try {
+    agents = store.agentList();
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  const out = (agents ?? []).map(toWireAgent);
+  enc.encode(protocol.newTextMsg(protocol.TypeAgentList, JSON.stringify(out)));
+}
+
+export function handleAgentGet(d: Daemon, enc: MsgEncoder, id: string): void {
+  const store = d.store;
+  if (store == null) {
+    agentStoreErr(enc);
+    return;
+  }
+  let a: Agent | null, ok: boolean;
+  try {
+    [a, ok] = store.agentGet(id);
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  if (!ok) {
+    enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} not found`));
+    return;
+  }
+  enc.encode(protocol.newTextMsg(protocol.TypeAgentGet, JSON.stringify(toWireAgent(a as Agent))));
+}
+
+export function handleAgentCreate(d: Daemon, enc: MsgEncoder, payload: unknown): void {
+  const store = d.store;
+  if (store == null) {
+    agentStoreErr(enc);
+    return;
+  }
+  let def: protocol.AgentDefinition;
+  if (payload === null || payload === undefined) {
+    def = { name: "" }; // Go: unmarshaling null leaves the zero struct
+  } else if (typeof payload === "object" && !Array.isArray(payload)) {
+    def = payload as protocol.AgentDefinition;
+  } else {
+    enc.encode(
+      protocol.newErrorMsg(
+        `agent_create: invalid definition JSON: json: cannot unmarshal ${goJSONType(payload)} into Go value of type protocol.AgentDefinition`,
+      ),
+    );
+    return;
+  }
+  // Go: json.Marshal of the definition fields — a nil slice/RawMessage marshals
+  // to "null", so the store receives JSON text either way.
+  const skills = JSON.stringify(def.skills ?? null);
+  const selfModel = JSON.stringify(def.self_model ?? null);
+  const reflection = JSON.stringify(def.reflection ?? null);
+  const context = def.context ?? "";
+  if (context !== "" && context !== protocol.ContextModeTrim && context !== protocol.ContextModeCompact) {
+    enc.encode(protocol.newErrorMsg(`agent_create: unknown context mode ${JSON.stringify(context)}`));
+    return;
+  }
+  let a: Agent;
+  try {
+    a = store.agentCreate(def.name, def.role ?? "", skills, selfModel, reflection, context);
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  enc.encode(protocol.newTextMsg(protocol.TypeAgentCreate, JSON.stringify(toWireAgent(a))));
+}
+
+export function handleAgentUpdate(d: Daemon, enc: MsgEncoder, id: string, payload: unknown): void {
+  const store = d.store;
+  if (store == null) {
+    agentStoreErr(enc);
+    return;
+  }
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+    enc.encode(
+      protocol.newErrorMsg(
+        `agent_update: invalid patch JSON: json: cannot unmarshal ${goJSONType(payload)} into Go value of type map[string]json.RawMessage`,
+      ),
+    );
+    return;
+  }
+  const fields = payload as Record<string, unknown>;
+  const p: AgentPatch = {};
+  for (const [k, v] of Object.entries(fields)) {
+    switch (k) {
+      case "name":
+      case "role": {
+        // Go: var s string; if json.Unmarshal(v, &s) == nil { p.Name/Role = &s }
+        // — null unmarshals to the zero string without error, so it assigns "".
+        if (v === null || typeof v === "string") {
+          const s = v === null ? "" : v;
+          if (k === "name") p.name = s;
+          else p.role = s;
+        }
+        break;
+      }
+      case "skills":
+      case "self_model":
+      case "reflection": {
+        // Go: s := string(v) — the raw JSON text of the value, verbatim.
+        const s = JSON.stringify(v);
+        if (k === "skills") p.skills = s;
+        else if (k === "self_model") p.selfModel = s;
+        else p.reflection = s;
+        break;
+      }
+      case "context": {
+        if (v === null || typeof v === "string") {
+          p.context = v === null ? "" : v;
+        }
+        break;
+      }
+    }
+  }
+  let a: Agent | null, ok: boolean;
+  try {
+    [a, ok] = store.agentUpdate(id, p);
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  if (!ok) {
+    enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} not found`));
+    return;
+  }
+  enc.encode(protocol.newTextMsg(protocol.TypeAgentUpdate, JSON.stringify(toWireAgent(a as Agent))));
+}
+
+export function handleAgentDelete(d: Daemon, enc: MsgEncoder, id: string): void {
+  const store = d.store;
+  if (store == null) {
+    agentStoreErr(enc);
+    return;
+  }
+  let ok: boolean;
+  try {
+    ok = store.agentDelete(id);
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  if (!ok) {
+    enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} not found`));
+    return;
+  }
+  enc.encode(protocol.newTextMsg(protocol.TypeAgentDelete, "deleted " + id));
+}
+
+// handleAgentRun starts a conversation from the stored agent's definition: the
+// agent's role names the conversation's role (Q12 — running an agent is a
+// conversation created from its bundle, no new session kind). A staged (imported,
+// unapproved) agent is refused (Q30).
+export async function handleAgentRun(d: Daemon, enc: MsgEncoder, id: string, interactive: boolean): Promise<void> {
+  const store = d.store;
+  if (store == null) {
+    agentStoreErr(enc);
+    return;
+  }
+  let a: Agent | null, ok: boolean;
+  try {
+    [a, ok] = store.agentGet(id);
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  if (!ok) {
+    enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} not found`));
+    return;
+  }
+  if ((a as Agent).status === AgentStaged) {
+    enc.encode(
+      protocol.newErrorMsg(`agent ${JSON.stringify(id)} is staged (imported); approve it with agent_approve first`),
+    );
+    return;
+  }
+  let cid: string;
+  try {
+    cid = await newConversationFromAgent(d, interactive, (a as Agent).role, id);
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  let role = (a as Agent).role;
+  await d.mu.withLock(() => {
+    const w: AgentWorker | undefined = d.sessions[cid];
+    if (w != null) {
+      role = (w as unknown as { role(): string }).role(); // role is attached to AgentWorker's prototype in agent_worker.ts
+    }
+  });
+  const raw = JSON.stringify({
+    agent_id: id,
+    conversation_id: cid,
+    role,
+  } satisfies protocol.AgentRunResult);
+  enc.encode(protocol.newTextMsg(protocol.TypeAgentRun, raw));
+}
+
+// handleAgentExport renders the agent as a bundle tar (manifest only in phase 2;
+// the agent's database joins the bundle in phase 3, Q6).
+export async function handleAgentExport(d: Daemon, enc: MsgEncoder, id: string): Promise<void> {
+  const store = d.store;
+  if (store == null) {
+    agentStoreErr(enc);
+    return;
+  }
+  let a: Agent | null, ok: boolean;
+  try {
+    [a, ok] = store.agentGet(id);
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  if (!ok) {
+    enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} not found`));
+    return;
+  }
+  // Phase 3+ bundles carry the agent's db too (Q6): checkpoint its WAL and
+  // read the file, so the bundle is self-contained.
+  let dbBytes: Uint8Array | null = null;
+  const mgrs = store as unknown as { agentStores?: () => AgentStores } | null;
+  if (mgrs != null && typeof mgrs.agentStores === "function") {
+    const stores = mgrs.agentStores();
+    try {
+      const st = await stores.agentStore(id);
+      st.checkpointWAL();
+      dbBytes = new Uint8Array(await readFile(stores.agentDBPath(id)));
+    } catch {
+      // Go: the chain is `if err == nil` at each step, so any failure leaves
+      // dbBytes nil and the bundle is manifest-only.
+    }
+  }
+  let tarBytes: Uint8Array;
+  try {
+    tarBytes = agentBundleTarWithDB(a as Agent, dbBytes);
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  const raw = JSON.stringify({
+    filename: (a as Agent).name + ".agent.tar",
+    tar_base64: Buffer.from(tarBytes).toString("base64"),
+  } satisfies protocol.AgentExportResult);
+  enc.encode(protocol.newTextMsg(protocol.TypeAgentExport, raw));
+}
+
+// decodeBase64Strict is Go's base64.StdEncoding.DecodeString: the alphabet is
+// A–Z a–z 0–9 + / with = padding, the length a multiple of 4, and any violation
+// fails with "illegal base64 data at input byte N" (N = the offending byte).
+function decodeBase64Strict(s: string): Uint8Array {
+  const len = s.length;
+  if (len % 4 !== 0) {
+    throw new Error(`illegal base64 data at input byte ${len - (len % 4)}`);
+  }
+  for (let i = 0; i < len; i++) {
+    const c = s.charAt(i);
+    if (c === "=") {
+      // padding is legal only in the final quad's last two positions, and a
+      // '=' in the third position requires one in the fourth
+      if (i < len - 2 || (i === len - 2 && s.charAt(len - 1) !== "=")) {
+        throw new Error(`illegal base64 data at input byte ${i}`);
+      }
+    } else if (!/[A-Za-z0-9+/]/.test(c)) {
+      throw new Error(`illegal base64 data at input byte ${i}`);
+    }
+  }
+  return new Uint8Array(Buffer.from(s, "base64"));
+}
+
+// handleAgentImport imports a bundle tar: the manifest is validated and the
+// agent is created staged (Q30) — it cannot run until agent_approve. The import
+// is journaled so the audit trail shows what entered the daemon.
+export function handleAgentImport(d: Daemon, enc: MsgEncoder, payload: unknown): void {
+  const store = d.store;
+  if (store == null) {
+    agentStoreErr(enc);
+    return;
+  }
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+    enc.encode(
+      protocol.newErrorMsg(
+        `agent_import: invalid payload JSON: json: cannot unmarshal ${goJSONType(payload)} into Go value of type protocol.AgentImportRequest`,
+      ),
+    );
+    return;
+  }
+  const req = payload as protocol.AgentImportRequest;
+  let tarBytes: Uint8Array;
+  try {
+    tarBytes = decodeBase64Strict(req.tar_base64 ?? "");
+  } catch (err) {
+    enc.encode(protocol.newErrorMsg("agent_import: tar_base64 is not base64: " + errMsg(err)));
+    return;
+  }
+  let manifest: AgentManifest;
+  try {
+    manifest = parseAgentBundleTar(tarBytes);
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  if (manifest.role != null && manifest.role !== "" && !knownRole(d, manifest.role)) {
+    enc.encode(
+      protocol.newErrorMsg(`agent bundle: unknown role ${JSON.stringify(manifest.role)} (roles_list shows the registry)`),
+    );
+    return;
+  }
+  // Go: string(manifest.Skills) is the raw JSON text ("" when absent → "[]").
+  let skills = manifest.skills === undefined ? "" : JSON.stringify(manifest.skills);
+  if (skills === "") {
+    skills = "[]";
+  }
+  const selfModel = manifest.self_model === undefined ? "" : JSON.stringify(manifest.self_model);
+  const reflection = manifest.reflection === undefined ? "" : JSON.stringify(manifest.reflection);
+  let a: Agent;
+  try {
+    a = store.agentCreateWithStatus(manifest.name, manifest.role ?? "", skills, selfModel, reflection, "", AgentStaged);
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  if (d.sink != null) {
+    d.sink.append({
+      agent_id: "operator",
+      span_id: "",
+      type: "agent_imported",
+      payload: { id: a.id, name: a.name, role: a.role, source_agent: manifest.source_agent_id },
+    } satisfies SessionEvent);
+  }
+  enc.encode(protocol.newTextMsg(protocol.TypeAgentImport, JSON.stringify(toWireAgent(a))));
+}
+
+// handleAgentApprove moves a staged (imported) agent to active (Q30) and journals it.
+export function handleAgentApprove(d: Daemon, enc: MsgEncoder, id: string): void {
+  const store = d.store;
+  if (store == null) {
+    agentStoreErr(enc);
+    return;
+  }
+  let a: Agent | null, ok: boolean;
+  try {
+    [a, ok] = store.agentApprove(id);
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  if (!ok) {
+    enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} not found`));
+    return;
+  }
+  if (d.sink != null) {
+    d.sink.append({
+      agent_id: "operator",
+      span_id: "",
+      type: "agent_approved",
+      payload: { id: (a as Agent).id, name: (a as Agent).name },
+    } satisfies SessionEvent);
+  }
+  enc.encode(protocol.newTextMsg(protocol.TypeAgentApprove, JSON.stringify(toWireAgent(a as Agent))));
+}
+
+// Method-style attachments on Daemon, delegating to the standalone functions.
+Daemon.prototype.handleAgentList = function (this: Daemon, enc: MsgEncoder): void {
+  handleAgentList(this, enc);
+};
+Daemon.prototype.handleAgentGet = function (this: Daemon, enc: MsgEncoder, id: string): void {
+  handleAgentGet(this, enc, id);
+};
+Daemon.prototype.handleAgentCreate = function (this: Daemon, enc: MsgEncoder, payload: unknown): void {
+  handleAgentCreate(this, enc, payload);
+};
+Daemon.prototype.handleAgentUpdate = function (this: Daemon, enc: MsgEncoder, id: string, payload: unknown): void {
+  handleAgentUpdate(this, enc, id, payload);
+};
+Daemon.prototype.handleAgentDelete = function (this: Daemon, enc: MsgEncoder, id: string): void {
+  handleAgentDelete(this, enc, id);
+};
+Daemon.prototype.handleAgentRun = function (
+  this: Daemon,
+  enc: MsgEncoder,
+  id: string,
+  interactive: boolean,
+): Promise<void> {
+  return handleAgentRun(this, enc, id, interactive);
+};
+Daemon.prototype.handleAgentExport = function (this: Daemon, enc: MsgEncoder, id: string): Promise<void> {
+  return handleAgentExport(this, enc, id);
+};
+Daemon.prototype.handleAgentImport = function (this: Daemon, enc: MsgEncoder, payload: unknown): void {
+  handleAgentImport(this, enc, payload);
+};
+Daemon.prototype.handleAgentApprove = function (this: Daemon, enc: MsgEncoder, id: string): void {
+  handleAgentApprove(this, enc, id);
+};
