@@ -2,7 +2,7 @@ import { log } from "../util/logger.js";
 import { Daemon, type RoleParams } from "./daemon.js";
 import { buildWorker } from "./handlers.js";
 import { type AgentWorker, type TurnOptions } from "./agent_worker.js";
-import { patchClassAssign } from "../util/patch.js";
+import { patchClassAssignMethods } from "../util/patch.js";
 
 declare module "./daemon.js" {
   interface Daemon {
@@ -74,4 +74,4 @@ export async function processWorker(d: Daemon, id: string, p: RoleParams): Promi
 // Wire the Go methods onto Daemon.prototype so daemon.ts/process_live.ts can
 // call d.processTurn(...) / d.processWorker(...) and pass the daemon as a
 // ProcessSessions (assembly.ts: runner.setSessions(daemon)).
-patchClassAssign(() => Daemon, { processTurn, processWorker });
+patchClassAssignMethods(() => Daemon, { processTurn, processWorker });
