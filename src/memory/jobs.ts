@@ -4,6 +4,7 @@
 // prototype assignment (the sqldb/browse.ts pattern).
 import { ErrNoRows, Store } from "./db.js";
 import { nowText, parseStoredTime, writeTime } from "./time.js";
+import { patchClass } from "../util/patch.js";
 
 // Job is one row of the job registry: a piece of long-running work the daemon
 // tracks across turns and restarts (docs/plugin-capabilities.md §5,
@@ -189,7 +190,7 @@ declare module "./db.js" {
 }
 
 // JobCreate records a newly started job.
-Store.prototype.jobCreate = function (this: Store, j: Job): void {
+patchClass(() => Store, "jobCreate", function (this: Store, j: Job): void {
   // Go's zero string is "" and takes the default; an omitted optional field
   // (undefined) is that same zero value here.
   const backend = (j.backend ?? "") === "" ? JobBackendPlugin : j.backend;
@@ -207,10 +208,10 @@ Store.prototype.jobCreate = function (this: Store, j: Job): void {
     j.args ?? "",
     j.cursor ?? "",
   );
-};
+});
 
 // JobGet returns the job with handle, or (…, false) if none exists.
-Store.prototype.jobGet = function (this: Store, handle: string): [Job, boolean] {
+patchClass(() => Store, "jobGet", function (this: Store, handle: string): [Job, boolean] {
   let j: Job;
   try {
     j = scanJob(this.db.queryRow(`SELECT ` + jobColumns + ` FROM jobs WHERE handle = ?`, handle));
@@ -219,11 +220,11 @@ Store.prototype.jobGet = function (this: Store, handle: string): [Job, boolean] 
     throw e;
   }
   return [j, true];
-};
+});
 
 // JobsRunning returns every job still being polled (non-terminal), across
 // all owners — the sweeper's work list.
-Store.prototype.jobsRunning = function (this: Store): Job[] | null {
+patchClass(() => Store, "jobsRunning", function (this: Store,): Job[] | null {
   return this.queryJobs(
     `SELECT ` +
       jobColumns +
@@ -231,7 +232,7 @@ Store.prototype.jobsRunning = function (this: Store): Job[] | null {
 		 FROM jobs WHERE state NOT IN ('done','failed','cancelled','lost')
 		 ORDER BY created_at`,
   );
-};
+});
 
 // JobSummary is a compact view of an outstanding job for the context
 // builder and job_list: enough to name it and show how long it has been running,
@@ -249,7 +250,7 @@ export interface JobSummary {
 // younger than youngWindowSeconds is due every baseSeconds, an older one every
 // backoffSeconds. updated_at is the last-poll time (each poll refreshes it), so a
 // job not yet due is simply skipped this tick.
-Store.prototype.jobsDueForPoll = function (this: Store, baseSeconds: number, backoffSeconds: number, youngWindowSeconds: number): Job[] | null {
+patchClass(() => Store, "jobsDueForPoll", function (this: Store, baseSeconds: number, backoffSeconds: number, youngWindowSeconds: number): Job[] | null {
   // The backoff is expressed as three cutoff instants computed here rather than
   // as interval arithmetic in SQL. The CASE now picks between two literal
   // cutoffs instead of two intervals, which keeps the whole predicate a plain
@@ -268,11 +269,11 @@ Store.prototype.jobsDueForPoll = function (this: Store, baseSeconds: number, bac
     cutoff(baseSeconds),
     cutoff(backoffSeconds),
   );
-};
+});
 
 // JobsOutstandingSummary returns ownerID's non-terminal jobs, oldest
 // first — what the context builder surfaces and job_list reports.
-Store.prototype.jobsOutstandingSummary = function (this: Store, ownerID: string): JobSummary[] | null {
+patchClass(() => Store, "jobsOutstandingSummary", function (this: Store, ownerID: string): JobSummary[] | null {
   const rows = this.db.query(
     `SELECT handle, tool, state, progress, created_at
 		 FROM jobs
@@ -302,11 +303,11 @@ Store.prototype.jobsOutstandingSummary = function (this: Store, ownerID: string)
   rows.close();
   if (err) throw err;
   return out;
-};
+});
 
 // JobUpdateLive updates a still-running job's state and progress. It never
 // touches a terminal row (a late poll cannot resurrect a finished job).
-Store.prototype.jobUpdateLive = function (this: Store, handle: string, state: string, progress: string): void {
+patchClass(() => Store, "jobUpdateLive", function (this: Store, handle: string, state: string, progress: string): void {
   this.db.exec(
     `UPDATE jobs SET state=?, progress=?, updated_at=?
 		 WHERE handle=? AND state NOT IN ('done','failed','cancelled','lost')`,
@@ -315,12 +316,12 @@ Store.prototype.jobUpdateLive = function (this: Store, handle: string, state: st
     nowText(),
     handle,
   );
-};
+});
 
 // JobFinish records a terminal state and its result. output/spillPath/errMsg
 // are the caller's already cap-or-spilled values. It is idempotent-safe: a row
 // already terminal is left unchanged.
-Store.prototype.jobFinish = function (this: Store, handle: string, state: string, output: string, spillPath: string, errMsg: string): void {
+patchClass(() => Store, "jobFinish", function (this: Store, handle: string, state: string, output: string, spillPath: string, errMsg: string): void {
   // One timestamp bound twice, so finished_at and updated_at are exactly equal
   // as a single now() within a statement guaranteed.
   const ts = nowText();
@@ -336,11 +337,11 @@ Store.prototype.jobFinish = function (this: Store, handle: string, state: string
     ts,
     handle,
   );
-};
+});
 
 // JobCountOutstanding returns how many non-terminal jobs ownerID holds —
 // the admission check for max_jobs_per_conversation.
-Store.prototype.jobCountOutstanding = function (this: Store, ownerID: string): number {
+patchClass(() => Store, "jobCountOutstanding", function (this: Store, ownerID: string): number {
   const [n] = this.db
     .queryRow(
       `SELECT count(*) FROM jobs
@@ -349,7 +350,7 @@ Store.prototype.jobCountOutstanding = function (this: Store, ownerID: string): n
     )
     .scan() as [number];
   return n;
-};
+});
 
 // JobsMarkLost marks every still-running PLUGIN job lost with a reason and
 // returns the affected rows. Run at boot: such a job lives inside a plugin
@@ -359,7 +360,7 @@ Store.prototype.jobCountOutstanding = function (this: Store, ownerID: string): n
 // Tool jobs are deliberately excluded. Their whole live state is the cursor on
 // the row, so there is nothing unreachable about them — they resume
 // (JobsResumable). `lost` is a plugin-backend state.
-Store.prototype.jobsMarkLost = function (this: Store, reason: string): Job[] | null {
+patchClass(() => Store, "jobsMarkLost", function (this: Store, reason: string): Job[] | null {
   const ts = nowText();
   return this.execReturning(
     `UPDATE jobs SET state='lost', error=?, finished_at=?, updated_at=?
@@ -370,12 +371,12 @@ Store.prototype.jobsMarkLost = function (this: Store, reason: string): Job[] | n
     ts,
     ts,
   );
-};
+});
 
 // JobsExpire marks every non-terminal job older than maxSeconds failed with
 // reason and returns the affected rows, so the sweeper can attempt a cancel and
 // notify the owner. maxSeconds <= 0 disables it (returns no rows).
-Store.prototype.jobsExpire = function (this: Store, maxSeconds: number, reason: string): Job[] | null {
+patchClass(() => Store, "jobsExpire", function (this: Store, maxSeconds: number, reason: string): Job[] | null {
   if (maxSeconds <= 0) {
     return null;
   }
@@ -390,7 +391,7 @@ Store.prototype.jobsExpire = function (this: Store, maxSeconds: number, reason: 
     ts,
     writeTime(new Date(Date.now() - maxSeconds * 1000)),
   );
-};
+});
 
 // execReturning runs an UPDATE … RETURNING and collects every row.
 //
@@ -399,7 +400,7 @@ Store.prototype.jobsExpire = function (this: Store, maxSeconds: number, reason: 
 // returning early on a scan error would leave the update half-applied — where a
 // server-side engine would have completed it before streaming anything. Drain
 // first, report after.
-Store.prototype.execReturning = function (this: Store, query: string, ...args: unknown[]): Job[] | null {
+patchClass(() => Store, "execReturning", function (this: Store, query: string, ...args: unknown[]): Job[] | null {
   const rows = this.db.query(query, ...args);
   let jobs: Job[] | null = null;
   let firstErr: unknown = null;
@@ -420,9 +421,9 @@ Store.prototype.execReturning = function (this: Store, query: string, ...args: u
   if (rowsErr) throw rowsErr;
   if (firstErr !== null) throw firstErr;
   return jobs;
-};
+});
 
-Store.prototype.queryJobs = function (this: Store, query: string, ...args: unknown[]): Job[] | null {
+patchClass(() => Store, "queryJobs", function (this: Store, query: string, ...args: unknown[]): Job[] | null {
   const rows = this.db.query(query, ...args);
   let jobs: Job[] | null = null;
   while (rows.next()) {
@@ -432,7 +433,7 @@ Store.prototype.queryJobs = function (this: Store, query: string, ...args: unkno
   rows.close();
   if (err) throw err;
   return jobs;
-};
+});
 
 // JobAdvance records one completed call of a tool job: the cursor it returned,
 // the progress line it reported, and the call it just spent.
@@ -440,7 +441,7 @@ Store.prototype.queryJobs = function (this: Store, query: string, ...args: unkno
 // It refuses a terminal row for the same reason JobUpdateLive does — a call that
 // finishes after a cancel must not resurrect the job — and it reports whether it
 // took, so the driver can tell "cancelled underneath me" from "advanced".
-Store.prototype.jobAdvance = function (this: Store, handle: string, cursor: string, progress: string, nextAt: Date): boolean {
+patchClass(() => Store, "jobAdvance", function (this: Store, handle: string, cursor: string, progress: string, nextAt: Date): boolean {
   const res = this.db.exec(
     `UPDATE jobs SET cursor=?, progress=?, calls=calls+1, next_at=?, updated_at=?
 		 WHERE handle=? AND state NOT IN ('done','failed','cancelled','lost')`,
@@ -451,7 +452,7 @@ Store.prototype.jobAdvance = function (this: Store, handle: string, cursor: stri
     handle,
   );
   return res.rowsAffected() > 0;
-};
+});
 
 // JobsDueForCall returns the tool jobs whose next call is due now, oldest first.
 //
@@ -460,7 +461,7 @@ Store.prototype.jobAdvance = function (this: Store, handle: string, cursor: stri
 // asking less often as a job ages costs nothing; for a tool the call IS the
 // work, and backing it off would simply make the job slower than the tool asked
 // to be.
-Store.prototype.jobsDueForCall = function (this: Store): Job[] | null {
+patchClass(() => Store, "jobsDueForCall", function (this: Store,): Job[] | null {
   return this.queryJobs(
     `SELECT ` +
       jobColumns +
@@ -472,7 +473,7 @@ Store.prototype.jobsDueForCall = function (this: Store): Job[] | null {
     JobBackendTool,
     nowText(),
   );
-};
+});
 
 // JobsResumable returns the non-terminal tool jobs, oldest first.
 //
@@ -480,7 +481,7 @@ Store.prototype.jobsDueForCall = function (this: Store): Job[] | null {
 // a restart — it lived as a goroutine in a process this daemon did not start — but
 // a tool job's entire live state is its cursor, in this row, so the sweeper simply
 // makes the next call. Nothing here is marked lost.
-Store.prototype.jobsResumable = function (this: Store): Job[] | null {
+patchClass(() => Store, "jobsResumable", function (this: Store,): Job[] | null {
   return this.queryJobs(
     `SELECT ` +
       jobColumns +
@@ -490,7 +491,7 @@ Store.prototype.jobsResumable = function (this: Store): Job[] | null {
 		 ORDER BY created_at`,
     JobBackendTool,
   );
-};
+});
 
 // JobsCountRunning returns how many non-terminal jobs exist across every owner.
 //
@@ -498,9 +499,9 @@ Store.prototype.jobsResumable = function (this: Store): Job[] | null {
 // one. It matters more since the tool backend landed: a plugin job is work
 // someone else's process performs, but a tool job is work *this* daemon does, so
 // the total is a real resource and not just a tidiness concern.
-Store.prototype.jobsCountRunning = function (this: Store): number {
+patchClass(() => Store, "jobsCountRunning", function (this: Store,): number {
   const [n] = this.db
     .queryRow(`SELECT count(*) FROM jobs WHERE state NOT IN ('done','failed','cancelled','lost')`)
     .scan() as [number];
   return n;
-};
+});

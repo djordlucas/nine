@@ -7,6 +7,7 @@ import { newRelatedIndexer } from "../subscribers/related.js";
 import type { Handler as SubscribeHandler } from "../subscribe/subscribe.js";
 import { log } from "../util/logger.js";
 import { Assembly } from "./assembly.js";
+import { patchClass } from "../util/patch.js";
 
 // relatedIndexerHandler adapts a RelatedIndexer to subscribe.Handler (handle
 // returns void where the handler protocol wants Error | null) — the same
@@ -42,7 +43,7 @@ declare module "./assembly.js" {
   }
 }
 
-Assembly.prototype.startSupervisor = function (this: Assembly, signal: AbortSignal | undefined): void {
+patchClass(() => Assembly, "startSupervisor", function (this: Assembly, signal: AbortSignal | undefined): void {
   if (this.supervisorProcess && this.workerBin !== "") {
     const err = spawnWorkerChild(this.workerBin, "supervisor-worker", this.socketPath, "supervisor.pid");
     if (err !== null) {
@@ -52,9 +53,9 @@ Assembly.prototype.startSupervisor = function (this: Assembly, signal: AbortSign
     return;
   }
   void this.supervisor.run(signal);
-};
+});
 
-Assembly.prototype.startIndexer = function (this: Assembly, signal: AbortSignal | undefined): void {
+patchClass(() => Assembly, "startIndexer", function (this: Assembly, signal: AbortSignal | undefined): void {
   if (!this.relatedSessions) {
     return;
   }
@@ -71,7 +72,7 @@ Assembly.prototype.startIndexer = function (this: Assembly, signal: AbortSignal 
     return;
   }
   this.daemon.addSubscriber(relatedIndexerHandler(newRelatedIndexer(this.store, this.embedder!)));
-};
+});
 
 // spawnWorkerChild execs `bin subcommand --socket socketPath` as a supervised
 // child and records its pid under <socket dir>/workers/<pidName> so the boot

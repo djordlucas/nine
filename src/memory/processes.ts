@@ -5,6 +5,7 @@
 import { ErrNoRows, Store } from "./db.js";
 import { nowText, writeTime } from "./time.js";
 import type { rowScanner } from "./jobs.js";
+import { patchClass } from "../util/patch.js";
 
 // Process states.
 //
@@ -159,7 +160,7 @@ declare module "./db.js" {
 // state, cursor, calls, failures. Editing nine.toml adjusts what the tool does;
 // it does not restart a run an operator stopped, exactly as a standing agent's
 // config edit does not reactivate a finished goal.
-Store.prototype.processUpsertDefinition = function (this: Store, t: Process): void {
+patchClass(() => Store, "processUpsertDefinition", function (this: Store, t: Process): void {
   let args = t.args ?? "";
   if (args === "") {
     args = "{}";
@@ -204,7 +205,7 @@ Store.prototype.processUpsertDefinition = function (this: Store, t: Process): vo
     t.event_content ?? false,
     nowText(),
   );
-};
+});
 
 // zeroProcess is the Go zero Process value returned alongside ok=false.
 function zeroProcess(): Process {
@@ -212,7 +213,7 @@ function zeroProcess(): Process {
 }
 
 // ProcessGet returns one process, or (…, false).
-Store.prototype.processGet = function (this: Store, id: string): [Process, boolean] {
+patchClass(() => Store, "processGet", function (this: Store, id: string): [Process, boolean] {
   let t: Process;
   try {
     t = scanProcess(this.db.queryRow(`SELECT ` + processColumns + ` FROM processes WHERE id = ?`, id));
@@ -221,19 +222,19 @@ Store.prototype.processGet = function (this: Store, id: string): [Process, boole
     throw e;
   }
   return [t, true];
-};
+});
 
 // ProcessList returns every process, by id.
-Store.prototype.processList = function (this: Store): Process[] | null {
+patchClass(() => Store, "processList", function (this: Store,): Process[] | null {
   return this.queryProcesses(`SELECT ` + processColumns + ` FROM processes ORDER BY id`);
-};
+});
 
 // ProcessesDue returns the slice processes whose next call is due now. Live
 // processes are not called per trigger, so they are never due here.
 //
 // Only `running` — a stopped run is not due, and a `failing` one is, because
 // failing means "still trying, on a backed-off cadence" rather than "given up".
-Store.prototype.processesDue = function (this: Store): Process[] | null {
+patchClass(() => Store, "processesDue", function (this: Store,): Process[] | null {
   return this.queryProcesses(
     `SELECT ` +
       processColumns +
@@ -246,11 +247,11 @@ Store.prototype.processesDue = function (this: Store): Process[] | null {
     ProcessFailing,
     nowText(),
   );
-};
+});
 
 // ProcessesLive returns the live processes that should be running: running,
 // or failing and due a restart.
-Store.prototype.processesLive = function (this: Store): Process[] | null {
+patchClass(() => Store, "processesLive", function (this: Store,): Process[] | null {
   return this.queryProcesses(
     `SELECT ` +
       processColumns +
@@ -262,16 +263,16 @@ Store.prototype.processesLive = function (this: Store): Process[] | null {
     ProcessRunning,
     ProcessFailing,
   );
-};
+});
 
 // ProcessSetNextAt records when a live process's clock next fires.
-Store.prototype.processSetNextAt = function (this: Store, id: string, nextAt: Date): void {
+patchClass(() => Store, "processSetNextAt", function (this: Store, id: string, nextAt: Date): void {
   this.db.exec(`UPDATE processes SET next_at=?, updated_at=? WHERE id=?`, writeTime(nextAt), nowText(), id);
-};
+});
 
 // ProcessRecovered clears a live process's failure history once it runs again,
 // returning a failing one to running.
-Store.prototype.processRecovered = function (this: Store, id: string): void {
+patchClass(() => Store, "processRecovered", function (this: Store, id: string): void {
   this.db.exec(
     `UPDATE processes SET state=?, failures=0, last_error='', updated_at=?
 		 WHERE id=? AND state IN (?, ?)`,
@@ -281,12 +282,12 @@ Store.prototype.processRecovered = function (this: Store, id: string): void {
     ProcessRunning,
     ProcessFailing,
   );
-};
+});
 
 // ProcessAdvance records a call that asked to continue: the cursor it
 // returned, and when to call it again. Failures reset — a call that produced a
 // continuation worked.
-Store.prototype.processAdvance = function (this: Store, id: string, cursor: string, nextAt: Date): boolean {
+patchClass(() => Store, "processAdvance", function (this: Store, id: string, cursor: string, nextAt: Date): boolean {
   const res = this.db.exec(
     `UPDATE processes
 		 SET cursor=?, calls=calls+1, failures=0, last_error='', state=?,
@@ -301,11 +302,11 @@ Store.prototype.processAdvance = function (this: Store, id: string, cursor: stri
     ProcessStopped,
   );
   return res.rowsAffected() > 0;
-};
+});
 
 // ProcessCompleteCycle records a finished pass: the cursor resets, the cycle
 // count moves, and the trigger decides when the next one starts.
-Store.prototype.processCompleteCycle = function (this: Store, id: string, nextAt: Date): boolean {
+patchClass(() => Store, "processCompleteCycle", function (this: Store, id: string, nextAt: Date): boolean {
   const res = this.db.exec(
     `UPDATE processes
 		 SET cursor='', calls=calls+1, cycles=cycles+1, failures=0, last_error='',
@@ -319,12 +320,12 @@ Store.prototype.processCompleteCycle = function (this: Store, id: string, nextAt
     ProcessStopped,
   );
   return res.rowsAffected() > 0;
-};
+});
 
 // ProcessFail records a failed call: the consecutive count rises, the cursor
 // is discarded (it was produced by a call that did not complete), and the caller
 // decides the backed-off next_at and whether the breaker has tripped.
-Store.prototype.processFail = function (this: Store, id: string, errMsg: string, nextAt: Date, state: string): boolean {
+patchClass(() => Store, "processFail", function (this: Store, id: string, errMsg: string, nextAt: Date, state: string): boolean {
   const res = this.db.exec(
     `UPDATE processes
 		 SET cursor='', calls=calls+1, failures=failures+1, last_error=?,
@@ -339,12 +340,12 @@ Store.prototype.processFail = function (this: Store, id: string, errMsg: string,
     ProcessStopped,
   );
   return res.rowsAffected() > 0;
-};
+});
 
 // ProcessSetState stops or starts a run. Starting clears the failure
 // history and schedules an immediate first call, so `start` after a fix means
 // "try again now" rather than "wait out the backoff".
-Store.prototype.processSetState = function (this: Store, id: string, state: string): boolean {
+patchClass(() => Store, "processSetState", function (this: Store, id: string, state: string): boolean {
   let res;
   if (state === ProcessRunning) {
     res = this.db.exec(
@@ -360,11 +361,11 @@ Store.prototype.processSetState = function (this: Store, id: string, state: stri
     res = this.db.exec(`UPDATE processes SET state=?, updated_at=? WHERE id=?`, state, nowText(), id);
   }
   return res.rowsAffected() > 0;
-};
+});
 
 // ProcessStop stops a process and records who stopped it, which decides who
 // may start it again (adr/process-sessions.md §9).
-Store.prototype.processStop = function (this: Store, id: string, by: string): boolean {
+patchClass(() => Store, "processStop", function (this: Store, id: string, by: string): boolean {
   const res = this.db.exec(
     `UPDATE processes SET state=?, stopped_by=?, stopped_at=?, updated_at=? WHERE id=?`,
     ProcessStopped,
@@ -374,11 +375,11 @@ Store.prototype.processStop = function (this: Store, id: string, by: string): bo
     id,
   );
   return res.rowsAffected() > 0;
-};
+});
 
 // ProcessUsageAdd counts one model turn of a process and the tokens it spent,
 // starting the budget's day at this turn when none is under way.
-Store.prototype.processUsageAdd = function (this: Store, id: string, tokens: number): void {
+patchClass(() => Store, "processUsageAdd", function (this: Store, id: string, tokens: number): void {
   this.db.exec(
     `UPDATE processes
 		 SET usage_turns = usage_turns + 1, usage_tokens = usage_tokens + ?,
@@ -390,51 +391,51 @@ Store.prototype.processUsageAdd = function (this: Store, id: string, tokens: num
     nowText(),
     id,
   );
-};
+});
 
 // ProcessUsageReset ends a process's budget day: its usage starts again from
 // zero at the next counted turn.
-Store.prototype.processUsageReset = function (this: Store, id: string): void {
+patchClass(() => Store, "processUsageReset", function (this: Store, id: string): void {
   this.db.exec(
     `UPDATE processes SET usage_turns = 0, usage_tokens = 0, usage_since = '', updated_at = ?
 		 WHERE id = ?`,
     nowText(),
     id,
   );
-};
+});
 
 // ProcessesRunning counts the processes that are running or failing — still
 // trying — which is what [processes] max_running bounds.
-Store.prototype.processesRunning = function (this: Store): number {
+patchClass(() => Store, "processesRunning", function (this: Store,): number {
   const [n] = this.db
     .queryRow(`SELECT COUNT(*) FROM processes WHERE state IN (?, ?)`, ProcessRunning, ProcessFailing)
     .scan() as [number];
   return n;
-};
+});
 
 // ProcessesStoppedBy returns the stopped processes a given party stopped.
-Store.prototype.processesStoppedBy = function (this: Store, by: string): Process[] | null {
+patchClass(() => Store, "processesStoppedBy", function (this: Store, by: string): Process[] | null {
   return this.queryProcesses(
     `SELECT ` + processColumns + ` FROM processes WHERE state = ? AND stopped_by = ? ORDER BY id`,
     ProcessStopped,
     by,
   );
-};
+});
 
 // ProcessesOfSession returns the processes driving a session: its owner and
 // any attached to it.
-Store.prototype.processesOfSession = function (this: Store, sessionID: string): Process[] | null {
+patchClass(() => Store, "processesOfSession", function (this: Store, sessionID: string): Process[] | null {
   return this.queryProcesses(
     `SELECT ` + processColumns + ` FROM processes WHERE session_id = ? ORDER BY owner DESC, id`,
     sessionID,
   );
-};
+});
 
 // ProcessDelete removes a process outright: a generated one withdrawn, or a
 // declared one whose [[process]] block was removed. Its session is not touched.
-Store.prototype.processDelete = function (this: Store, id: string): void {
+patchClass(() => Store, "processDelete", function (this: Store, id: string): void {
   this.db.exec(`DELETE FROM processes WHERE id = ?`, id);
-};
+});
 
 const processColumns = `id, tool, args, interval_secs, schedule, state, cursor,
 	        calls, cycles, failures, last_error, last_call_at, next_at, generated,
@@ -524,7 +525,7 @@ function scanProcess(row: rowScanner): Process {
   };
 }
 
-Store.prototype.queryProcesses = function (this: Store, query: string, ...args: unknown[]): Process[] | null {
+patchClass(() => Store, "queryProcesses", function (this: Store, query: string, ...args: unknown[]): Process[] | null {
   const rows = this.db.query(query, ...args);
   let out: Process[] | null = null;
   while (rows.next()) {
@@ -534,4 +535,4 @@ Store.prototype.queryProcesses = function (this: Store, query: string, ...args: 
   rows.close();
   if (err) throw err;
   return out;
-};
+});

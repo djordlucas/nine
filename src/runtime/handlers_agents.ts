@@ -22,6 +22,7 @@ import type { AgentWorker } from "./agent_worker.js";
 import { Daemon, type MsgEncoder } from "./daemon.js";
 import { errMsg } from "./handlers_operator.js";
 import { knownRole, newConversationFromAgent } from "./handlers.js";
+import { patchClass } from "../util/patch.js";
 
 // The agent_* verbs are also attached to the Daemon class (augmentation +
 // prototype assignment) for daemon.ts's method-style dispatch; the standalone
@@ -473,35 +474,34 @@ export function handleAgentApprove(d: Daemon, enc: MsgEncoder, id: string): void
 }
 
 // Method-style attachments on Daemon, delegating to the standalone functions.
-Daemon.prototype.handleAgentList = function (this: Daemon, enc: MsgEncoder): void {
+patchClass(() => Daemon, "handleAgentList", function (this: Daemon, enc: MsgEncoder): void {
   handleAgentList(this, enc);
-};
-Daemon.prototype.handleAgentGet = function (this: Daemon, enc: MsgEncoder, id: string): void {
+});
+patchClass(() => Daemon, "handleAgentGet", function (this: Daemon, enc: MsgEncoder, id: string): void {
   handleAgentGet(this, enc, id);
-};
-Daemon.prototype.handleAgentCreate = function (this: Daemon, enc: MsgEncoder, payload: unknown): void {
+});
+patchClass(() => Daemon, "handleAgentCreate", function (this: Daemon, enc: MsgEncoder, payload: unknown): void {
   handleAgentCreate(this, enc, payload);
-};
-Daemon.prototype.handleAgentUpdate = function (this: Daemon, enc: MsgEncoder, id: string, payload: unknown): void {
+});
+patchClass(() => Daemon, "handleAgentUpdate", function (this: Daemon, enc: MsgEncoder, id: string, payload: unknown): void {
   handleAgentUpdate(this, enc, id, payload);
-};
-Daemon.prototype.handleAgentDelete = function (this: Daemon, enc: MsgEncoder, id: string): void {
+});
+patchClass(() => Daemon, "handleAgentDelete", function (this: Daemon, enc: MsgEncoder, id: string): void {
   handleAgentDelete(this, enc, id);
-};
-Daemon.prototype.handleAgentRun = function (
-  this: Daemon,
+});
+patchClass(() => Daemon, "handleAgentRun", function (this: Daemon,
   enc: MsgEncoder,
   id: string,
   interactive: boolean,
 ): Promise<void> {
   return handleAgentRun(this, enc, id, interactive);
-};
-Daemon.prototype.handleAgentExport = function (this: Daemon, enc: MsgEncoder, id: string): Promise<void> {
+});
+patchClass(() => Daemon, "handleAgentExport", function (this: Daemon, enc: MsgEncoder, id: string): Promise<void> {
   return handleAgentExport(this, enc, id);
-};
-Daemon.prototype.handleAgentImport = function (this: Daemon, enc: MsgEncoder, payload: unknown): void {
+});
+patchClass(() => Daemon, "handleAgentImport", function (this: Daemon, enc: MsgEncoder, payload: unknown): void {
   handleAgentImport(this, enc, payload);
-};
-Daemon.prototype.handleAgentApprove = function (this: Daemon, enc: MsgEncoder, id: string): void {
+});
+patchClass(() => Daemon, "handleAgentApprove", function (this: Daemon, enc: MsgEncoder, id: string): void {
   handleAgentApprove(this, enc, id);
-};
+});

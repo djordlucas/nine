@@ -12,6 +12,7 @@ import { randomBytes } from "node:crypto";
 import { ErrNoRows, Store, errorMessage, type Rows, type db } from "./db.js";
 import type { CreateResult, Repository, Step, UpdateResult, Workflow } from "../workflow/workflow.js";
 import { EvWorkflowCancelled, EvWorkflowCreated, EvWorkflowFailed, EvWorkflowStep } from "./journal_state.js";
+import { patchClass } from "../util/patch.js";
 
 // newID generates a random UUID v4 (8-4-4-4-12 lowercase hex, version/variant
 // bits set), matching Go's manual fmt.Sprintf("%08x-%04x-%04x-%04x-%012x").
@@ -180,21 +181,20 @@ declare module "./db.js" {
 }
 
 // WorkflowCreate creates a new workflow and returns its id and initial steps.
-Store.prototype.workflowCreate = function (this: Store, agentID: string, name: string, stepLabels: string[]): CreateResult {
+patchClass(() => Store, "workflowCreate", function (this: Store, agentID: string, name: string, stepLabels: string[]): CreateResult {
   const res = this.workflows.create(agentID, name, stepLabels);
   this.journalState(agentID, EvWorkflowCreated, { id: res.id, name, steps: res.steps.length });
   return res;
-};
+});
 
 // WorkflowGet returns a workflow by id.
-Store.prototype.workflowGet = function (this: Store, id: string): Workflow {
+patchClass(() => Store, "workflowGet", function (this: Store, id: string): Workflow {
   return this.workflows.get(id);
-};
+});
 
 // WorkflowUpdate updates a step's status and auto-closes the workflow when all
 // steps reach a terminal state.
-Store.prototype.workflowUpdate = function (
-  this: Store,
+patchClass(() => Store, "workflowUpdate", function (this: Store,
   workflowID: string,
   stepID: string,
   status: string,
@@ -211,51 +211,51 @@ Store.prototype.workflowUpdate = function (
     });
   }
   return res;
-};
+});
 
 // workflowAgent returns the session a workflow belongs to, for attributing its
 // journal events; "" (the daemon) when it cannot be read.
-Store.prototype.workflowAgent = function (this: Store, id: string): string {
+patchClass(() => Store, "workflowAgent", function (this: Store, id: string): string {
   try {
     return this.workflows.get(id).agent_id;
   } catch {
     return "";
   }
-};
+});
 
 // WorkflowList returns active workflows and the 10 most recently completed.
 // Pass "" for agentID to list across all agents.
-Store.prototype.workflowList = function (this: Store, agentID: string): Workflow[] {
+patchClass(() => Store, "workflowList", function (this: Store, agentID: string): Workflow[] {
   return this.workflows.list(agentID);
-};
+});
 
 // WorkflowScrub marks any running steps as failed ("interrupted") on startup.
 // Returns the number of workflows that were modified.
-Store.prototype.workflowScrub = function (this: Store): number {
+patchClass(() => Store, "workflowScrub", function (this: Store,): number {
   return this.workflows.scrub();
-};
+});
 
 // WorkflowFail marks all pending/running steps as failed and closes the workflow.
 // Pass id="" with all=true to fail all active workflows.
-Store.prototype.workflowFail = function (this: Store, id: string, all: boolean): number {
+patchClass(() => Store, "workflowFail", function (this: Store, id: string, all: boolean): number {
   const n = this.workflows.fail(id, all);
   if (n > 0) {
     const agent = id !== "" ? this.workflowAgent(id) : "";
     this.journalState(agent, EvWorkflowFailed, { id, all, count: n });
   }
   return n;
-};
+});
 
 // WorkflowCancel cancels a workflow: pending steps are skipped, running steps fail.
-Store.prototype.workflowCancel = function (this: Store, id: string): number {
+patchClass(() => Store, "workflowCancel", function (this: Store, id: string): number {
   const n = this.workflows.cancel(id);
   if (n > 0) {
     this.journalState(this.workflowAgent(id), EvWorkflowCancelled, { id });
   }
   return n;
-};
+});
 
 // WorkflowResetStep resets a step back to pending and re-opens the workflow if it was closed.
-Store.prototype.workflowResetStep = function (this: Store, workflowID: string, stepID: string): void {
+patchClass(() => Store, "workflowResetStep", function (this: Store, workflowID: string, stepID: string): void {
   this.workflows.resetStep(workflowID, stepID);
-};
+});

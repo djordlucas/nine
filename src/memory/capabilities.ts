@@ -4,6 +4,7 @@
 // prototype assignment (the sqldb/browse.ts pattern).
 import { ErrNoRows, Store, type Tx } from "./db.js";
 import { EvCapabilityDecided, EvCapabilityRequested, EvCapabilityRevoked } from "./journal_state.js";
+import { patchClass } from "../util/patch.js";
 
 // Grant sources. The distinction is what lets nine.toml stay authoritative for
 // what it declares while an operator's approval outlives a boot.
@@ -94,8 +95,7 @@ declare module "./db.js" {
 // CapabilityRequestCreate records a pending request. This is the only write on
 // either table the agent can reach, and it cannot set a status: a request arrives
 // pending or not at all.
-Store.prototype.capabilityRequestCreate = function (
-  this: Store,
+patchClass(() => Store, "capabilityRequestCreate", function (this: Store,
   id: string,
   agentID: string,
   toolName: string,
@@ -120,11 +120,11 @@ Store.prototype.capabilityRequestCreate = function (
     capability: capability,
     reason: reason,
   });
-};
+});
 
 // CapabilityRequestList returns requests newest first. pendingOnly narrows to
 // those still awaiting a decision.
-Store.prototype.capabilityRequestList = function (this: Store, pendingOnly: boolean): CapabilityRequest[] | null {
+patchClass(() => Store, "capabilityRequestList", function (this: Store, pendingOnly: boolean): CapabilityRequest[] | null {
   let q = `SELECT id, agent_id, tool_name, capability, params, reason, status, created_at, decided_at
 	      FROM capability_requests`;
   if (pendingOnly) {
@@ -144,10 +144,10 @@ Store.prototype.capabilityRequestList = function (this: Store, pendingOnly: bool
     rows.close();
   }
   return out;
-};
+});
 
 // CapabilityRequestGet returns one request, or ok=false when no such id exists.
-Store.prototype.capabilityRequestGet = function (this: Store, id: string): [CapabilityRequest, boolean] {
+patchClass(() => Store, "capabilityRequestGet", function (this: Store, id: string): [CapabilityRequest, boolean] {
   const rows = this.db.query(
     `SELECT id, agent_id, tool_name, capability, params, reason, status, created_at, decided_at
 		 FROM capability_requests WHERE id = ?`,
@@ -163,7 +163,7 @@ Store.prototype.capabilityRequestGet = function (this: Store, id: string): [Capa
   } finally {
     rows.close();
   }
-};
+});
 
 // CapabilityRequestDecide settles a request and, when approving, writes the grant
 // it confers — both in one transaction, so a decision never leaves a request
@@ -171,7 +171,7 @@ Store.prototype.capabilityRequestGet = function (this: Store, id: string): [Capa
 //
 // The guard on status is what makes a second approval a no-op rather than a second
 // grant: ok=false means the request was already decided, or never existed.
-Store.prototype.capabilityRequestDecide = function (this: Store, id: string, status: string, grantID: string): boolean {
+patchClass(() => Store, "capabilityRequestDecide", function (this: Store, id: string, status: string, grantID: string): boolean {
   if (status !== CapabilityRequestApproved && status !== CapabilityRequestDenied) {
     // Go %q → JSON.stringify (double-quoted)
     throw new Error(
@@ -235,11 +235,11 @@ Store.prototype.capabilityRequestDecide = function (this: Store, id: string, sta
     tx.rollback(); // no-op once Commit succeeds
     throw e;
   }
-};
+});
 
 // CapabilityGrantList returns every grant in force, approved ones first so an
 // operator reading it sees what they conferred before what the file did.
-Store.prototype.capabilityGrantList = function (this: Store): CapabilityGrant[] | null {
+patchClass(() => Store, "capabilityGrantList", function (this: Store,): CapabilityGrant[] | null {
   const rows = this.db.query(
     `SELECT id, source, capability, params, request_id, created_at
 		 FROM capability_grants
@@ -270,14 +270,14 @@ Store.prototype.capabilityGrantList = function (this: Store): CapabilityGrant[] 
     rows.close();
   }
   return out;
-};
+});
 
 // CapabilityGrantRevoke removes one grant. ok=false means no such id.
 //
 // Only an `approved` grant is revocable here. A `config` or `default` row is
 // derived — it would reappear at the next boot — so revoking one is an edit to
 // nine.toml, not a command.
-Store.prototype.capabilityGrantRevoke = function (this: Store, id: string): boolean {
+patchClass(() => Store, "capabilityGrantRevoke", function (this: Store, id: string): boolean {
   const res = this.db.exec(`DELETE FROM capability_grants WHERE id = ? AND source = 'approved'`, id);
   const n = res.rowsAffected();
   if (n === 0) {
@@ -285,7 +285,7 @@ Store.prototype.capabilityGrantRevoke = function (this: Store, id: string): bool
   }
   this.journalState("", EvCapabilityRevoked, { grant_id: id });
   return true;
-};
+});
 
 // CapabilityGrantsReconcile replaces every derived grant with the ones passed,
 // in one transaction, and leaves `approved` rows untouched.
@@ -296,7 +296,7 @@ Store.prototype.capabilityGrantRevoke = function (this: Store, id: string): bool
 // away, and one it never mentioned is not its business. The alternative — seeding
 // once behind a sentinel — cannot express the removal, and for a capability
 // ceiling removal is the case that has to work.
-Store.prototype.capabilityGrantsReconcile = function (this: Store, derived: CapabilityGrant[]): void {
+patchClass(() => Store, "capabilityGrantsReconcile", function (this: Store, derived: CapabilityGrant[]): void {
   const tx: Tx = this.db.beginWrite();
   try {
     tx.exec(`DELETE FROM capability_grants WHERE source IN ('config', 'default')`);
@@ -317,7 +317,7 @@ Store.prototype.capabilityGrantsReconcile = function (this: Store, derived: Capa
     tx.rollback(); // no-op once Commit succeeds
     throw e;
   }
-};
+});
 
 // scannable is Go's `interface{ Scan(...any) error }` satisfied by *sql.Rows
 // after Next.

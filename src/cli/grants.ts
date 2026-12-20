@@ -5,6 +5,7 @@ import { CLI } from "./commands.js";
 import { shortID } from "./output.js"; // TS2307 until output.ts is ported
 import "./processes.js"; // installs dialDaemon on CLI
 import { goFprint, goFprintln, type WriteLike } from "./index.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./commands.js" {
   interface CLI {
@@ -24,7 +25,7 @@ declare module "./commands.js" {
 // daemon spawned for the purpose would take effect in a process that then exits.
 
 // Grants lists capability requests and the grants in force.
-CLI.prototype.grants = async function (this: CLI, cfg: Config, all: boolean): Promise<Error | null> {
+patchClass(() => CLI, "grants", async function (this: CLI, cfg: Config, all: boolean): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -36,10 +37,10 @@ CLI.prototype.grants = async function (this: CLI, cfg: Config, all: boolean): Pr
   } finally {
     done();
   }
-};
+});
 
 // GrantsDecide settles one request, or revokes one grant.
-CLI.prototype.grantsDecide = async function (this: CLI, cfg: Config, action: string, id: string): Promise<Error | null> {
+patchClass(() => CLI, "grantsDecide", async function (this: CLI, cfg: Config, action: string, id: string): Promise<Error | null> {
   if (id === "") {
     return new Error(`usage: nine grants ${action} <id>`);
   }
@@ -54,7 +55,7 @@ CLI.prototype.grantsDecide = async function (this: CLI, cfg: Config, action: str
   } finally {
     done();
   }
-};
+});
 
 function printCapabilityState(w: WriteLike, state: CapabilityState, all: boolean): void {
   let pending = 0;

@@ -4,6 +4,7 @@
 // prototype assignment (the sqldb/browse.ts pattern).
 import { Store } from "./db.js";
 import { EvNotification } from "./journal_state.js";
+import { patchClass } from "../util/patch.js";
 
 // UserNotification is one row from the user_notifications table — a
 // human-facing message posted by a background agent that has no interactive
@@ -36,7 +37,7 @@ declare module "./db.js" {
 
 // UserNotificationCreate posts a message to the human-facing feed, attributed
 // to agentID. Silently ignores duplicate ids.
-Store.prototype.userNotificationCreate = function (this: Store, id: string, agentID: string, message: string): void {
+patchClass(() => Store, "userNotificationCreate", function (this: Store, id: string, agentID: string, message: string): void {
   const res = this.db.exec(
     `INSERT INTO user_notifications(id, agent_id, message)
 		 VALUES(?,?,?)
@@ -48,11 +49,11 @@ Store.prototype.userNotificationCreate = function (this: Store, id: string, agen
   if (res.rowsAffected() > 0) {
     this.journalState(agentID, EvNotification, { id, message });
   }
-};
+});
 
 // UserNotificationList returns feed entries oldest-first. When unseenOnly is
 // true only entries not yet marked seen are returned.
-Store.prototype.userNotificationList = function (this: Store, unseenOnly: boolean): UserNotification[] | null {
+patchClass(() => Store, "userNotificationList", function (this: Store, unseenOnly: boolean): UserNotification[] | null {
   let query = `SELECT id, agent_id, message, seen, created_at
 	          FROM user_notifications`;
   if (unseenOnly) {
@@ -70,16 +71,16 @@ Store.prototype.userNotificationList = function (this: Store, unseenOnly: boolea
   rows.close();
   if (err) throw err;
   return ns;
-};
+});
 
 // UserNotificationMarkSeen marks a single feed entry as seen.
-Store.prototype.userNotificationMarkSeen = function (this: Store, id: string): void {
+patchClass(() => Store, "userNotificationMarkSeen", function (this: Store, id: string): void {
   this.db.exec(`UPDATE user_notifications SET seen=1 WHERE id=?`, id);
-};
+});
 
 // UserNotificationCountUnseen returns how many feed entries are not yet seen —
 // the number a status badge would surface.
-Store.prototype.userNotificationCountUnseen = function (this: Store): number {
+patchClass(() => Store, "userNotificationCountUnseen", function (this: Store,): number {
   const [n] = this.db.queryRow(`SELECT COUNT(*) FROM user_notifications WHERE seen = 0`).scan() as [number];
   return n;
-};
+});

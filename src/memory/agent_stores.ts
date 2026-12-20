@@ -13,6 +13,7 @@ import { dirname, extname, join } from "node:path";
 import { ErrNoRows, Store, errorMessage, open as openStore } from "./db.js";
 import { Mutex } from "../util/mutex.js";
 import { nowText } from "./time.js";
+import { patchClass } from "../util/patch.js";
 
 // DefaultMaxOpenAgents is the default LRU cap on concurrently open agent
 // databases (Q35).
@@ -197,7 +198,7 @@ declare module "./db.js" {
 }
 
 // SessionIndexSet records which agent's database holds a session's rows.
-Store.prototype.sessionIndexSet = function (this: Store, id: string, agentID: string, status: string): void {
+patchClass(() => Store, "sessionIndexSet", function (this: Store, id: string, agentID: string, status: string): void {
   this.db.exec(
     `INSERT INTO session_index (id, agent_id, status, updated_at) VALUES (?, ?, ?, ?)
 		 ON CONFLICT (id) DO UPDATE SET agent_id = excluded.agent_id, status = excluded.status,
@@ -207,11 +208,11 @@ Store.prototype.sessionIndexSet = function (this: Store, id: string, agentID: st
     status,
     nowText(),
   );
-};
+});
 
 // SessionIndexGet returns the agent id a session is mapped to. Like the Go
 // original it swallows read errors and reports (\"\", false) for them.
-Store.prototype.sessionIndexGet = function (this: Store, id: string): [string, boolean] {
+patchClass(() => Store, "sessionIndexGet", function (this: Store, id: string): [string, boolean] {
   try {
     const [agentID] = this.db.queryRow(`SELECT agent_id FROM session_index WHERE id = ?`, id).scan() as [string];
     return [agentID, true];
@@ -219,12 +220,12 @@ Store.prototype.sessionIndexGet = function (this: Store, id: string): [string, b
     if (e === ErrNoRows) return ["", false];
     return ["", false]; // Go: return agentID, err == nil — any error is a miss
   }
-};
+});
 
 // SessionIndexDelete drops a session's index row (session_delete).
-Store.prototype.sessionIndexDelete = function (this: Store, id: string): void {
+patchClass(() => Store, "sessionIndexDelete", function (this: Store, id: string): void {
   this.db.exec(`DELETE FROM session_index WHERE id = ?`, id);
-};
+});
 
 // SessionIndexEntry is one row of session_index. Internal struct (no json
 // tags — consumers map it onto wire types by hand), so the fields are
@@ -238,7 +239,7 @@ export interface SessionIndexEntry {
 }
 
 // SessionIndexList returns the whole index (the roster's backbone).
-Store.prototype.sessionIndexList = function (this: Store): SessionIndexEntry[] | null {
+patchClass(() => Store, "sessionIndexList", function (this: Store,): SessionIndexEntry[] | null {
   const rows = this.db.query(
     `SELECT id, agent_id, status, created_at, updated_at FROM session_index ORDER BY updated_at DESC, id`,
   );
@@ -251,10 +252,10 @@ Store.prototype.sessionIndexList = function (this: Store): SessionIndexEntry[] |
   rows.close();
   if (err) throw err;
   return out;
-};
+});
 
 // CheckpointWAL checkpoints the store's write-ahead log so the db file is
 // self-contained (Q33 — called before a backup or bundle copies the file).
-Store.prototype.checkpointWAL = function (this: Store): void {
+patchClass(() => Store, "checkpointWAL", function (this: Store,): void {
   this.db.exec(`PRAGMA wal_checkpoint(TRUNCATE)`);
-};
+});

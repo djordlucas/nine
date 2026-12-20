@@ -9,6 +9,7 @@
 // installed on its prototype below.
 import { DB, ReadOnlyError, Result } from "./sqldb.js";
 import { isOwn, type Write } from "./policy.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./sqldb.js" {
   interface DB {
@@ -94,7 +95,7 @@ export const MaxPage = 500;
 
 // tables lists the database's tables and views, without SQLite's own and
 // without the shadow tables a virtual table keeps its index in.
-DB.prototype.tables = async function (signal: AbortSignal | undefined): Promise<Table[]> {
+patchClass(() => DB, "tables", async function (this: DB, signal: AbortSignal | undefined): Promise<Table[]> {
   const list = await this.query(signal, "PRAGMA table_list");
   const col = index(list.columns);
   const out: Table[] = [];
@@ -114,10 +115,10 @@ DB.prototype.tables = async function (signal: AbortSignal | undefined): Promise<
     out.push(t);
   }
   return out;
-};
+});
 
 // rows returns up to limit rows of a table from offset.
-DB.prototype.rows = async function (
+patchClass(() => DB, "rows", async function (this: DB, 
   signal: AbortSignal | undefined,
   table: string,
   offset: number,
@@ -150,10 +151,10 @@ DB.prototype.rows = async function (
     p.rows = rows;
   }
   return p;
-};
+});
 
 // insertRow adds a row; values not given take the column's default.
-DB.prototype.insertRow = async function (
+patchClass(() => DB, "insertRow", async function (this: DB, 
   signal: AbortSignal | undefined,
   table: string,
   values: Record<string, unknown>,
@@ -165,10 +166,10 @@ DB.prototype.insertRow = async function (
     q = `INSERT INTO ${quote(t.name)} (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`;
   }
   return write(this, signal, q, args);
-};
+});
 
 // updateRow sets the given columns of the row with rowid.
-DB.prototype.updateRow = async function (
+patchClass(() => DB, "updateRow", async function (this: DB, 
   signal: AbortSignal | undefined,
   table: string,
   rowid: number,
@@ -184,21 +185,21 @@ DB.prototype.updateRow = async function (
   }
   const q = `UPDATE ${quote(t.name)} SET ${cols.join(", ")} WHERE _rowid_ = ?`;
   return write(this, signal, q, [...args, rowid]);
-};
+});
 
 // deleteRow deletes the row with rowid.
-DB.prototype.deleteRow = async function (
+patchClass(() => DB, "deleteRow", async function (this: DB, 
   signal: AbortSignal | undefined,
   table: string,
   rowid: number,
 ): Promise<RunResult> {
   const t = await rowTableOf(this, signal, table);
   return write(this, signal, "DELETE FROM " + quote(t.name) + " WHERE _rowid_ = ?", [rowid]);
-};
+});
 
 // run runs one statement as written: a read returns its rows, anything else
 // runs under a program's policy and returns what it changed.
-DB.prototype.run = async function (signal: AbortSignal | undefined, q: string, ...args: unknown[]): Promise<RunResult> {
+patchClass(() => DB, "run", async function (this: DB, signal: AbortSignal | undefined, q: string, ...args: unknown[]): Promise<RunResult> {
   let res: Result;
   try {
     res = await this.query(signal, q, ...args);
@@ -213,7 +214,7 @@ DB.prototype.run = async function (signal: AbortSignal | undefined, q: string, .
   out.rows = res.rows;
   out.truncated = res.truncated;
   return out;
-};
+});
 
 async function write(db: DB, signal: AbortSignal | undefined, q: string, args: unknown[]): Promise<RunResult> {
   const r = await db.exec(signal, q, ...args);

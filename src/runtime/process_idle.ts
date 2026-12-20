@@ -3,6 +3,7 @@ import { goalCadence } from "./goal_session.js";
 import type { liveProc } from "./process_live.js";
 import { durationString } from "./standing_observe.js";
 import { StandingRunner } from "./standing_tools.js";
+import { patchClass } from "../util/patch.js";
 
 // Idle backoff (docs/goal-sessions.md): a goal session's clock wakes it to work
 // on its goal, and once the work is done a wake finds nothing to do. Each such
@@ -78,7 +79,7 @@ export function backsOff(lp: liveProc): boolean {
 // caused, and when the clock should slow, moves the next tick back.
 // (Declared async in standing_tools.ts's StandingRunner interface; the body is
 // synchronous — the lock is the only await.)
-StandingRunner.prototype.noteTurn = async function (this: StandingRunner, lp: liveProc, label: string, acted: boolean, now: Date): Promise<void> {
+patchClass(() => StandingRunner, "noteTurn", async function (this: StandingRunner, lp: liveProc, label: string, acted: boolean, now: Date): Promise<void> {
   if (!backsOff(lp)) {
     return;
   }
@@ -101,4 +102,4 @@ StandingRunner.prototype.noteTurn = async function (this: StandingRunner, lp: li
     return;
   }
   this.log.add(lp.row.id, "idle", `${streak} turns in a row changed nothing; next tick in ${durationString(wait)}`); // Go: wait.String()
-};
+});

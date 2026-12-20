@@ -10,6 +10,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { ErrNoRows, Store } from "./db.js";
+import { patchClass } from "../util/patch.js";
 
 // WorkerTokenInfo is what a validated token carries.
 //
@@ -46,7 +47,7 @@ function zeroWorkerTokenInfo(): WorkerTokenInfo {
 // WorkerTokenCreate mints a scoped token for agentID/role valid for ttlMs
 // (a Go time.Duration, in milliseconds here) and returns the raw token (shown
 // once; only its hash is stored).
-Store.prototype.workerTokenCreate = function (this: Store, agentID: string, role: string, ttlMs: number): string {
+patchClass(() => Store, "workerTokenCreate", function (this: Store, agentID: string, role: string, ttlMs: number): string {
   const raw = randomBytes(32).toString("base64url"); // Go: base64.RawURLEncoding (URL-safe, no padding)
   // Go: time.Now().Add(ttl).Unix() — seconds since the epoch.
   const expiresAt = Math.floor((Date.now() + ttlMs) / 1000);
@@ -58,11 +59,11 @@ Store.prototype.workerTokenCreate = function (this: Store, agentID: string, role
     expiresAt,
   );
   return raw;
-};
+});
 
 // WorkerTokenValidate reports the token's scope when raw is a live worker
 // token. An expired token is deleted and reported invalid.
-Store.prototype.workerTokenValidate = function (this: Store, raw: string): [WorkerTokenInfo, boolean] {
+patchClass(() => Store, "workerTokenValidate", function (this: Store, raw: string): [WorkerTokenInfo, boolean] {
   let agentID: string;
   let role: string;
   let exp: number;
@@ -85,10 +86,10 @@ Store.prototype.workerTokenValidate = function (this: Store, raw: string): [Work
     return [zeroWorkerTokenInfo(), false];
   }
   return [info, true];
-};
+});
 
 // WorkerTokenRevokeAgent revokes every token of one agent — called when the
 // agent's worker connection closes (adr/agent-processes.md §5).
-Store.prototype.workerTokenRevokeAgent = function (this: Store, agentID: string): void {
+patchClass(() => Store, "workerTokenRevokeAgent", function (this: Store, agentID: string): void {
   this.db.exec(`DELETE FROM worker_tokens WHERE agent_id = ?`, agentID);
-};
+});

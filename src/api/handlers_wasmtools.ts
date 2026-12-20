@@ -11,6 +11,7 @@ import * as apigen from "./apigen/api.gen.js"; // TS2307 until apigen lands
 import * as protocol from "../protocol/index.js";
 import { Server } from "./server.js";
 import { errorBody } from "./strict.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -35,8 +36,7 @@ async function wasmToolsOp(
   return JSON.parse(text);
 }
 
-Server.prototype.listGeneratedTools = async function (
-  this: Server,
+patchClass(() => Server, "listGeneratedTools", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListGeneratedToolsRequestObject,
 ): Promise<apigen.ListGeneratedToolsResponseObject> {
@@ -77,10 +77,9 @@ Server.prototype.listGeneratedTools = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.getGeneratedTool = async function (
-  this: Server,
+patchClass(() => Server, "getGeneratedTool", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetGeneratedToolRequestObject,
 ): Promise<apigen.GetGeneratedToolResponseObject> {
@@ -122,10 +121,9 @@ Server.prototype.getGeneratedTool = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.getGeneratedToolSource = async function (
-  this: Server,
+patchClass(() => Server, "getGeneratedToolSource", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetGeneratedToolSourceRequestObject,
 ): Promise<apigen.GetGeneratedToolSourceResponseObject> {
@@ -162,10 +160,9 @@ Server.prototype.getGeneratedToolSource = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.runGeneratedTool = async function (
-  this: Server,
+patchClass(() => Server, "runGeneratedTool", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.RunGeneratedToolRequestObject,
 ): Promise<apigen.RunGeneratedToolResponseObject> {
@@ -203,10 +200,9 @@ Server.prototype.runGeneratedTool = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.revokeGeneratedTool = async function (
-  this: Server,
+patchClass(() => Server, "revokeGeneratedTool", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.RevokeGeneratedToolRequestObject,
 ): Promise<apigen.RevokeGeneratedToolResponseObject> {
@@ -243,4 +239,4 @@ Server.prototype.revokeGeneratedTool = async function (
   } finally {
     cl.close();
   }
-};
+});

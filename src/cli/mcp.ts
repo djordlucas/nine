@@ -7,6 +7,7 @@ import { serveStdio } from "../mcp/server.js";
 import { type Client } from "../protocol/index.js";
 import { CLI } from "./commands.js";
 import { asError } from "./index.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./commands.js" {
   interface CLI {
@@ -40,7 +41,7 @@ class MCPExportClient implements ExportClient {
 }
 
 // MCPExport serves the daemon's tool roster as an MCP stdio server.
-CLI.prototype.mcpExport = async function (this: CLI, cfg: Config): Promise<Error | null> {
+patchClass(() => CLI, "mcpExport", async function (this: CLI, cfg: Config): Promise<Error | null> {
   // CLI.connect (commands.go) — starts the daemon if none is up. It returns
   // the connection or an Error, not a throw.
   const conn = await this.connect(cfg);
@@ -92,4 +93,4 @@ CLI.prototype.mcpExport = async function (this: CLI, cfg: Config): Promise<Error
   } finally {
     cl.close(); // defer cl.Close() //nolint:errcheck
   }
-};
+});

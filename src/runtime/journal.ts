@@ -15,6 +15,7 @@ import type * as llm from "../llm/index.js";
 import type { SessionEvent } from "../memory/events.js";
 import { log } from "../util/logger.js";
 import { AgentWorker } from "./agent_worker.js";
+import { patchClass } from "../util/patch.js";
 
 // Wire payload types: property names are the Go json tag names verbatim.
 
@@ -135,7 +136,7 @@ export function toolSpan(turn: number, n: number): string {
 // a no-op when no sink is configured. turn is passed explicitly so callers on
 // the worker goroutine avoid locking; concurrent callers (emitEvent) pass a
 // lock-guarded snapshot.
-AgentWorker.prototype.journal = function (this: AgentWorker, turn: number, typ: string, span: string, parent: string, payload: unknown): void {
+patchClass(() => AgentWorker, "journal", function (this: AgentWorker, turn: number, typ: string, span: string, parent: string, payload: unknown): void {
   if (this.sink === null || this.sink === undefined) {
     return;
   }
@@ -157,18 +158,18 @@ AgentWorker.prototype.journal = function (this: AgentWorker, turn: number, typ: 
     type: typ,
     payload: b,
   } as SessionEvent);
-};
+});
 
 // journalToolStart records a tool_start under the current LLM call and advances
 // the per-turn tool counter. Runs on the worker goroutine.
-AgentWorker.prototype.journalToolStart = function (this: AgentWorker, turn: number, name: string, input: unknown): void {
+patchClass(() => AgentWorker, "journalToolStart", function (this: AgentWorker, turn: number, name: string, input: unknown): void {
   this.toolN++;
   const p: toolStartPayload = { name };
   if (input !== undefined && input !== null) p.input = input; // omitempty
   this.journal(turn, "tool_start", toolSpan(turn, this.toolN), llmSpan(turn, this.llmCallN), p);
-};
+});
 
-AgentWorker.prototype.journalToolEnd = function (this: AgentWorker, turn: number, name: string, input: unknown, out: ToolOutcome): void {
+patchClass(() => AgentWorker, "journalToolEnd", function (this: AgentWorker, turn: number, name: string, input: unknown, out: ToolOutcome): void {
   // Built field-by-field so the omitempty fields (truncated, spill_path,
   // output_chars, error) are absent exactly when Go's json.Marshal omits them;
   // JSON.stringify only drops undefined, not zero values.
@@ -184,4 +185,4 @@ AgentWorker.prototype.journalToolEnd = function (this: AgentWorker, turn: number
   if (out.outputChars !== 0) p.output_chars = out.outputChars;
   if (out.err !== "") p.error = out.err;
   this.journal(turn, "tool_end", toolSpan(turn, this.toolN), llmSpan(turn, this.llmCallN), p);
-};
+});

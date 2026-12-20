@@ -3,6 +3,7 @@ import { socketPath, type Config } from "../config/index.js";
 import { canConnect, Client, type ProcessInfo, type ProcessLogLine } from "../protocol/index.js";
 import { CLI } from "./commands.js";
 import { goErrText, goFprint, goFprintln } from "./index.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./commands.js" {
   interface CLI {
@@ -20,7 +21,7 @@ declare module "./commands.js" {
 
 // Processes prints the process roster: everything Nine runs between your
 // turns (docs/processes.md).
-CLI.prototype.processes = async function (this: CLI, cfg: Config): Promise<Error | null> {
+patchClass(() => CLI, "processes", async function (this: CLI, cfg: Config): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -51,7 +52,7 @@ CLI.prototype.processes = async function (this: CLI, cfg: Config): Promise<Error
   } finally {
     done();
   }
-};
+});
 
 // processNote is the roster's last column: the trigger, and why a process is
 // not running when it is not — the line an operator reads to learn why
@@ -70,7 +71,7 @@ function processNote(p: ProcessInfo): string {
 }
 
 // ProcessShow prints one process in full, with its recent activity.
-CLI.prototype.processShow = async function (this: CLI, cfg: Config, id: string, lines: number): Promise<Error | null> {
+patchClass(() => CLI, "processShow", async function (this: CLI, cfg: Config, id: string, lines: number): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -134,7 +135,7 @@ CLI.prototype.processShow = async function (this: CLI, cfg: Config, id: string, 
   } finally {
     done();
   }
-};
+});
 
 function printProcessLog(c: CLI, lines: ProcessLogLine[]): void {
   for (const e of lines) {
@@ -153,7 +154,7 @@ function printProcessLog(c: CLI, lines: ProcessLogLine[]): void {
 }
 
 // ProcessControl starts or stops a process as the operator.
-CLI.prototype.processControl = async function (this: CLI, cfg: Config, id: string, action: string): Promise<Error | null> {
+patchClass(() => CLI, "processControl", async function (this: CLI, cfg: Config, id: string, action: string): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -165,11 +166,11 @@ CLI.prototype.processControl = async function (this: CLI, cfg: Config, id: strin
   } finally {
     done();
   }
-};
+});
 
 // ProcessSend gives a live process a message from the operator as its next
 // trigger.
-CLI.prototype.processSend = async function (this: CLI, cfg: Config, id: string, text: string): Promise<Error | null> {
+patchClass(() => CLI, "processSend", async function (this: CLI, cfg: Config, id: string, text: string): Promise<Error | null> {
   const [cl, done, err] = await this.dialDaemon(cfg);
   if (err !== null || cl === null) {
     return err;
@@ -181,7 +182,7 @@ CLI.prototype.processSend = async function (this: CLI, cfg: Config, id: string, 
   } finally {
     done();
   }
-};
+});
 
 // ToolCall invokes one tool once and prints the whole envelope.
 //
@@ -191,7 +192,7 @@ CLI.prototype.processSend = async function (this: CLI, cfg: Config, id: string, 
 // tested it" would have silently broken the production run. `--live-state` opts
 // in when reproducing a bug needs the real store. Capabilities are never
 // — a test that cannot make the tool's actual calls tests nothing.
-CLI.prototype.toolCall = async function (this: CLI, cfg: Config, tool: string, argsJSON: string, liveState: boolean): Promise<Error | null> {
+patchClass(() => CLI, "toolCall", async function (this: CLI, cfg: Config, tool: string, argsJSON: string, liveState: boolean): Promise<Error | null> {
   if (argsJSON === "") {
     argsJSON = "{}";
   }
@@ -217,7 +218,7 @@ CLI.prototype.toolCall = async function (this: CLI, cfg: Config, tool: string, a
   } finally {
     done();
   }
-};
+});
 
 // dialDaemon connects to a running daemon for inspection, reporting the "none
 // running" case once rather than at every call site.
@@ -225,7 +226,7 @@ CLI.prototype.toolCall = async function (this: CLI, cfg: Config, tool: string, a
 // Deliberately not CLI.connect, which starts a daemon if none is up. Reading a
 // process's status should not bring a daemon into existence — the honest
 // answer to "what is running" when nothing is running is "nothing".
-CLI.prototype.dialDaemon = async function (this: CLI, cfg: Config): Promise<[Client | null, () => void, Error | null]> {
+patchClass(() => CLI, "dialDaemon", async function (this: CLI, cfg: Config): Promise<[Client | null, () => void, Error | null]> {
   const sock = socketPath(cfg);
   if (!(await canConnect(sock))) {
     goFprintln(this.out, "no daemon running; start one with `nine daemon`");
@@ -238,7 +239,7 @@ CLI.prototype.dialDaemon = async function (this: CLI, cfg: Config): Promise<[Cli
     return [null, () => {}, new Error(`connect: ${goErrText(e)}`, { cause: e })];
   }
   return [cl, () => { cl.close(); }, null]; //nolint:errcheck
-};
+});
 
 function oneLineDetail(s: string): string {
   const i = s.indexOf("\n");

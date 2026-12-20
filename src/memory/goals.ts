@@ -5,6 +5,7 @@
 import { ErrNoRows, Store, errorMessage } from "./db.js";
 import { nowText } from "./time.js";
 import { EvGoalCreated, EvGoalDeleted, EvGoalStatus } from "./journal_state.js";
+import { patchClass } from "../util/patch.js";
 
 // PursueDefaultIntervalSecs is how often a goal session with no cadence of its
 // own wakes: every five minutes (docs/goal-sessions.md).
@@ -87,7 +88,7 @@ declare module "./db.js" {
 }
 
 // GoalCreate creates a new goal. Silently ignores duplicates.
-Store.prototype.goalCreate = function (this: Store, id: string, description: string, parentID: string, parentType: string): void {
+patchClass(() => Store, "goalCreate", function (this: Store, id: string, description: string, parentID: string, parentType: string): void {
   const res = this.db.exec(
     `INSERT INTO goals(id, description, parent_id, parent_type)
 		 VALUES(?,?,nullif(?,?),nullif(?,?))
@@ -102,10 +103,10 @@ Store.prototype.goalCreate = function (this: Store, id: string, description: str
   if (res.rowsAffected() > 0) {
     this.journalState(id, EvGoalCreated, { id, description, parent_id: parentID });
   }
-};
+});
 
 // GoalGet returns a goal by id. Returns null if not found.
-Store.prototype.goalGet = function (this: Store, id: string): Goal | null {
+patchClass(() => Store, "goalGet", function (this: Store, id: string): Goal | null {
   let g: Goal;
   try {
     g = scanGoal(this.db.queryRow(`SELECT ` + goalColumns + ` ` + goalFrom + ` WHERE g.id = ?`, id));
@@ -122,10 +123,10 @@ Store.prototype.goalGet = function (this: Store, id: string): Goal | null {
     throw new Error(`list children of ${id}: ${errorMessage(err)}`);
   }
   return g;
-};
+});
 
 // GoalList returns all goals ordered by creation time.
-Store.prototype.goalList = function (this: Store): Goal[] | null {
+patchClass(() => Store, "goalList", function (this: Store,): Goal[] | null {
   const rows = this.db.query(`SELECT ` + goalColumns + ` ` + goalFrom + ` ORDER BY g.created_at`);
   let goals: Goal[] | null = null;
   while (rows.next()) {
@@ -135,22 +136,22 @@ Store.prototype.goalList = function (this: Store): Goal[] | null {
   rows.close();
   if (err) throw err;
   return goals;
-};
+});
 
 // GoalUpdateStatus updates the status of a goal.
-Store.prototype.goalUpdateStatus = function (this: Store, id: string, status: string): void {
+patchClass(() => Store, "goalUpdateStatus", function (this: Store, id: string, status: string): void {
   const res = this.db.exec(`UPDATE goals SET status=?, updated_at=? WHERE id=?`, status, nowText(), id);
   if (res.rowsAffected() > 0) {
     this.journalState(id, EvGoalStatus, { id, status });
   }
-};
+});
 
 // GoalUpdateDescription updates the description of a goal. Used by standing-agent
 // reconciliation to keep a config-owned goal's definition in sync with nine.toml
 // (adr/predefined-agents-design.md §4).
-Store.prototype.goalUpdateDescription = function (this: Store, id: string, description: string): void {
+patchClass(() => Store, "goalUpdateDescription", function (this: Store, id: string, description: string): void {
   this.db.exec(`UPDATE goals SET description=?, updated_at=? WHERE id=?`, description, nowText(), id);
-};
+});
 
 // GoalListChildren returns the ids of goals whose parent is id, oldest first.
 //
@@ -158,7 +159,7 @@ Store.prototype.goalUpdateDescription = function (this: Store, id: string, descr
 // edge, written by goal_create, so the children can simply be asked for. The
 // column it replaces was a free-text copy of the same relation that nothing read
 // and the model was told to keep up to date by hand.
-Store.prototype.goalListChildren = function (this: Store, id: string): string[] | null {
+patchClass(() => Store, "goalListChildren", function (this: Store, id: string): string[] | null {
   const rows = this.db.query(`SELECT id FROM goals WHERE parent_id = ? ORDER BY created_at ASC, id ASC`, id);
   let out: string[] | null = null;
   while (rows.next()) {
@@ -169,7 +170,7 @@ Store.prototype.goalListChildren = function (this: Store, id: string): string[] 
   rows.close();
   if (err) throw err;
   return out;
-};
+});
 
 // GoalDelete removes a goal and every goal beneath it, returning the ids
 // removed, the goal itself first. A missing id removes nothing and returns an
@@ -181,7 +182,7 @@ Store.prototype.goalListChildren = function (this: Store, id: string): string[] 
 // the subtree is orphaned rows. The walk and the delete share one transaction,
 // so a goal created under the subtree mid-delete is either seen or not parented
 // to anything deleted.
-Store.prototype.goalDelete = function (this: Store, id: string): string[] | null {
+patchClass(() => Store, "goalDelete", function (this: Store, id: string): string[] | null {
   const tx = this.db.beginWrite();
   try {
     const rows = tx.query(
@@ -212,4 +213,4 @@ Store.prototype.goalDelete = function (this: Store, id: string): string[] | null
   } finally {
     tx.rollback(); // no-op once commit succeeded (Go's deferred tx.Rollback())
   }
-};
+});

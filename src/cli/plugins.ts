@@ -13,6 +13,7 @@ import { CLI } from "./commands.js";
 import { asError, goErrText, goFprint, goFprintln, type WriteLike } from "./index.js";
 import "./processes.js"; // installs dialDaemon on CLI
 import { relPath } from "./skills.js"; // TS2307 until skills.ts is ported (it is — sibling file)
+import { patchClass } from "../util/patch.js";
 
 declare module "./commands.js" {
   interface CLI {
@@ -31,7 +32,7 @@ declare module "./commands.js" {
 // loaded, plus any user plugins that were skipped at boot with the reason. It
 // requires a running daemon — the roster is live state, not something the CLI can
 // derive on its own.
-CLI.prototype.plugins = async function (this: CLI, cfg: Config): Promise<Error | null> {
+patchClass(() => CLI, "plugins", async function (this: CLI, cfg: Config): Promise<Error | null> {
   const sock = socketPath(cfg);
   if (!(await canConnect(sock))) {
     goFprintln(this.out, "no daemon running");
@@ -52,11 +53,11 @@ CLI.prototype.plugins = async function (this: CLI, cfg: Config): Promise<Error |
   } finally {
     cl.close(); // defer cl.Close() //nolint:errcheck
   }
-};
+});
 
 // PluginsReload asks the daemon to re-scan the user-plugin directory and reload
 // it, then prints the resulting roster. Built-in plugins are untouched.
-CLI.prototype.pluginsReload = async function (this: CLI, cfg: Config): Promise<Error | null> {
+patchClass(() => CLI, "pluginsReload", async function (this: CLI, cfg: Config): Promise<Error | null> {
   const sock = socketPath(cfg);
   if (!(await canConnect(sock))) {
     goFprintln(this.out, "no daemon running; nothing to reload");
@@ -78,7 +79,7 @@ CLI.prototype.pluginsReload = async function (this: CLI, cfg: Config): Promise<E
   } finally {
     cl.close(); // defer cl.Close() //nolint:errcheck
   }
-};
+});
 
 // printPlugins renders a plugin roster, built-ins first, then user plugins, with
 // a trailing note for any that were skipped.
@@ -122,7 +123,7 @@ function printPlugins(out: WriteLike, plugins: PluginStatus[]): void {
 // With no path it validates the configured [plugins].user_dir. A path may be a
 // directory (validate every manifest in it), a `.toml` manifest, or a plugin
 // binary directly.
-CLI.prototype.pluginValidate = async function (this: CLI, cfg: Config, p: string): Promise<Error | null> {
+patchClass(() => CLI, "pluginValidate", async function (this: CLI, cfg: Config, p: string): Promise<Error | null> {
   let target = p;
   if (target === "") {
     target = cfg.plugins.user_dir;
@@ -145,11 +146,11 @@ CLI.prototype.pluginValidate = async function (this: CLI, cfg: Config, p: string
     return this.validateManifest(target);
   }
   return this.validateBinary(target);
-};
+});
 
 // validatePluginDir validates every manifest found in dir and reports duplicate
 // tool names across the set (the daemon rejects such collisions at load).
-CLI.prototype.validatePluginDir = async function (this: CLI, dir: string): Promise<Error | null> {
+patchClass(() => CLI, "validatePluginDir", async function (this: CLI, dir: string): Promise<Error | null> {
   // filepath.Glob(dir/*.toml): top-level *.toml entries, sorted by name.
   let entries;
   try {
@@ -193,9 +194,9 @@ CLI.prototype.validatePluginDir = async function (this: CLI, dir: string): Promi
     return new Error(`${bad} plugin(s) failed validation`);
   }
   return null;
-};
+});
 
-CLI.prototype.validateManifest = async function (this: CLI, manifestPath: string): Promise<Error | null> {
+patchClass(() => CLI, "validateManifest", async function (this: CLI, manifestPath: string): Promise<Error | null> {
   let tools: string[];
   try {
     tools = await this.probeManifest(manifestPath);
@@ -205,9 +206,9 @@ CLI.prototype.validateManifest = async function (this: CLI, manifestPath: string
   }
   goFprint(this.out, "  ok    %s  [%s]\n", relPath(manifestPath), tools.join(", "));
   return null;
-};
+});
 
-CLI.prototype.validateBinary = async function (this: CLI, binPath: string): Promise<Error | null> {
+patchClass(() => CLI, "validateBinary", async function (this: CLI, binPath: string): Promise<Error | null> {
   // A bare binary has no manifest to say which transport it speaks, so try
   // both: socket HTTP (the default) first, stdio as the fallback.
   let desc;
@@ -220,11 +221,11 @@ CLI.prototype.validateBinary = async function (this: CLI, binPath: string): Prom
   const names = desc.tools.map((t) => t.name);
   goFprint(this.out, "  ok    %s  [%s]\n", relPath(binPath), names.join(", "));
   return null;
-};
+});
 
 // probeManifest loads a manifest, resolves its entrypoint, and probes the binary,
 // returning the advertised tool names.
-CLI.prototype.probeManifest = async function (this: CLI, manifestPath: string): Promise<string[]> {
+patchClass(() => CLI, "probeManifest", async function (this: CLI, manifestPath: string): Promise<string[]> {
   const m = await loadManifest(manifestPath);
   let bin = m.entrypoint;
   if (!path.isAbsolute(bin)) {
@@ -237,7 +238,7 @@ CLI.prototype.probeManifest = async function (this: CLI, manifestPath: string): 
   }
   const desc = await probeTransport(bin, m.transport ?? "");
   return desc.tools.map((t) => t.name);
-};
+});
 
 // firstClaimed records each tool under owner and returns a message for the first
 // tool already claimed by an earlier manifest, or "" when none collide.
@@ -261,7 +262,7 @@ function firstClaimed(tools: string[], claimed: Map<string, string>, owner: stri
 // disabled list, MCP handshake, tool collision — lands them in
 // [plugins].user_dir and reloads, so the tools reach running sessions from the
 // next turn (Q32).
-CLI.prototype.pluginInstall = async function (this: CLI, cfg: Config, src: string): Promise<Error | null> {
+patchClass(() => CLI, "pluginInstall", async function (this: CLI, cfg: Config, src: string): Promise<Error | null> {
   let files: Record<string, Uint8Array>;
   try {
     files = await pluginInstallFiles(src);
@@ -282,7 +283,7 @@ CLI.prototype.pluginInstall = async function (this: CLI, cfg: Config, src: strin
   } finally {
     done();
   }
-};
+});
 
 // pluginInstallFiles gathers the files to upload from a local path or a URL.
 // Keys are paths relative to the plugin root (the manifest sits at the top).

@@ -1,6 +1,8 @@
 // Port of internal/runtime/wasm_subagent.go.
 
 import { Buffer } from "node:buffer";
+import { patchClass } from "../util/patch.js";
+import { patchClassAssign } from "../util/patch.js";
 import { readFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -74,7 +76,6 @@ declare module "./builder.js" {
   }
 }
 
-const builderProto = AgentBuilder.prototype as unknown as Record<string, unknown>;
 
 // The wasm-spawn methods below hang on AgentBuilder by prototype assignment;
 // builder.ts only declares runSubAgentWasm/runSubAgentInProcess, so the rest are
@@ -116,21 +117,21 @@ function abortPromise(signal: AbortSignal | undefined): Promise<void> {
 
 // setWorkerSpawner wires the daemon's worker-spawner surface into the builder
 // (called from assembly, where both exist).
-builderProto.setWorkerSpawner = function (this: AgentBuilder, sp: WorkerSpawner): void {
+patchClass(() => AgentBuilder, "setWorkerSpawner", function (this: AgentBuilder, sp: WorkerSpawner): void {
   this.workerSpawner.set(sp);
-};
+});
 
 // setWorkerBin overrides the nine binary used for worker children (tests).
-builderProto.setWorkerBin = function (this: AgentBuilder, p: string): void {
+patchClass(() => AgentBuilder, "setWorkerBin", function (this: AgentBuilder, p: string): void {
   this.workerBin = p;
-};
+});
 
 // workerDispatcher builds the dispatcher a registered wasm worker's tool calls
 // run through (adr/wasm-agents.md): the same core tools a loop gets, bound to
 // the worker's agent id and pruned to its leaf role's allowlist, with approval
 // gates owned by the parent session — the wasm module forwards every tool call
 // here over the bridged socket.
-builderProto.workerDispatcher = function (this: AgentBuilder, agentID: string, roleName: string, parentID: string) {
+patchClass(() => AgentBuilder, "workerDispatcher", function (this: AgentBuilder, agentID: string, roleName: string, parentID: string) {
   const leaf = this.roles.resolveLeaf(roleName);
   const lc = this.cfg.loop;
   const d = newDispatcher();
@@ -160,14 +161,14 @@ builderProto.workerDispatcher = function (this: AgentBuilder, agentID: string, r
     this.registerApprovalGates(d, agentID, gate);
   }
   return d;
-};
+});
 
 // runSubAgentWasm runs one sub-agent loop as a Wasm module inside the
 // wasm-runner child (adr/wasm-agents.md, spawn = "wasm"). The daemon execs the
 // runner binary, hands it the embedded agent module over stdin, and the
 // runner bridges the daemon's worker socket to the module's stdio — so from
 // here on the protocol is identical to spawn = "process".
-builderProto.runSubAgentWasm = async function (
+patchClass(() => AgentBuilder, "runSubAgentWasm", async function (
   this: AgentBuilder,
   signal: AbortSignal | undefined,
   parentID: string,
@@ -293,11 +294,11 @@ builderProto.runSubAgentWasm = async function (
     }
     await runnerCleanupFn(); // Go: defer runnerCleanupFn()
   }
-};
+});
 
 // driveWasmWorker waits for the spawned worker to register, delivers the task,
 // and waits for its worker_result.
-builderProto.driveWasmWorker = async function (
+patchClass(() => AgentBuilder, "driveWasmWorker", async function (
   this: AgentBuilder,
   signal: AbortSignal | undefined,
   sp: WorkerSpawner,
@@ -371,7 +372,7 @@ builderProto.driveWasmWorker = async function (
   } finally {
     await stop(); // Go: defer stop()
   }
-};
+});
 
 // spawnWasmWorker starts one wasm worker for subID and returns its stop func
 // and crash channel. Production execs the wasm-runner with the module on stdin;
@@ -380,7 +381,7 @@ builderProto.driveWasmWorker = async function (
 // spawn mode either way.
 //
 // Returns [stop, crashCh, err].
-builderProto.spawnWasmWorker = async function (
+patchClass(() => AgentBuilder, "spawnWasmWorker", async function (
   this: AgentBuilder,
   sp: WorkerSpawner,
   subID: string,
@@ -454,21 +455,21 @@ builderProto.spawnWasmWorker = async function (
     void stopAsync();
   };
   return [stop, crashCh, null];
-};
+});
 
 // setSpawnWorkerHook installs a test-only replacement for exec'ing the
 // wasm-runner (see spawnWasmWorker). Production code never calls it.
-builderProto.setSpawnWorkerHook = function (
+patchClass(() => AgentBuilder, "setSpawnWorkerHook", function (
   this: AgentBuilder,
   hook: ((socketPath: string, subID: string, role: string, parentID: string) => [() => void, Channel<Error>, Error | null]) | null,
 ): void {
   this.spawnWorkerHook = hook;
-};
+});
 
 // runSubAgentInProcess is the test-only executor behind inProcessSpawn: it
 // builds the sub-agent loop with the same gate inheritance the wasm path gets
 // from the parent session, and runs it in-process. Production never takes it.
-builderProto.runSubAgentInProcess = async function (
+patchClass(() => AgentBuilder, "runSubAgentInProcess", async function (
   this: AgentBuilder,
   signal: AbortSignal | undefined,
   _parentID: string,
@@ -487,13 +488,13 @@ builderProto.runSubAgentInProcess = async function (
   } catch (err) {
     return { task, result: "", err: err as Error };
   }
-};
+});
 
 // setInProcessSpawnForTests makes sub-agent loops run in-process instead of
 // exec'ing the wasm-runner — a test double only; production is wasm-only.
-builderProto.setInProcessSpawnForTests = function (this: AgentBuilder): void {
+patchClass(() => AgentBuilder, "setInProcessSpawnForTests", function (this: AgentBuilder): void {
   this.inProcessSpawn = true;
-};
+});
 
 // envObject converts the Go-style "K=V" allowlist result to spawn's env object;
 // values may contain "=".

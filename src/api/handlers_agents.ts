@@ -16,6 +16,7 @@ import { Server } from "./server.js";
 import { errNotFound, errorBody, page } from "./strict.js";
 import { paginate, type pageParams } from "./params.js";
 import { parseTime } from "./handlers_board.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -87,8 +88,7 @@ export function toWireDefinition(d: apigen.AgentDefinition): protocol.AgentDefin
   return out;
 }
 
-Server.prototype.listAgents = async function (
-  this: Server,
+patchClass(() => Server, "listAgents", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListAgentsRequestObject,
 ): Promise<apigen.ListAgentsResponseObject> {
@@ -112,10 +112,9 @@ Server.prototype.listAgents = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.createAgent = async function (
-  this: Server,
+patchClass(() => Server, "createAgent", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.CreateAgentRequestObject,
 ): Promise<apigen.CreateAgentResponseObject> {
@@ -136,10 +135,9 @@ Server.prototype.createAgent = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.getAgent = async function (
-  this: Server,
+patchClass(() => Server, "getAgent", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetAgentRequestObject,
 ): Promise<apigen.GetAgentResponseObject> {
@@ -160,10 +158,9 @@ Server.prototype.getAgent = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.updateAgent = async function (
-  this: Server,
+patchClass(() => Server, "updateAgent", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.UpdateAgentRequestObject,
 ): Promise<apigen.UpdateAgentResponseObject> {
@@ -207,10 +204,9 @@ Server.prototype.updateAgent = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.deleteAgent = async function (
-  this: Server,
+patchClass(() => Server, "deleteAgent", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.DeleteAgentRequestObject,
 ): Promise<apigen.DeleteAgentResponseObject> {
@@ -231,10 +227,9 @@ Server.prototype.deleteAgent = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.importAgent = async function (
-  this: Server,
+patchClass(() => Server, "importAgent", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ImportAgentRequestObject,
 ): Promise<apigen.ImportAgentResponseObject> {
@@ -261,10 +256,9 @@ Server.prototype.importAgent = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.exportAgent = async function (
-  this: Server,
+patchClass(() => Server, "exportAgent", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ExportAgentRequestObject,
 ): Promise<apigen.ExportAgentResponseObject> {
@@ -285,10 +279,9 @@ Server.prototype.exportAgent = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.approveAgent = async function (
-  this: Server,
+patchClass(() => Server, "approveAgent", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ApproveAgentRequestObject,
 ): Promise<apigen.ApproveAgentResponseObject> {
@@ -309,10 +302,9 @@ Server.prototype.approveAgent = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.runAgent = async function (
-  this: Server,
+patchClass(() => Server, "runAgent", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.RunAgentRequestObject,
 ): Promise<apigen.RunAgentResponseObject> {
@@ -338,7 +330,7 @@ Server.prototype.runAgent = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // decodeBase64 is Go's base64.StdEncoding.DecodeString: strict about the
 // alphabet and padding, and the error names the first offending byte. Node's

@@ -10,6 +10,7 @@
 // prototype assignment (the sqldb/browse.ts pattern).
 import { ErrNoRows, Store, errorMessage } from "./db.js";
 import { newID } from "./workflows.js";
+import { patchClass } from "../util/patch.js";
 
 // Board task statuses: queued → running → done / failed; cancelled from queued
 // or running.
@@ -166,8 +167,7 @@ function readBack(id: string, err: unknown): Error {
 // BoardTaskCreate appends a queued task. The title must be non-empty; depth is
 // the poster's lineage depth, recorded so posting chains can end at max_depth.
 // role names the leaf role the worker runs under ('' = the worker's own).
-Store.prototype.boardTaskCreate = function (
-  this: Store,
+patchClass(() => Store, "boardTaskCreate", function (this: Store,
   title: string,
   spec: string,
   postedBy: string,
@@ -206,11 +206,11 @@ Store.prototype.boardTaskCreate = function (
   }
   if (!ok) throw readBack(id, null);
   return t!;
-};
+});
 
 // BoardTaskList returns tasks newest-first (by created_at, id), optionally
 // filtered to one status ("" is all). limit <= 0 means no limit.
-Store.prototype.boardTaskList = function (this: Store, status: string, limit: number, offset: number): BoardTask[] | null {
+patchClass(() => Store, "boardTaskList", function (this: Store, status: string, limit: number, offset: number): BoardTask[] | null {
   let q = `SELECT ` + boardTaskCols + ` FROM board_tasks`;
   const args: unknown[] = [];
   if (status !== "") {
@@ -235,10 +235,10 @@ Store.prototype.boardTaskList = function (this: Store, status: string, limit: nu
   rows.close();
   if (err) throw err;
   return out;
-};
+});
 
 // BoardTaskGet returns one task by id.
-Store.prototype.boardTaskGet = function (this: Store, id: string): [BoardTask, boolean] {
+patchClass(() => Store, "boardTaskGet", function (this: Store, id: string): [BoardTask, boolean] {
   let t: BoardTask;
   try {
     t = scanBoardTask(this.db.queryRow(`SELECT ` + boardTaskCols + ` FROM board_tasks WHERE id = ?`, id));
@@ -247,12 +247,12 @@ Store.prototype.boardTaskGet = function (this: Store, id: string): [BoardTask, b
     throw e;
   }
   return [t, true];
-};
+});
 
 // BoardTaskClaim atomically moves a queued task to running under claimant. It
 // reports false when the task is missing or already taken — two workers cannot
 // claim one task.
-Store.prototype.boardTaskClaim = function (this: Store, id: string, claimant: string): [BoardTask, boolean] {
+patchClass(() => Store, "boardTaskClaim", function (this: Store, id: string, claimant: string): [BoardTask, boolean] {
   const res = this.db.exec(
     `UPDATE board_tasks SET status = ?, claimed_by = ?, claimed_at = strftime('%Y-%m-%dT%H:%M:%f000Z','now'),
 			updated_at = strftime('%Y-%m-%dT%H:%M:%f000Z','now')
@@ -274,11 +274,11 @@ Store.prototype.boardTaskClaim = function (this: Store, id: string, claimant: st
   }
   if (!ok) throw readBack(id, null);
   return [t!, true];
-};
+});
 
 // BoardTaskFinish sets a running task to a terminal state, only for its
 // claimant: done with a result, or failed with a reason.
-Store.prototype.boardTaskFinish = function (this: Store, id: string, claimant: string, status: string, result: string): [BoardTask, boolean] {
+patchClass(() => Store, "boardTaskFinish", function (this: Store, id: string, claimant: string, status: string, result: string): [BoardTask, boolean] {
   if (status !== BoardDone && status !== BoardFailed) {
     // Go: fmt.Errorf("board task: %q is not a terminal status", status)
     throw new Error(`board task: ${JSON.stringify(status)} is not a terminal status`);
@@ -305,10 +305,10 @@ Store.prototype.boardTaskFinish = function (this: Store, id: string, claimant: s
   }
   if (!ok) throw readBack(id, null);
   return [t!, true];
-};
+});
 
 // BoardTaskCancel moves a queued or running task to cancelled.
-Store.prototype.boardTaskCancel = function (this: Store, id: string): [BoardTask, boolean] {
+patchClass(() => Store, "boardTaskCancel", function (this: Store, id: string): [BoardTask, boolean] {
   const res = this.db.exec(
     `UPDATE board_tasks SET status = ?, finished_at = strftime('%Y-%m-%dT%H:%M:%f000Z','now'),
 			updated_at = strftime('%Y-%m-%dT%H:%M:%f000Z','now')
@@ -330,11 +330,11 @@ Store.prototype.boardTaskCancel = function (this: Store, id: string): [BoardTask
   }
   if (!ok) throw readBack(id, null);
   return [t!, true];
-};
+});
 
 // BoardTaskUpdate applies a patch to a task (operator CRUD, §2.6). It reports
 // false when the id is unknown.
-Store.prototype.boardTaskUpdate = function (this: Store, id: string, p: BoardTaskPatch): [BoardTask, boolean] {
+patchClass(() => Store, "boardTaskUpdate", function (this: Store, id: string, p: BoardTaskPatch): [BoardTask, boolean] {
   if (p.status != null && !validBoardStatus(p.status)) {
     // Go: fmt.Errorf("board task: unknown status %q", *p.Status)
     throw new Error(`board task: unknown status ${JSON.stringify(p.status)}`);
@@ -372,26 +372,26 @@ Store.prototype.boardTaskUpdate = function (this: Store, id: string, p: BoardTas
   }
   if (!ok) throw readBack(id, null);
   return [t!, true];
-};
+});
 
 // BoardTaskDelete removes a row outright (operator delete, §2.6).
-Store.prototype.boardTaskDelete = function (this: Store, id: string): boolean {
+patchClass(() => Store, "boardTaskDelete", function (this: Store, id: string): boolean {
   const res = this.db.exec(`DELETE FROM board_tasks WHERE id = ?`, id);
   return res.rowsAffected() > 0;
-};
+});
 
 // BoardTaskCountOpen counts a poster's queued+running tasks, for the
 // [board] max_queued admission guard (§2.4).
-Store.prototype.boardTaskCountOpen = function (this: Store, poster: string): number {
+patchClass(() => Store, "boardTaskCountOpen", function (this: Store, poster: string): number {
   const [n] = this.db
     .queryRow(`SELECT count(*) FROM board_tasks WHERE posted_by = ? AND status IN (?, ?)`, poster, BoardQueued, BoardRunning)
     .scan() as [number];
   return n;
-};
+});
 
 // BoardTaskFindAlike returns an open task with the same title and spec from the
 // same poster, for the duplicate admission guard (§2.4).
-Store.prototype.boardTaskFindAlike = function (this: Store, poster: string, title: string, spec: string): [BoardTask, boolean] {
+patchClass(() => Store, "boardTaskFindAlike", function (this: Store, poster: string, title: string, spec: string): [BoardTask, boolean] {
   let t: BoardTask;
   try {
     t = scanBoardTask(
@@ -413,12 +413,12 @@ Store.prototype.boardTaskFindAlike = function (this: Store, poster: string, titl
     throw e;
   }
   return [t, true];
-};
+});
 
 // BoardTaskNextQueued returns the highest-priority oldest queued task, for a
 // board worker's clock tick (adr/orchestrator-board.md §5 P3: process-backed
 // workers).
-Store.prototype.boardTaskNextQueued = function (this: Store): [BoardTask, boolean] {
+patchClass(() => Store, "boardTaskNextQueued", function (this: Store,): [BoardTask, boolean] {
   let t: BoardTask;
   try {
     t = scanBoardTask(
@@ -432,4 +432,4 @@ Store.prototype.boardTaskNextQueued = function (this: Store): [BoardTask, boolea
     throw e;
   }
   return [t, true];
-};
+});

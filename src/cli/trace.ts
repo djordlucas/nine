@@ -10,6 +10,7 @@ import "../memory/events.js"; // installs Store.prototype.sessionEventsByAgent
 import type { SessionEvent } from "../memory/events.js";
 import { CLI } from "./commands.js";
 import { fprintf, sprintf, type Writer } from "./output.js";
+import { patchClass } from "../util/patch.js";
 
 // Trace prints the session event journal for agentID as a compact one-line-per-
 // event timeline (adr/event-log.md §10). With turn > 0 only that turn is shown.
@@ -22,8 +23,7 @@ import { fprintf, sprintf, type Writer } from "./output.js";
 // When subAgents is true, each sub_agent_start event expands into the spawned
 // sub-agent's own journal, nested inline and indented beneath the marker, and
 // recursively for sub-agents of sub-agents.
-CLI.prototype.trace = async function (
-  this: CLI,
+patchClass(() => CLI, "trace", async function (this: CLI,
   cfg: Config,
   agentID: string,
   turn: number,
@@ -52,13 +52,12 @@ CLI.prototype.trace = async function (
   } finally {
     store.close();
   }
-};
+});
 
 // Replay reconstructs a single turn of agentID from the journal: each inner LLM
 // request → response → tool call I/O, with token usage and timings
 // (adr/event-log.md §10). turn must be > 0.
-CLI.prototype.replay = async function (
-  this: CLI,
+patchClass(() => CLI, "replay", async function (this: CLI,
   cfg: Config,
   agentID: string,
   turn: number,
@@ -70,7 +69,7 @@ CLI.prototype.replay = async function (
   if (events instanceof Error) return events;
   formatReplay(this.out, agentID, events, turn);
   return null;
-};
+});
 
 // readEvents opens the memory store read-only (see Trace) and returns agentID's
 // journal.

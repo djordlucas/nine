@@ -8,6 +8,7 @@ import { journalTransition, clipDetail } from "./standing_observe.js";
 import { pipeLabel, StandingRunner } from "./standing_tools.js";
 import type { RoleRegistry } from "./roles.js";
 import type { Daemon } from "./daemon.js";
+import { patchClass } from "../util/patch.js";
 
 // Board journal event types (adr/orchestrator-board.md §2.1): every transition
 // on the board is written to session_events, so the event stream, `nine trace`
@@ -231,8 +232,7 @@ declare module "./standing_tools.js" {
   }
 }
 
-StandingRunner.prototype.finishBoardTask = function (
-  this: StandingRunner,
+patchClass(() => StandingRunner, "finishBoardTask", function (this: StandingRunner,
   sessionID: string,
   taskID: string,
   reply: string,
@@ -252,4 +252,4 @@ StandingRunner.prototype.finishBoardTask = function (
   } catch (err) {
     log.warn("board: complete worker task", "task", taskID, "err", err);
   }
-};
+});

@@ -13,6 +13,7 @@ import * as protocol from "../protocol/index.js";
 import { MCPServer } from "../mcp/server.js";
 import { syncExportTools, type ExportClient, type ExportTool } from "../mcp/export.js";
 import { Server, httpError, writeJSONResponse, type Handler, type Request, type ResponseWriter } from "./server.js";
+import { patchClass } from "../util/patch.js";
 
 // mcpPath is the route server.ts mounts the export handler on ("/api/v1/mcp").
 export const mcpPath = "/api/v1/mcp";
@@ -58,7 +59,7 @@ class apiExportClient implements ExportClient {
 // touching the daemon: the roster is synced on the first request and then on a
 // ticker, so neither route registration nor an API boot with the daemon down
 // makes a socket call, and a failed sync leaves the last roster in place.
-Server.prototype.mcpHandler = function (this: Server): Handler {
+patchClass(() => Server, "mcpHandler", function (this: Server,): Handler {
   this.mcpOnce.do(() => {
     const srv = new MCPServer("nine", this.version); // WithToolCapabilities(false) is MCPServer's default
     this.mcpSrv = srv;
@@ -79,7 +80,7 @@ Server.prototype.mcpHandler = function (this: Server): Handler {
     }
     void sh(w, r);
   };
-};
+});
 
 // --- stateless MCP streamable HTTP (mcp-go's StreamableHTTPServer with
 // WithStateLess(true)), mirroring the handler in src/mcp/server.ts, which is

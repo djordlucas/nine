@@ -29,3 +29,4 @@ export * from "./handlers_skills.js";
 export * from "./handlers_system.js";
 export * from "./handlers_tools.js";
 export * from "./handlers_wasmtools.js";
+import { applyPatches } from "../util/patch.js"; applyPatches();

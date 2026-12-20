@@ -4,6 +4,7 @@
 // prototype assignment (the sqldb/browse.ts pattern).
 import { ErrNoRows, Store, type Tx } from "./db.js";
 import { nowText, writeTime } from "./time.js";
+import { patchClass } from "../util/patch.js";
 
 // byteLen is the byte length of s in UTF-8 — Go's len(s) on a string, used
 // wherever Go counts bytes (quota checks, the size column).
@@ -76,7 +77,7 @@ declare module "./db.js" {
 // sweep is periodic: without this filter a TTL would mean nothing until the next
 // tick, which is not what an author who wrote one expects. The sweep reclaims
 // the space; this makes the value invisible on time.
-Store.prototype.toolStateGet = function (this: Store, tool: string, scopeKey: string, key: string): [string, boolean] {
+patchClass(() => Store, "toolStateGet", function (this: Store, tool: string, scopeKey: string, key: string): [string, boolean] {
   let row: unknown[];
   try {
     row = this.db
@@ -95,7 +96,7 @@ Store.prototype.toolStateGet = function (this: Store, tool: string, scopeKey: st
     throw e;
   }
   return [row[0] as string, true];
-};
+});
 
 // ToolStateSet writes a value, enforcing q. It replaces an existing key.
 //
@@ -103,8 +104,7 @@ Store.prototype.toolStateGet = function (this: Store, tool: string, scopeKey: st
 // concurrent calls to the same tool are ordinary — a module is instantiated per
 // call, not per tool — so checking the quota outside the write would let both
 // observe room for the last key and both take it.
-Store.prototype.toolStateSet = function (
-  this: Store,
+patchClass(() => Store, "toolStateSet", function (this: Store,
   tool: string,
   scopeKey: string,
   key: string,
@@ -122,23 +122,22 @@ Store.prototype.toolStateSet = function (
     tx.rollback(); // no-op once Commit succeeds (Go's deferred tx.Rollback)
     throw e;
   }
-};
+});
 
 // ToolStateDelete removes a key. Deleting an absent key is not an error: a tool
 // clearing state it may or may not have written should not have to look first.
-Store.prototype.toolStateDelete = function (this: Store, tool: string, scopeKey: string, key: string): void {
+patchClass(() => Store, "toolStateDelete", function (this: Store, tool: string, scopeKey: string, key: string): void {
   this.db.exec(
     `DELETE FROM tool_state WHERE tool = ? AND scope_key = ? AND key = ?`,
     tool,
     scopeKey,
     key,
   );
-};
+});
 
 // ToolStateList returns the live keys under prefix, sorted. An empty prefix
 // lists the whole scope. Expired rows are omitted, per ToolStateGet.
-Store.prototype.toolStateList = function (
-  this: Store,
+patchClass(() => Store, "toolStateList", function (this: Store,
   tool: string,
   scopeKey: string,
   prefix: string,
@@ -167,7 +166,7 @@ Store.prototype.toolStateList = function (
     rows.close();
   }
   return out;
-};
+});
 
 // ToolStateSwap is compare-and-set: it writes value only if the current value
 // equals expected, or — when expected is null — only if the key is absent. It
@@ -177,8 +176,7 @@ Store.prototype.toolStateList = function (
 // a read-modify-write spanning two host calls is racy by construction, so
 // without a compare-and-set the first non-trivial use of this capability is a
 // bug the author cannot fix (adr/durable-and-long-running-tools.md §3.1).
-Store.prototype.toolStateSwap = function (
-  this: Store,
+patchClass(() => Store, "toolStateSwap", function (this: Store,
   tool: string,
   scopeKey: string,
   key: string,
@@ -232,27 +230,27 @@ Store.prototype.toolStateSwap = function (
     tx.rollback(); // no-op once Commit succeeds
     throw e;
   }
-};
+});
 
 // ToolStateExpire drops every expired row and returns how many. Run on the
 // sweeper's tick: expiry is reclaimed on a clock rather than on read, so a tool
 // cannot keep a value alive by never looking at it.
-Store.prototype.toolStateExpire = function (this: Store): number {
+patchClass(() => Store, "toolStateExpire", function (this: Store,): number {
   const res = this.db.exec(`DELETE FROM tool_state WHERE expires_at <> '' AND expires_at <= ?`, nowText());
   return res.rowsAffected();
-};
+});
 
 // ToolStateDropScope removes every key one scope holds. It is how a tool's state
 // is reclaimed when whatever it was scoped to goes away — a deleted
 // conversation, or a generated tool evicted from the catalog.
-Store.prototype.toolStateDropScope = function (this: Store, tool: string, scopeKey: string): void {
+patchClass(() => Store, "toolStateDropScope", function (this: Store, tool: string, scopeKey: string): void {
   this.db.exec(`DELETE FROM tool_state WHERE tool = ? AND scope_key = ?`, tool, scopeKey);
-};
+});
 
 // ToolStateUsage reports one scope's live key count and byte total, for
 // `nine tools show`. An operator diagnosing a tool that has stopped remembering
 // wants to see it sitting against its quota.
-Store.prototype.toolStateUsage = function (this: Store, tool: string, scopeKey: string): [number, number] {
+patchClass(() => Store, "toolStateUsage", function (this: Store, tool: string, scopeKey: string): [number, number] {
   const [keys, bytes] = this.db
     .queryRow(
       `SELECT count(*), coalesce(sum(size), 0) FROM tool_state
@@ -263,7 +261,7 @@ Store.prototype.toolStateUsage = function (this: Store, tool: string, scopeKey: 
     )
     .scan() as [number, number];
   return [keys, bytes];
-};
+});
 
 // scopeUsageTx counts the scope's keys and bytes, excluding `except`.
 //

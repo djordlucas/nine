@@ -1,4 +1,6 @@
 import { newID } from "../memory/workflows.js";
+import { patchClass } from "../util/patch.js";
+import { patchClassAssign } from "../util/patch.js";
 import type { Store } from "../memory/db.js";
 import type { SessionEvent } from "../memory/events.js";
 import { log } from "../util/logger.js";
@@ -32,7 +34,6 @@ export class reflectionMarks {
 // The reflection methods hang on AgentBuilder by prototype assignment;
 // builder.ts does not declare them (assembly calls spawnReflection through a
 // structural view), so they are reached the same way here.
-const builderProto = AgentBuilder.prototype as unknown as Record<string, unknown>;
 
 interface builderReflExt {
   spawnReflection(signal: AbortSignal | undefined, parentID: string, intervalMs: number): Promise<void>;
@@ -43,7 +44,7 @@ interface builderReflExt {
 // cadence allows. intervalMs <= 0 means reflection is off. It never recurses:
 // reflection children run through the wasm worker path, which does not post
 // agent_completes, and the legacy global session id is skipped explicitly.
-builderProto.spawnReflection = async function (this: AgentBuilder, signal: AbortSignal | undefined, parentID: string, intervalMs: number): Promise<void> {
+patchClass(() => AgentBuilder, "spawnReflection", async function (this: AgentBuilder, signal: AbortSignal | undefined, parentID: string, intervalMs: number): Promise<void> {
   if (intervalMs <= 0 || parentID === "" || parentID === SelfReflectionAgentID) {
     return;
   }
@@ -95,12 +96,12 @@ builderProto.spawnReflection = async function (this: AgentBuilder, signal: Abort
     return;
   }
   log.info("reflection child done", "session", parentID, "sub_id", subID, "result_len", res.result.length);
-};
+});
 
 // sessionDigest summarizes one session's own journal events after seq — the
 // per-agent counterpart of the old global activityDigest (reflect_digest.go).
 // Returns "" when the session has no new events.
-builderProto.sessionDigest = function (this: AgentBuilder, agentID: string, after: number): [string, number, Error | null] {
+patchClass(() => AgentBuilder, "sessionDigest", function (this: AgentBuilder, agentID: string, after: number): [string, number, Error | null] {
   const f = this;
   if (f.agentMemory === null) {
     return ["", after, new Error("no store wired")];
@@ -164,4 +165,4 @@ builderProto.sessionDigest = function (this: AgentBuilder, agentID: string, afte
   }
   const d = `session ${agentID} since seq ${after}: ${turns} turns, ${toolCalls} tool calls, ${errs} errors`;
   return [d, last, null];
-};
+});

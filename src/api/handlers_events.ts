@@ -14,6 +14,7 @@ import { Server } from "./server.js";
 import { errorBody } from "./strict.js";
 import { sseKeepaliveMs, writeSSE } from "./handlers_conversations.js";
 import { nonEmpty } from "./handlers_journal.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -30,8 +31,7 @@ export const maxEventPayload = 16 << 10;
 // maxEventTail mirrors the daemon's bound on a new follower's backlog.
 export const maxEventTail = 1000;
 
-Server.prototype.streamEvents = async function (
-  this: Server,
+patchClass(() => Server, "streamEvents", async function (this: Server,
   ctx: AbortSignal | undefined,
   request: apigen.StreamEventsRequestObject,
 ): Promise<apigen.StreamEventsResponseObject> {
@@ -84,7 +84,7 @@ Server.prototype.streamEvents = async function (
     newEventFilter(listParam(p.type), listParam(p.agent)),
     sseKeepaliveMs,
   );
-};
+});
 
 // toSignal normalizes the ctx the strict adapter passes — an AbortSignal per
 // the handler signatures, but server.ts's Context at runtime, which exposes
@@ -324,8 +324,7 @@ export function writeSSEEvent(w: NodeJS.WritableStream, id: number, event: strin
 }
 
 // listQuestions returns the ask_human questions waiting for an answer.
-Server.prototype.listQuestions = async function (
-  this: Server,
+patchClass(() => Server, "listQuestions", async function (this: Server,
   _ctx: AbortSignal | undefined,
   _request: apigen.ListQuestionsRequestObject,
 ): Promise<apigen.ListQuestionsResponseObject> {
@@ -359,4 +358,4 @@ Server.prototype.listQuestions = async function (
   } finally {
     cl.close();
   }
-};
+});

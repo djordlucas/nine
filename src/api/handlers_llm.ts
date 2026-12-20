@@ -16,6 +16,7 @@ import * as protocol from "../protocol/index.js";
 import { Server, type Context } from "./server.js";
 import { errorBody } from "./strict.js";
 import { bearerTokenFrom } from "./auth_session.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -23,8 +24,7 @@ declare module "./server.js" {
   }
 }
 
-Server.prototype.llmComplete = async function (
-  this: Server,
+patchClass(() => Server, "llmComplete", async function (this: Server,
   ctx: Context,
   request: apigen.LlmCompleteRequestObject,
 ): Promise<apigen.LlmCompleteResponseObject> {
@@ -66,4 +66,4 @@ Server.prototype.llmComplete = async function (
   } finally {
     cl.close(); //nolint:errcheck
   }
-};
+});

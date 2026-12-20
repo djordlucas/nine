@@ -8,6 +8,7 @@
 // prototype assignment (the sqldb/browse.ts pattern).
 import { Store } from "./db.js";
 import { nowText } from "./time.js";
+import { patchClass } from "../util/patch.js";
 
 // Taint kinds.
 export const TaintFile = "file";
@@ -27,7 +28,7 @@ declare module "./db.js" {
 }
 
 // TaintSet marks key, of kind, as written from an untrusted source.
-Store.prototype.taintSet = function (this: Store, kind: string, key: string, source: string): void {
+patchClass(() => Store, "taintSet", function (this: Store, kind: string, key: string, source: string): void {
   this.db.exec(
     `INSERT INTO tainted(kind, key, source, at) VALUES(?,?,?,?)
 		ON CONFLICT(kind, key) DO UPDATE SET source=excluded.source, at=excluded.at`,
@@ -36,23 +37,23 @@ Store.prototype.taintSet = function (this: Store, kind: string, key: string, sou
     source,
     nowText(),
   );
-};
+});
 
 // TaintClear unmarks key: it was rewritten whole by a clean turn, or deleted.
-Store.prototype.taintClear = function (this: Store, kind: string, key: string): void {
+patchClass(() => Store, "taintClear", function (this: Store, kind: string, key: string): void {
   this.db.exec(`DELETE FROM tainted WHERE kind = ? AND key = ?`, kind, key);
-};
+});
 
 // Tainted reports whether key, of kind, is marked.
-Store.prototype.tainted = function (this: Store, kind: string, key: string): boolean {
+patchClass(() => Store, "tainted", function (this: Store, kind: string, key: string): boolean {
   const [n] = this.db.queryRow(`SELECT COUNT(*) FROM tainted WHERE kind = ? AND key = ?`, kind, key).scan() as [
     number,
   ];
   return n > 0;
-};
+});
 
 // TaintedKeys lists the marked keys of kind.
-Store.prototype.taintedKeys = function (this: Store, kind: string): string[] | null {
+patchClass(() => Store, "taintedKeys", function (this: Store, kind: string): string[] | null {
   const rows = this.db.query(`SELECT key FROM tainted WHERE kind = ? ORDER BY key`, kind);
   let out: string[] | null = null;
   while (rows.next()) {
@@ -63,7 +64,7 @@ Store.prototype.taintedKeys = function (this: Store, kind: string): string[] | n
   rows.close();
   if (err) throw err;
   return out;
-};
+});
 
 export const taintedSchema = `CREATE TABLE IF NOT EXISTS tainted (
 	kind   TEXT NOT NULL,

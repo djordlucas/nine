@@ -3,6 +3,7 @@
 // The Store methods hang on the class from db.ts by interface merging and
 // prototype assignment (the sqldb/browse.ts pattern).
 import { Store } from "./db.js";
+import { patchClass } from "../util/patch.js";
 
 // Notification is one row from the notifications table.
 //
@@ -29,7 +30,7 @@ declare module "./db.js" {
 }
 
 // NotificationCreate creates a notification. Silently ignores duplicates.
-Store.prototype.notificationCreate = function (this: Store, id: string, conversationID: string, message: string, requiresApproval: boolean): void {
+patchClass(() => Store, "notificationCreate", function (this: Store, id: string, conversationID: string, message: string, requiresApproval: boolean): void {
   // sql.NullString: NULL when conversationID is "".
   const convID = conversationID === "" ? null : conversationID;
   const ra = requiresApproval ? 1 : 0;
@@ -42,11 +43,11 @@ Store.prototype.notificationCreate = function (this: Store, id: string, conversa
     message,
     ra,
   );
-};
+});
 
 // NotificationListPending returns undelivered notifications for conversationID.
 // Pass "" to return all undelivered notifications.
-Store.prototype.notificationListPending = function (this: Store, conversationID: string): Notification[] | null {
+patchClass(() => Store, "notificationListPending", function (this: Store, conversationID: string): Notification[] | null {
   const rows =
     conversationID === ""
       ? this.db.query(
@@ -74,9 +75,9 @@ Store.prototype.notificationListPending = function (this: Store, conversationID:
   rows.close();
   if (err) throw err;
   return ns;
-};
+});
 
 // NotificationMarkDelivered marks a notification as delivered.
-Store.prototype.notificationMarkDelivered = function (this: Store, id: string): void {
+patchClass(() => Store, "notificationMarkDelivered", function (this: Store, id: string): void {
   this.db.exec(`UPDATE notifications SET delivered=1 WHERE id=?`, id);
-};
+});

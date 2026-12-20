@@ -22,6 +22,7 @@ import type { RoleParams } from "./daemon.js";
 import type { TurnOptions } from "./agent_worker.js";
 import { turnActivity } from "./process_idle.js";
 import { PipedTurnTools } from "./piped_turn.js";
+import { patchClass } from "../util/patch.js";
 
 // Live processes (adr/process-sessions.md §2): a js tool started once and left
 // running, driving its session through nine:process. The runner starts each
@@ -171,15 +172,15 @@ declare module "./standing_tools.js" {
 
 // setSessions wires the session side of live processes. Without it, live
 // processes are not started.
-StandingRunner.prototype.setSessions = function (this: StandingRunner, s: ProcessSessions | null): void {
+patchClass(() => StandingRunner, "setSessions", function (this: StandingRunner, s: ProcessSessions | null): void {
   if (this != null) {
     this.sessions = s;
   }
-};
+});
 
 // tickLive brings the running live processes in line with the store, and
 // delivers the clock ticks that are due. It runs on the runner's cadence.
-StandingRunner.prototype.tickLive = async function (this: StandingRunner, signal: AbortSignal | undefined): Promise<void> {
+patchClass(() => StandingRunner, "tickLive", async function (this: StandingRunner, signal: AbortSignal | undefined): Promise<void> {
   if (this.sessions == null) return;
   this.resumeBudgets(new Date());
   await this.bindGoals();
@@ -223,13 +224,13 @@ StandingRunner.prototype.tickLive = async function (this: StandingRunner, signal
       }
     }
   }
-};
+});
 
 // bindGoals applies goal binding (adr/process-sessions.md §4): a process whose
 // goal is no longer active is stopped by its goal, and one its goal stopped
 // runs again once the goal is active. The goal's status decides; the agent owns
 // that status.
-StandingRunner.prototype.bindGoals = async function (this: StandingRunner): Promise<void> {
+patchClass(() => StandingRunner, "bindGoals", async function (this: StandingRunner,): Promise<void> {
   let live: Process[] | null;
   try {
     live = this.store.processesLive();
@@ -266,9 +267,9 @@ StandingRunner.prototype.bindGoals = async function (this: StandingRunner): Prom
     journalTransition(this.store, p.id, evStandingStarted, { by: "goal", goal_id: p.goal_id });
     await this.log.add(p.id, "started", "its goal is active again");
   }
-};
+});
 
-StandingRunner.prototype.goalActive = async function (this: StandingRunner, id: string): Promise<boolean> {
+patchClass(() => StandingRunner, "goalActive", async function (this: StandingRunner, id: string): Promise<boolean> {
   const get = this.goalLookup ?? ((gid: string) => this.store.goalGet(gid));
   let g: Goal | null;
   try {
@@ -278,11 +279,11 @@ StandingRunner.prototype.goalActive = async function (this: StandingRunner, id: 
     return true; // a read failure must not stop a process
   }
   return g != null && g.status === "active";
-};
+});
 
 // startLive starts one live process and watches it until it ends. A process
 // that cannot start is recorded as a failure.
-StandingRunner.prototype.startLive = async function (this: StandingRunner, signal: AbortSignal | undefined, row: Process): Promise<void> {
+patchClass(() => StandingRunner, "startLive", async function (this: StandingRunner, signal: AbortSignal | undefined, row: Process): Promise<void> {
   const lp = new liveProc(row);
   // The version this instance runs, so its run proves that version only.
   if (row.generated) {
@@ -365,12 +366,12 @@ StandingRunner.prototype.startLive = async function (this: StandingRunner, signa
       await this.log.add(row.id, "returned", "");
     }
   })();
-};
+});
 
 // recoverLive records that a process restarted after failures has handled a
 // trigger: its failures clear, and one that was failing says so, as a slice
 // process does when a cycle completes.
-StandingRunner.prototype.recoverLive = async function (this: StandingRunner, row: Process): Promise<void> {
+patchClass(() => StandingRunner, "recoverLive", async function (this: StandingRunner, row: Process): Promise<void> {
   try {
     this.store.processRecovered(row.id);
   } catch (err) {
@@ -384,28 +385,28 @@ StandingRunner.prototype.recoverLive = async function (this: StandingRunner, row
     after_failures: row.failures ?? 0,
   });
   this.notifyHuman(`Process ${row.id} recovered and is running normally again.`);
-};
+});
 
 // stoppedInStore reports whether process id is stopped in the store.
-StandingRunner.prototype.stoppedInStore = async function (this: StandingRunner, id: string): Promise<boolean> {
+patchClass(() => StandingRunner, "stoppedInStore", async function (this: StandingRunner, id: string): Promise<boolean> {
   try {
     const [p, ok] = this.store.processGet(id);
     return ok && p.state === ProcessStopped;
   } catch {
     return false;
   }
-};
+});
 
 // stopLive stops every running live process, for the daemon's shutdown. The
 // instances are copied under the lock and stopped after it is released, as in
 // Go; the stops themselves are synchronous (Live.stop just cancels).
-StandingRunner.prototype.stopLive = async function (this: StandingRunner): Promise<void> {
+patchClass(() => StandingRunner, "stopLive", async function (this: StandingRunner,): Promise<void> {
   if (this == null) return;
   const lives = await this.liveMu.withLock(() => [...this.lives.values()]);
   for (const lp of lives) {
     lp.live?.stop();
   }
-};
+});
 
 // deliver pipes text into process session sessionID: as a message trigger to
 // the live process that owns it. handled reports whether a live process owns
@@ -415,8 +416,7 @@ StandingRunner.prototype.stopLive = async function (this: StandingRunner): Promi
 //
 // piped marks a pipe's report, whose turn runs restricted; a message a person
 // sent is not piped.
-StandingRunner.prototype.deliver = async function (
-  this: StandingRunner,
+patchClass(() => StandingRunner, "deliver", async function (this: StandingRunner,
   sessionID: string,
   text: string,
   from: string,
@@ -432,7 +432,7 @@ StandingRunner.prototype.deliver = async function (
   });
   if (owner == null) return [false, false];
   return [true, await owner.offerMessage({ kind: "message", at: new Date(), text, from, piped, depth })];
-};
+});
 
 // liveHandler answers one live process's nine:process calls.
 export class liveHandler implements ProcessHandler {
@@ -647,7 +647,7 @@ export function due(nextAt: string, now: Date): boolean {
 
 // sessionParams is the role a process's turns run under: its own when it owns
 // its session, the owner's when it is attached to one.
-StandingRunner.prototype.sessionParams = function (this: StandingRunner, p: Process): RoleParams {
+patchClass(() => StandingRunner, "sessionParams", function (this: StandingRunner, p: Process): RoleParams {
   if (p.owner) {
     return processRoleParams(p);
   }
@@ -663,4 +663,4 @@ StandingRunner.prototype.sessionParams = function (this: StandingRunner, p: Proc
     }
   }
   return processRoleParams(p);
-};
+});

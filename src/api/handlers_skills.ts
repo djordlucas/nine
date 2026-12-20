@@ -13,6 +13,7 @@ import * as apigen from "./apigen/api.gen.js"; // TS2307 until apigen lands
 import * as protocol from "../protocol/index.js";
 import { Server } from "./server.js";
 import { errNotFound, errorBody } from "./strict.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -34,8 +35,7 @@ function skillDetailOf(sk: protocol.SkillDetail): apigen.SkillDetail {
   };
 }
 
-Server.prototype.createSkill = async function (
-  this: Server,
+patchClass(() => Server, "createSkill", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.CreateSkillRequestObject,
 ): Promise<apigen.CreateSkillResponseObject> {
@@ -59,10 +59,9 @@ Server.prototype.createSkill = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.updateSkill = async function (
-  this: Server,
+patchClass(() => Server, "updateSkill", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.UpdateSkillRequestObject,
 ): Promise<apigen.UpdateSkillResponseObject> {
@@ -99,10 +98,9 @@ Server.prototype.updateSkill = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.deleteSkill = async function (
-  this: Server,
+patchClass(() => Server, "deleteSkill", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.DeleteSkillRequestObject,
 ): Promise<apigen.DeleteSkillResponseObject> {
@@ -123,4 +121,4 @@ Server.prototype.deleteSkill = async function (
   } finally {
     cl.close();
   }
-};
+});

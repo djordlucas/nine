@@ -10,6 +10,7 @@ import * as protocol from "../protocol/index.js";
 import { Server } from "./server.js";
 import { derefBool, errNotFound, errorBody, page } from "./strict.js";
 import { paginate } from "./params.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -35,8 +36,7 @@ export const historyTypes: ReadonlyMap<protocol.MsgType, apigen.HistoryEntryType
   [protocol.TypeSubAgentEnd, "sub_agent_end" as apigen.HistoryEntryType],
 ]);
 
-Server.prototype.getConversationHistory = async function (
-  this: Server,
+patchClass(() => Server, "getConversationHistory", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetConversationHistoryRequestObject,
 ): Promise<apigen.GetConversationHistoryResponseObject> {
@@ -77,7 +77,7 @@ Server.prototype.getConversationHistory = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // toHistoryEntry maps one transcript message. A type the API does not declare
 // is skipped rather than emitted under a value its enum does not allow.
@@ -108,8 +108,7 @@ export function toHistoryEntry(m: protocol.Msg): [apigen.HistoryEntry, boolean] 
   return [e, true];
 }
 
-Server.prototype.getConversationTrace = async function (
-  this: Server,
+patchClass(() => Server, "getConversationTrace", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetConversationTraceRequestObject,
 ): Promise<apigen.GetConversationTraceResponseObject> {
@@ -163,7 +162,7 @@ Server.prototype.getConversationTrace = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // zeroTime is how Go's zero time.Time marshals on the wire.
 const zeroTime = "0001-01-01T00:00:00Z";
@@ -247,8 +246,7 @@ export function countTurns(events: protocol.JournalEvent[]): number {
   return turns.size;
 }
 
-Server.prototype.replayTurn = async function (
-  this: Server,
+patchClass(() => Server, "replayTurn", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ReplayTurnRequestObject,
 ): Promise<apigen.ReplayTurnResponseObject> {
@@ -283,7 +281,7 @@ Server.prototype.replayTurn = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // buildReplay reconstructs one turn from its journal rows. An LLM call's
 // request and response share a span, as do a tool call's start and end, so

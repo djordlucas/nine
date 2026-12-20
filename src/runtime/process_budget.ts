@@ -3,6 +3,7 @@ import { ProcessRunning, type Process } from "../memory/processes.js";
 import { log } from "../util/logger.js";
 import { journalTransition } from "./standing_observe.js";
 import { StandingRunner } from "./standing_tools.js";
+import { patchClass } from "../util/patch.js";
 
 // Budgets (adr/process-sessions.md §5, §6). Every process has one: the model
 // turns its live program runs through turn() over a rolling day, and the
@@ -36,18 +37,18 @@ declare module "./standing_tools.js" {
   }
 }
 
-StandingRunner.prototype.setBudget = function (this: StandingRunner, b: BudgetConfig): void {
+patchClass(() => StandingRunner, "setBudget", function (this: StandingRunner, b: BudgetConfig): void {
   this.budget = budgetOrDefault({ budget: b } as ProcessesConfig);
-};
+});
 
 // budgetOf returns p's limits: what its definition sets, under the ceiling.
-StandingRunner.prototype.budgetOf = function (this: StandingRunner, p: Process): BudgetConfig {
+patchClass(() => StandingRunner, "budgetOf", function (this: StandingRunner, p: Process): BudgetConfig {
   const ceiling = budgetOrDefault({ budget: this.budget } as ProcessesConfig);
   return within(
     { turns_per_day: p.budget_turns ?? 0, tokens_per_day: p.budget_tokens ?? 0 },
     ceiling,
   );
-};
+});
 
 // budgetResetAt returns when p's budget day ends, and false when none is under
 // way.
@@ -65,7 +66,7 @@ export function budgetResetAt(p: Process): [Date, boolean] {
 // spendTurn decides whether process id may run one more turn. A day that is
 // over starts again from zero. A process its budget no longer covers is paused
 // and the turn refused with ErrBudget.
-StandingRunner.prototype.spendTurn = function (this: StandingRunner, id: string, now: Date): Error | null {
+patchClass(() => StandingRunner, "spendTurn", function (this: StandingRunner, id: string, now: Date): Error | null {
   let p: Process;
   let ok: boolean;
   try {
@@ -93,20 +94,20 @@ StandingRunner.prototype.spendTurn = function (this: StandingRunner, id: string,
   }
   this.pauseForBudget(p, lim);
   return ErrBudget;
-};
+});
 
 // chargeTurn counts one turn of process id and the tokens it spent.
-StandingRunner.prototype.chargeTurn = function (this: StandingRunner, id: string, tokens: number): void {
+patchClass(() => StandingRunner, "chargeTurn", function (this: StandingRunner, id: string, tokens: number): void {
   try {
     this.store.processUsageAdd(id, tokens);
   } catch (err) {
     log.warn("process budget: count a turn", "id", id, "err", err);
   }
-};
+});
 
 // pauseForBudget stops p for its budget and tells the human feed when it runs
 // again. The next pass closes its instance.
-StandingRunner.prototype.pauseForBudget = function (this: StandingRunner, p: Process, lim: BudgetConfig): void {
+patchClass(() => StandingRunner, "pauseForBudget", function (this: StandingRunner, p: Process, lim: BudgetConfig): void {
   try {
     this.store.processStop(p.id, "budget");
   } catch (err) {
@@ -132,10 +133,10 @@ StandingRunner.prototype.pauseForBudget = function (this: StandingRunner, p: Pro
   this.log.add(p.id, "paused", "budget spent");
   log.info("process paused by its budget", "id", p.id, "turns", p.usage_turns ?? 0, "tokens", p.usage_tokens ?? 0);
   this.wake();
-};
+});
 
 // resumeBudgets runs again every process its budget paused whose day is over.
-StandingRunner.prototype.resumeBudgets = function (this: StandingRunner, now: Date): void {
+patchClass(() => StandingRunner, "resumeBudgets", function (this: StandingRunner, now: Date): void {
   let paused: Process[] | null;
   try {
     paused = this.store.processesStoppedBy("budget");
@@ -164,7 +165,7 @@ StandingRunner.prototype.resumeBudgets = function (this: StandingRunner, now: Da
     this.notifyHuman(`Process ${p.id} has a new budget day and is running again.`);
     this.log.add(p.id, "resumed", "new budget day");
   }
-};
+});
 
 // rfc3339 formats d the way Go's d.UTC().Format(time.RFC3339) does:
 // 2006-01-02T15:04:05Z.

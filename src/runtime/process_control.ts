@@ -9,6 +9,7 @@ import { journalTransition, evStandingStarted, evStandingStopped, triggerText } 
 import { decodeEventTrigger, rfc3339 } from "./process_events.js";
 import { budgetResetAt } from "./process_budget.js";
 import { DefaultMaxRunning } from "./goal_session.js";
+import { patchClass } from "../util/patch.js";
 
 // The roster and control of processes (adr/process-sessions.md §9): what a
 // model's process tools and the operator's `nine process` both read and act
@@ -87,11 +88,11 @@ declare module "./standing_tools.js" {
 
 // setMaxRunning sets [processes] max_running, which a start counts against.
 // <= 0 is the default.
-StandingRunner.prototype.setMaxRunning = function (this: StandingRunner, n: number): void {
+patchClass(() => StandingRunner, "setMaxRunning", function (this: StandingRunner, n: number): void {
   if (this != null) {
     this.maxRunning = n;
   }
-};
+});
 
 // zeroProcessStatus is the Go ProcessStatus{} zero value (returned alongside
 // ok=false).
@@ -110,7 +111,7 @@ function zeroProcessStatus(): ProcessStatus {
 // wire, exactly as encoding/json treats them.
 const omit = <T>(v: T | undefined): T | undefined => (v === "" || v === 0 || v === false || v == null ? undefined : v);
 
-StandingRunner.prototype.statusOf = function (this: StandingRunner, p: Process, recent: StandingLogEntry[] | null): ProcessStatus {
+patchClass(() => StandingRunner, "statusOf", function (this: StandingRunner, p: Process, recent: StandingLogEntry[] | null): ProcessStatus {
   const lim = this.budgetOf(p);
   const b: ProcessBudgetStatus = {
     turns: p.usage_turns ?? 0,
@@ -163,10 +164,10 @@ StandingRunner.prototype.statusOf = function (this: StandingRunner, p: Process, 
     generated: omit(p.generated),
     recent: recent != null && recent.length > 0 ? recent : undefined,
   };
-};
+});
 
 // processes returns every process, by id.
-StandingRunner.prototype.processes = function (this: StandingRunner): ProcessStatus[] | null {
+patchClass(() => StandingRunner, "processes", function (this: StandingRunner,): ProcessStatus[] | null {
   if (this == null) return null;
   const rows = this.store.processList();
   const out: ProcessStatus[] = [];
@@ -174,15 +175,15 @@ StandingRunner.prototype.processes = function (this: StandingRunner): ProcessSta
     out.push(this.statusOf(p, null));
   }
   return out;
-};
+});
 
 // processOf returns one process with up to n recent activity entries.
-StandingRunner.prototype.processOf = async function (this: StandingRunner, id: string, n: number): Promise<[ProcessStatus, boolean]> {
+patchClass(() => StandingRunner, "processOf", async function (this: StandingRunner, id: string, n: number): Promise<[ProcessStatus, boolean]> {
   if (this == null) return [zeroProcessStatus(), false];
   const [_p, ok] = this.store.processGet(id);
   if (!ok) return [zeroProcessStatus(), ok];
   return [this.statusOf(_p, await this.log.recent(id, n)), true];
-};
+});
 
 // ErrUnknownProcess is the error for an id no process has.
 export const ErrUnknownProcess = new Error("no such process");
@@ -202,7 +203,7 @@ function mustGet(r: StandingRunner, id: string): Process {
 // stopped, one its goal stopped, or one its budget paused until the budget
 // resets (adr/process-sessions.md §9). Either way a start counts against
 // max_running.
-StandingRunner.prototype.startProcess = async function (this: StandingRunner, id: string, by: string): Promise<void> {
+patchClass(() => StandingRunner, "startProcess", async function (this: StandingRunner, id: string, by: string): Promise<void> {
   const p = mustGet(this, id);
   if (p.state === ProcessRunning) {
     throw new Error(`process ${id} is already running`);
@@ -238,7 +239,7 @@ StandingRunner.prototype.startProcess = async function (this: StandingRunner, id
   await this.log.add(id, "started", "by " + by);
   log.info("process started", "id", id, "by", by);
   this.wake();
-};
+});
 
 // modelMayStart applies the start rule's refusals, each naming its reason.
 function modelMayStart(p: Process, now: Date): Error | null {
@@ -268,7 +269,7 @@ function onDate(at: string): string {
 
 // stopProcess stops a process on behalf of by, which records who stopped it.
 // Its instance closes on the next pass.
-StandingRunner.prototype.stopProcess = async function (this: StandingRunner, id: string, by: string): Promise<void> {
+patchClass(() => StandingRunner, "stopProcess", async function (this: StandingRunner, id: string, by: string): Promise<void> {
   const p = mustGet(this, id);
   if (p.state === ProcessStopped) {
     throw new Error(`process ${id} is already stopped (by ${p.stopped_by})`);
@@ -278,7 +279,7 @@ StandingRunner.prototype.stopProcess = async function (this: StandingRunner, id:
   await this.log.add(id, "stopped", "by " + by);
   log.info("process stopped", "id", id, "by", by);
   this.wake();
-};
+});
 
 // sendProcess gives a live process a message as its next trigger, labelled
 // with its sender. Unlike a pipe, a send the process cannot take now is
@@ -286,7 +287,7 @@ StandingRunner.prototype.stopProcess = async function (this: StandingRunner, id:
 // try again.
 //
 // from names the sender in the label: "conversation <id>", "the operator".
-StandingRunner.prototype.sendProcess = async function (this: StandingRunner, id: string, text: string, from: string): Promise<void> {
+patchClass(() => StandingRunner, "sendProcess", async function (this: StandingRunner, id: string, text: string, from: string): Promise<void> {
   const p = mustGet(this, id);
   if (p.mode !== "live") {
     throw new Error(`process ${id} is a slice process, called on its trigger with no session to message`);
@@ -302,7 +303,7 @@ StandingRunner.prototype.sendProcess = async function (this: StandingRunner, id:
   if (!delivered) {
     throw new Error(`process ${id} is busy with a trigger and did not take the message; send it again later`);
   }
-};
+});
 
 // modelProcesses is the process tools' view: every action is a model's. The
 // runner is assigned after construction (assembly wires it: new modelProcesses()

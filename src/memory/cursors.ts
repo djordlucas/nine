@@ -5,6 +5,7 @@
 import { ErrNoRows, Store } from "./db.js";
 import { parseStoredTime } from "./time.js";
 import type { SessionEvent } from "./events.js";
+import { patchClass } from "../util/patch.js";
 
 // parsePayload reads a stored payload back: the parsed JSON value, or the raw
 // text if it does not parse (same as events.ts).
@@ -33,7 +34,7 @@ declare module "./db.js" {
 // (causal) order across all agents. It is the forward read path for cursor-based
 // journal subscribers (adr/reactive-events.md §3); pass the last processed seq
 // to get the next batch.
-Store.prototype.sessionEventsAfter = function (this: Store, afterSeq: number, limit: number): SessionEvent[] | null {
+patchClass(() => Store, "sessionEventsAfter", function (this: Store, afterSeq: number, limit: number): SessionEvent[] | null {
   if (limit <= 0) {
     limit = 256;
   }
@@ -76,11 +77,11 @@ Store.prototype.sessionEventsAfter = function (this: Store, afterSeq: number, li
   rows.close();
   if (err) throw err;
   return evs;
-};
+});
 
 // EventCursorGet returns the last seq subscriberID has processed, or 0 if it has
 // no recorded cursor yet.
-Store.prototype.eventCursorGet = function (this: Store, subscriberID: string): number {
+patchClass(() => Store, "eventCursorGet", function (this: Store, subscriberID: string): number {
   try {
     const [seq] = this.db
       .queryRow(`SELECT seq FROM event_cursors WHERE subscriber_id = ?`, subscriberID)
@@ -90,14 +91,14 @@ Store.prototype.eventCursorGet = function (this: Store, subscriberID: string): n
     if (e === ErrNoRows) return 0;
     throw e;
   }
-};
+});
 
 // EventCursorSet persists subscriberID's cursor position (upsert).
-Store.prototype.eventCursorSet = function (this: Store, subscriberID: string, seq: number): void {
+patchClass(() => Store, "eventCursorSet", function (this: Store, subscriberID: string, seq: number): void {
   this.db.exec(
     `INSERT INTO event_cursors(subscriber_id, seq) VALUES(?, ?)
 		 ON CONFLICT (subscriber_id) DO UPDATE SET seq = EXCLUDED.seq`,
     subscriberID,
     seq,
   );
-};
+});

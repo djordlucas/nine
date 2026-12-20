@@ -13,6 +13,7 @@ import * as protocol from "../protocol/index.js";
 import { Server } from "./server.js";
 import { errorBody, page } from "./strict.js";
 import { paginate, type pageParams } from "./params.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -79,8 +80,7 @@ export function toAPITask(t: protocol.BoardTask): apigen.BoardTask {
   return out;
 }
 
-Server.prototype.listBoardTasks = async function (
-  this: Server,
+patchClass(() => Server, "listBoardTasks", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListBoardTasksRequestObject,
 ): Promise<apigen.ListBoardTasksResponseObject> {
@@ -111,7 +111,7 @@ Server.prototype.listBoardTasks = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 function validStatusParam(s: apigen.ListBoardTasksParamsStatus): boolean {
   switch (s as apigen.BoardTaskStatus) {
@@ -125,8 +125,7 @@ function validStatusParam(s: apigen.ListBoardTasksParamsStatus): boolean {
   return false;
 }
 
-Server.prototype.getBoardTask = async function (
-  this: Server,
+patchClass(() => Server, "getBoardTask", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetBoardTaskRequestObject,
 ): Promise<apigen.GetBoardTaskResponseObject> {
@@ -147,10 +146,9 @@ Server.prototype.getBoardTask = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.createBoardTask = async function (
-  this: Server,
+patchClass(() => Server, "createBoardTask", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.CreateBoardTaskRequestObject,
 ): Promise<apigen.CreateBoardTaskResponseObject> {
@@ -176,10 +174,9 @@ Server.prototype.createBoardTask = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.updateBoardTask = async function (
-  this: Server,
+patchClass(() => Server, "updateBoardTask", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.UpdateBoardTaskRequestObject,
 ): Promise<apigen.UpdateBoardTaskResponseObject> {
@@ -232,10 +229,9 @@ Server.prototype.updateBoardTask = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.deleteBoardTask = async function (
-  this: Server,
+patchClass(() => Server, "deleteBoardTask", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.DeleteBoardTaskRequestObject,
 ): Promise<apigen.DeleteBoardTaskResponseObject> {
@@ -256,4 +252,4 @@ Server.prototype.deleteBoardTask = async function (
   } finally {
     cl.close();
   }
-};
+});

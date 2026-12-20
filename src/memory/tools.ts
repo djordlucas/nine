@@ -15,6 +15,7 @@
 // prototype assignment (the sqldb/browse.ts pattern).
 import { ErrNoRows, Store } from "./db.js";
 import { nowText } from "./time.js";
+import { patchClass } from "../util/patch.js";
 
 // GeneratedTool is one row of the tools table. Wire type: the json tag names
 // are kept (snake_case), omitempty → optional. The json.RawMessage fields are
@@ -147,12 +148,12 @@ declare module "./db.js" {
 // deliberately preserved across a rewrite: a tool the agent improved is the same
 // tool as far as eviction is concerned, and resetting its history would make the
 // most actively maintained tools the most likely to be evicted.
-Store.prototype.generatedToolUpsert = function (this: Store, t: GeneratedTool): void {
+patchClass(() => Store, "generatedToolUpsert", function (this: Store, t: GeneratedTool): void {
   this.generatedToolWrite(t, "");
-};
+});
 
 // GeneratedToolGet returns (tool, true) if found, or (zero, false).
-Store.prototype.generatedToolGet = function (this: Store, name: string): [GeneratedTool, boolean] {
+patchClass(() => Store, "generatedToolGet", function (this: Store, name: string): [GeneratedTool, boolean] {
   let row: unknown[];
   try {
     row = this.db
@@ -169,11 +170,11 @@ Store.prototype.generatedToolGet = function (this: Store, name: string): [Genera
     throw e;
   }
   return [scanToolRow(row), true];
-};
+});
 
 // GeneratedToolList returns every generated tool, source included, oldest use
 // first — the order eviction walks.
-Store.prototype.generatedToolList = function (this: Store): GeneratedTool[] {
+patchClass(() => Store, "generatedToolList", function (this: Store,): GeneratedTool[] {
   const rows = this.db.query(
     `SELECT name, description, input_schema, source, capabilities, lockfile,
 		        resumable, live, created_at, updated_at, last_called_at, call_count,
@@ -192,26 +193,26 @@ Store.prototype.generatedToolList = function (this: Store): GeneratedTool[] {
     rows.close();
   }
   return out;
-};
+});
 
 // GeneratedToolTouch records a call, for LRU eviction and for `nine tools show`.
 // Best-effort by design: a bookkeeping failure must not fail the tool call the
 // model is waiting on.
-Store.prototype.generatedToolTouch = function (this: Store, name: string): void {
+patchClass(() => Store, "generatedToolTouch", function (this: Store, name: string): void {
   this.db.exec(`UPDATE tools SET last_called_at = ?, call_count = call_count + 1 WHERE name = ?`, nowText(), name);
-};
+});
 
 // GeneratedToolDelete removes a tool by name.
-Store.prototype.generatedToolDelete = function (this: Store, name: string): void {
+patchClass(() => Store, "generatedToolDelete", function (this: Store, name: string): void {
   this.db.exec(`DELETE FROM tool_versions WHERE name = ?`, name);
   this.db.exec(`DELETE FROM tools WHERE name = ?`, name);
-};
+});
 
 // GeneratedToolCount returns how many generated tools exist.
-Store.prototype.generatedToolCount = function (this: Store): number {
+patchClass(() => Store, "generatedToolCount", function (this: Store,): number {
   const [n] = this.db.queryRow(`SELECT COUNT(*) FROM tools`).scan() as [number];
   return n;
-};
+});
 
 // GeneratedToolEvictOldest deletes tools beyond max, least-recently-called
 // first, and returns the names it removed.
@@ -224,7 +225,7 @@ Store.prototype.generatedToolCount = function (this: Store): number {
 // earns its place keeps it. A tool a process runs is never evicted: a process
 // is never called as a tool, so its last call says nothing, and evicting its
 // program would leave the process failing on every trigger.
-Store.prototype.generatedToolEvictOldest = function (this: Store, max: number): string[] | null {
+patchClass(() => Store, "generatedToolEvictOldest", function (this: Store, max: number): string[] | null {
   if (max <= 0) {
     return null;
   }
@@ -251,4 +252,4 @@ Store.prototype.generatedToolEvictOldest = function (this: Store, max: number): 
     this.generatedToolDelete(n);
   }
   return evict;
-};
+});

@@ -16,6 +16,7 @@ import {
 import { errorMessage } from "../memory/db.js";
 import { CLI, atoi } from "./commands.js";
 import { fprintf } from "./output.js";
+import { patchClass } from "../util/patch.js";
 
 // --- wire shapes mirrored from internal/api/apigen (api.gen.go) ---
 // The api package is ported separately; only the fields this file reads are
@@ -62,7 +63,7 @@ function apiPIDFile(): string {
 }
 
 // APIServe starts the API server process.
-CLI.prototype.apiServe = async function (this: CLI, cfg: Config, flags: string[]): Promise<Error | null> {
+patchClass(() => CLI, "apiServe", async function (this: CLI, cfg: Config, flags: string[]): Promise<Error | null> {
   // Build the command to start the API server
   const args = ["api", "serve", ...flags];
 
@@ -121,10 +122,10 @@ CLI.prototype.apiServe = async function (this: CLI, cfg: Config, flags: string[]
 
   // Note: The process runs independently; use `nine api stop` to stop it
   return null;
-};
+});
 
 // APIStatus returns the API server status.
-CLI.prototype.apiStatus = async function (this: CLI, cfg: Config): Promise<Error | null> {
+patchClass(() => CLI, "apiStatus", async function (this: CLI, cfg: Config): Promise<Error | null> {
   const err = await checkAPIHealth(cfg);
   if (err) {
     fprintf(this.out, "API server is not running: %v\n", err);
@@ -136,10 +137,10 @@ CLI.prototype.apiStatus = async function (this: CLI, cfg: Config): Promise<Error
   fprintf(this.out, "Port: %d\n", getPort(cfg.api));
   fprintf(this.out, "Health: healthy\n");
   return null;
-};
+});
 
 // APIStop stops the API server process.
-CLI.prototype.apiStop = async function (this: CLI, _cfg: Config): Promise<Error | null> {
+patchClass(() => CLI, "apiStop", async function (this: CLI, _cfg: Config): Promise<Error | null> {
   // Try to find and kill the API process
   // First, check if there's a PID file
   const pidFile = apiPIDFile();
@@ -172,7 +173,7 @@ CLI.prototype.apiStop = async function (this: CLI, _cfg: Config): Promise<Error 
   fprintf(this.out, "1. Find the API server process: ps aux | grep 'nine api serve'\n");
   fprintf(this.out, "2. Kill it: kill <PID>\n");
   return null;
-};
+});
 
 // checkAPIHealth checks if the API server is running and healthy.
 export async function checkAPIHealth(cfg: Config): Promise<Error | null> {

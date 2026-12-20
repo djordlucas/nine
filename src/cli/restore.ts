@@ -9,6 +9,7 @@ import { canConnect } from "../protocol/index.js";
 import { archiveDBEntry, archiveWorkPrefix, extractArchive, isArchivePath } from "./archive.js";
 import { CLI } from "./commands.js";
 import { asError, goErrText, goFprint, goFprintln } from "./index.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./commands.js" {
   interface CLI {
@@ -27,7 +28,7 @@ declare module "./commands.js" {
 //
 // Nothing is deleted. The displaced database and its sidecars are renamed with
 // a timestamp, so a restore aimed at the wrong file is itself reversible.
-CLI.prototype.restore = async function (this: CLI, cfg: Config, src: string): Promise<Error | null> {
+patchClass(() => CLI, "restore", async function (this: CLI, cfg: Config, src: string): Promise<Error | null> {
   let dst = await databasePath(cfg);
   // [memory].path may be relative; the self-restore guard below compares
   // paths, so both sides have to be resolved the same way.
@@ -92,7 +93,7 @@ CLI.prototype.restore = async function (this: CLI, cfg: Config, src: string): Pr
     goFprint(this.out, "note: schema %d will migrate to %d when the daemon next opens it\n", version, known);
   }
   return null;
-};
+});
 
 // displace renames the database and its WAL sidecars out of the way, returning
 // the new paths in the order they were moved. The sidecars must go with it: a
@@ -156,7 +157,7 @@ function utcStamp(d: Date): string {
 // beside the workspace rather than in the system temp directory, which keeps
 // the workspace move a rename on one filesystem instead of a copy of every
 // file.
-CLI.prototype.restoreArchive = async function (this: CLI, cfg: Config, src: string, dst: string): Promise<Error | null> {
+patchClass(() => CLI, "restoreArchive", async function (this: CLI, cfg: Config, src: string, dst: string): Promise<Error | null> {
   const workRoot = cfg.workspace.root;
   if (workRoot === "") {
     return new Error("no workspace is configured ([workspace].root); " +
@@ -247,4 +248,4 @@ CLI.prototype.restoreArchive = async function (this: CLI, cfg: Config, src: stri
   } finally {
     await rm(stage, { recursive: true, force: true }).catch(() => undefined); // defer os.RemoveAll(stage)
   }
-};
+});

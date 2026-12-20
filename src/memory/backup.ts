@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 
 import { Store, errorMessage, openReadOnly } from "./db.js";
 import { hasTableTx, schemaVersion as currentSchemaVersion, userVersion } from "./migrate.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./db.js" {
   interface Store {
@@ -30,7 +31,7 @@ declare module "./db.js" {
 //
 // Async because the stat calls are fs I/O (fs/promises); the SQL itself stays
 // synchronous on the better-sqlite3 handle.
-Store.prototype.backupTo = async function (this: Store, path: string): Promise<string> {
+patchClass(() => Store, "backupTo", async function (this: Store, path: string): Promise<string> {
   if (path === "") {
     throw new Error("a destination path is required");
   }
@@ -65,7 +66,7 @@ Store.prototype.backupTo = async function (this: Store, path: string): Promise<s
     throw new Error(`snapshot to ${abs}: ${errorMessage(e)}`, { cause: e });
   }
   return abs;
-};
+});
 
 // SchemaVersion reports the schema version this binary understands. A database
 // recorded at a higher version was written by a newer Nine and is refused on

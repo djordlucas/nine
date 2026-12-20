@@ -14,6 +14,7 @@ import { Server } from "./server.js";
 import { errConflict, errNotFound, errorBody, page } from "./strict.js";
 import { paginate, type pageParams } from "./params.js";
 import { decodeList, toGoalInfo, toWorkflowInfo, type wireGoal, type wireWorkflow } from "./wire.js";
+import { patchClass } from "../util/patch.js";
 
 declare module "./server.js" {
   interface Server {
@@ -50,8 +51,7 @@ function asWireGoal(v: unknown): wireGoal | null {
   return v as wireGoal;
 }
 
-Server.prototype.listGoals = async function (
-  this: Server,
+patchClass(() => Server, "listGoals", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListGoalsRequestObject,
 ): Promise<apigen.ListGoalsResponseObject> {
@@ -80,10 +80,9 @@ Server.prototype.listGoals = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.getGoal = async function (
-  this: Server,
+patchClass(() => Server, "getGoal", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.GetGoalRequestObject,
 ): Promise<apigen.GetGoalResponseObject> {
@@ -116,14 +115,13 @@ Server.prototype.getGoal = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // createGoal creates a goal as the operator. The daemon runs it with the same
 // standing as a [[agent]] block in nine.toml: the role gate on the agent tool
 // goal_create decides which agents may start background work, and an
 // authenticated API caller is not an agent.
-Server.prototype.createGoal = async function (
-  this: Server,
+patchClass(() => Server, "createGoal", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.CreateGoalRequestObject,
 ): Promise<apigen.CreateGoalResponseObject> {
@@ -184,10 +182,9 @@ Server.prototype.createGoal = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.deleteGoal = async function (
-  this: Server,
+patchClass(() => Server, "deleteGoal", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.DeleteGoalRequestObject,
 ): Promise<apigen.DeleteGoalResponseObject> {
@@ -224,13 +221,12 @@ Server.prototype.deleteGoal = async function (
   } finally {
     cl.close();
   }
-};
+});
 
 // setGoalStatus sets a goal's status as the operator. The daemon validates the
 // goal and the status; the request's enum is checked here too, so a typo is a
 // 400 before it reaches the socket.
-Server.prototype.setGoalStatus = async function (
-  this: Server,
+patchClass(() => Server, "setGoalStatus", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.SetGoalStatusRequestObject,
 ): Promise<apigen.SetGoalStatusResponseObject> {
@@ -266,10 +262,9 @@ Server.prototype.setGoalStatus = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.listWorkflows = async function (
-  this: Server,
+patchClass(() => Server, "listWorkflows", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.ListWorkflowsRequestObject,
 ): Promise<apigen.ListWorkflowsResponseObject> {
@@ -298,10 +293,9 @@ Server.prototype.listWorkflows = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.stopWorkflow = async function (
-  this: Server,
+patchClass(() => Server, "stopWorkflow", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.StopWorkflowRequestObject,
 ): Promise<apigen.StopWorkflowResponseObject> {
@@ -326,10 +320,9 @@ Server.prototype.stopWorkflow = async function (
   } finally {
     cl.close();
   }
-};
+});
 
-Server.prototype.failWorkflow = async function (
-  this: Server,
+patchClass(() => Server, "failWorkflow", async function (this: Server,
   _ctx: AbortSignal | undefined,
   request: apigen.FailWorkflowRequestObject,
 ): Promise<apigen.FailWorkflowResponseObject> {
@@ -354,4 +347,4 @@ Server.prototype.failWorkflow = async function (
   } finally {
     cl.close();
   }
-};
+});
