@@ -142,7 +142,7 @@ export class Subscription {
 							"subscriber", this.h.id(), "seq", e.seq, "type", e.type, "err", herr);
 					}
 				}
-				cursor = e.seq;
+				cursor = e.seq ?? 0;
 			}
 			try {
 				await this.store.eventCursorSet(this.h.id(), cursor);
