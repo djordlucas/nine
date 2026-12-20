@@ -1,6 +1,7 @@
 // Port of internal/agent/register_sessions.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { Dispatcher } from "./dispatcher.js";
 import { decodeArgs } from "./workspace.js";
 
@@ -22,7 +23,7 @@ const agentStopDef: llm.ToolDef = {
   displayName: "Stop Agent",
   description:
     "Force-stop a running agent session (a worker sub-agent stuck in a loop, for example) by its id. The turn in flight is cancelled and the session ends; its transcript and journal are kept. Refused for an unknown id.",
-  input_schema: JSON.parse(
+  input_schema: schema(
     `{"type":"object","required":["id"],"properties":{"id":{"type":"string","description":"The session id to stop, as shown in sub_agent events or the conversation list."}}}`,
   ),
 };

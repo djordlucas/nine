@@ -7,6 +7,7 @@
 // workspace.go) live here to keep the import graph acyclic.
 
 import type { Dispatcher } from "./dispatcher.js";
+import { schema } from "../plugin/contract.js";
 import type * as llm from "../llm/index.js";
 import type { Store } from "../memory/db.js";
 import type { FileSearchResult } from "../memory/files.js";
@@ -80,7 +81,7 @@ export const workspaceToolDefs: llm.ToolDef[] = [
     displayName: "List Files",
     description:
       "List files in the workspace. Filter by prefix (a directory), by pattern (a glob such as *_test.go, matched against the whole path), or by changed_since (an ISO-8601 timestamp) to see what appeared or changed — including files created outside Nine, by a git pull or dropped in by a person. Each entry reports its size and whether its text is searchable.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","properties":{"prefix":{"type":"string","description":"Only paths under this directory."},"pattern":{"type":"string","description":"Glob over the whole path, e.g. *_test.go or src/*.md."},"changed_since":{"type":"string","description":"ISO-8601 timestamp; only files changed at or after it."},"limit":{"type":"integer","description":"Maximum entries (default 200)."}}}`,
     ),
   },

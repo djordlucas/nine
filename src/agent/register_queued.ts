@@ -1,6 +1,7 @@
 // Port of internal/agent/register_queued.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { QueuedMessage as MemoryQueuedMessage } from "../memory/conversations.js";
 import type { Dispatcher } from "./dispatcher.js";
 import { decodeArgs, errMsg } from "./workspace.js";
@@ -14,14 +15,14 @@ export const queuedToolDefs: llm.ToolDef[] = [
     displayName: "Get Queued Messages",
     description:
       "Read all messages currently queued for this session. Returns messages with their consumption status. Queued messages are user replies that were added while the session was busy, and are NOT automatically included in the model's context. Each message has a 'consumed' field indicating whether it has been processed. Use queued_message_mark_consumed to mark individual messages as consumed after processing them.",
-    input_schema: JSON.parse(`{"type":"object"}`),
+    input_schema: schema(`{"type":"object"}`),
   },
   {
     name: "queued_message_mark_consumed",
     displayName: "Mark Message Consumed",
     description:
       "Mark a specific queued message as consumed by its index. Once marked as consumed, the message will be moved to conversation history and appear in future context. This allows fine-grained control: you can process some messages and leave others in the queue.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["index"],"properties":{"index":{"type":"integer","description":"0-based index of the message to mark as consumed"}}}`,
     ),
   },
@@ -30,19 +31,19 @@ export const queuedToolDefs: llm.ToolDef[] = [
     displayName: "Mark All Messages Consumed",
     description:
       "Mark all queued messages as consumed. This moves all messages to conversation history so they will appear in future context as normal user messages.",
-    input_schema: JSON.parse(`{"type":"object"}`),
+    input_schema: schema(`{"type":"object"}`),
   },
   {
     name: "queued_messages_count",
     displayName: "Queued Messages Count",
     description: "Get the number of messages currently queued for this session (including both consumed and unconsumed).",
-    input_schema: JSON.parse(`{"type":"object"}`),
+    input_schema: schema(`{"type":"object"}`),
   },
   {
     name: "queued_messages_unconsumed_count",
     displayName: "Unconsumed Messages Count",
     description: "Get the number of unconsumed messages currently queued for this session.",
-    input_schema: JSON.parse(`{"type":"object"}`),
+    input_schema: schema(`{"type":"object"}`),
   },
 ];
 

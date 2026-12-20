@@ -1,6 +1,7 @@
 // Port of internal/agent/register_goals.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { Store } from "../memory/db.js";
 import { newID } from "../memory/workflows.js";
 import type { Goal } from "../memory/goals.js";
@@ -15,7 +16,7 @@ export const goalToolDefs: llm.ToolDef[] = [
     displayName: "Create Goal",
     description:
       "Create a persistent, open-ended goal (no defined end condition, e.g. 'monitor this repo for security issues'). A top-level goal gets a background session that works on it between your turns. Give a schedule for recurring work ('keep me updated', 'a daily digest'): the session then does the whole job once per run instead of checking every few minutes.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["description"],"properties":{"description":{"type":"string"},"schedule":{"type":"string","description":"For recurring work on a top-level goal: how often it runs, as a duration (24h, 6h) or a 5-field cron expression ('0 8 * * *' is daily at 08:00 UTC). Leave out for a goal to work on until it is done."},"parent_id":{"type":"string","description":"The conversation or goal this one comes from. Defaults to the current conversation."},"parent_type":{"type":"string","enum":["conversation","goal"]}}}`,
     ),
   },
@@ -23,20 +24,20 @@ export const goalToolDefs: llm.ToolDef[] = [
     name: "goal_get",
     displayName: "Get Goal",
     description: "Get a goal by ID, including its status and sub-goal/task tree.",
-    input_schema: JSON.parse(`{"type":"object","required":["goal_id"],"properties":{"goal_id":{"type":"string"}}}`),
+    input_schema: schema(`{"type":"object","required":["goal_id"],"properties":{"goal_id":{"type":"string"}}}`),
   },
   {
     name: "goal_list",
     displayName: "List Goals",
     description:
       "List all goals. Call this at the start of any turn that involves open-ended, persistent work to check for active goals and recover after a restart.",
-    input_schema: JSON.parse(`{"type":"object","properties":{}}`),
+    input_schema: schema(`{"type":"object","properties":{}}`),
   },
   {
     name: "goal_update_status",
     displayName: "Update Goal",
     description: "Update a goal's status.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["goal_id","status"],"properties":{"goal_id":{"type":"string"},"status":{"type":"string","enum":["active","paused","done","archived"],"description":"active = in progress, paused = temporarily on hold, done = completed or resolved, archived = retired without completion."}}}`,
     ),
   },

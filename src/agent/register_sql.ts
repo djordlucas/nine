@@ -1,6 +1,7 @@
 // Port of internal/agent/register_sql.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { Dispatcher } from "./dispatcher.js";
 import { decodeArgs } from "./workspace.js";
 
@@ -23,7 +24,7 @@ export const sqlToolDefs: llm.ToolDef[] = [
     displayName: "Query the Database",
     description:
       "Read the database: the SQLite database Nine's processes keep their structured records in — what they collected, counted and decided. One read-only statement: SELECT, or PRAGMA table_list / table_info(<table>) to see the schema. Returns columns and rows, at most 1000. Writing is for processes' programs (nine:sql), never a turn.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["sql"],"properties":{` +
         `"sql":{"type":"string","description":"One SELECT or introspection PRAGMA, with ? for parameters."},` +
         `"args":{"type":"array","description":"Values for the ? parameters, in order."}}}`,

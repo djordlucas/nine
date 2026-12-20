@@ -1,6 +1,7 @@
 // Port of internal/agent/register_roles.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { Dispatcher } from "./dispatcher.js";
 import { decodeArgs } from "./workspace.js";
 
@@ -44,14 +45,14 @@ export const roleToolDefs: llm.ToolDef[] = [
     displayName: "List Roles",
     description:
       "List every role that can be delegated to (the run_agent role choices), with each one's description and tool allowlist. Use it to see what worker kinds exist before dispatching.",
-    input_schema: JSON.parse(`{"type":"object","properties":{}}`),
+    input_schema: schema(`{"type":"object","properties":{}}`),
   },
   {
     name: "role_search",
     displayName: "Search Roles",
     description:
       'Search roles by name, description or tool — e.g. "shell" finds the roles that can run shell commands. Returns matching roles with their allowlists, so you can pick the narrowest role that fits a task.',
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["query"],"properties":{"query":{"type":"string","description":"What the role must be able to do, in a few words."}}}`,
     ),
   },

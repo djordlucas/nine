@@ -3,7 +3,7 @@
 import { Buffer } from "node:buffer";
 
 import type * as llm from "../llm/index.js";
-import { withTimeout } from "../plugin/contract.js";
+import { withTimeout , schema } from "../plugin/contract.js";
 import type { Dispatcher } from "./dispatcher.js";
 import { decodeArgs, errMsg } from "./workspace.js";
 
@@ -60,7 +60,7 @@ export const wasmRunToolDef: llm.ToolDef = {
   displayName: "Wasm Run",
   description:
     "Generate and run your own tool as a Wasm module: pass Go source to compile it via the toolchain, push it to the shared tools store, and run it sandboxed in the wasm-runner — or pass the hash of a stored tool to run it. Tool→tool calls go through the dispatcher with your grants. Every run is journaled. Granted only to roles that list wasm_run.",
-  input_schema: JSON.parse(
+  input_schema: schema(
     `{"type":"object","properties":{"source":{"type":"string","description":"Go source of the tool (package main). Compiled, hashed, stored, then run."},"hash":{"type":"string","description":"sha256 hex of an already-stored tool to run."},"input":{"type":"string","description":"JSON string passed to the tool as its run input."},"timeout_seconds":{"type":"integer","description":"Wall-clock cap for compile+run (default 60)."}}}`,
   ),
 };

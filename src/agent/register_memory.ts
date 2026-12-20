@@ -1,6 +1,7 @@
 // Port of internal/agent/register_memory.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { Embedder } from "../embed/embedder.js";
 import type { Store } from "../memory/db.js";
 import { DocsNamespace, MemoriesNamespace } from "../memory/vectors.js";
@@ -13,32 +14,32 @@ export const memoryToolDefs: llm.ToolDef[] = [
     name: "memory_get",
     displayName: "Memory Get",
     description: "Retrieve a value from the key-value store by key.",
-    input_schema: JSON.parse(`{"type":"object","required":["key"],"properties":{"key":{"type":"string"}}}`),
+    input_schema: schema(`{"type":"object","required":["key"],"properties":{"key":{"type":"string"}}}`),
   },
   {
     name: "memory_set",
     displayName: "Memory Set",
     description: "Store a value in the key-value store.",
-    input_schema: JSON.parse(`{"type":"object","required":["key","value"],"properties":{"key":{"type":"string"},"value":{"type":"string"}}}`),
+    input_schema: schema(`{"type":"object","required":["key","value"],"properties":{"key":{"type":"string"},"value":{"type":"string"}}}`),
   },
   {
     name: "memory_delete",
     displayName: "Memory Delete",
     description: "Delete a key from the key-value store.",
-    input_schema: JSON.parse(`{"type":"object","required":["key"],"properties":{"key":{"type":"string"}}}`),
+    input_schema: schema(`{"type":"object","required":["key"],"properties":{"key":{"type":"string"}}}`),
   },
   {
     name: "memory_list",
     displayName: "Memory List",
     description: "List keys in the key-value store, optionally filtered by prefix.",
-    input_schema: JSON.parse(`{"type":"object","properties":{"prefix":{"type":"string"}}}`),
+    input_schema: schema(`{"type":"object","properties":{"prefix":{"type":"string"}}}`),
   },
   {
     name: "file_search_text",
     displayName: "File Search",
     description:
       "Full-text search over stored file content. Pass path to search inside one file (or one directory prefix) — the way to find the relevant region of a large spilled tool output.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["query"],"properties":{"query":{"type":"string"},"path":{"type":"string","description":"Restrict the search to paths starting with this prefix; omit to search all files."},"limit":{"type":"integer"}}}`,
     ),
   },
@@ -46,7 +47,7 @@ export const memoryToolDefs: llm.ToolDef[] = [
     name: "memory_embed",
     displayName: "Embed Text",
     description: "Embed text and store the resulting vector in the memory store under a namespace and key.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["id","namespace","key","text"],"properties":{"id":{"type":"string"},"namespace":{"type":"string"},"key":{"type":"string"},"text":{"type":"string"}}}`,
     ),
   },
@@ -54,7 +55,7 @@ export const memoryToolDefs: llm.ToolDef[] = [
     name: "memory_query",
     displayName: "Memory Query",
     description: "Embed a query and return the most semantically similar stored items from a namespace.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["namespace","query"],"properties":{"namespace":{"type":"string"},"query":{"type":"string"},"top_k":{"type":"integer","description":"Number of results (default 5)"}}}`,
     ),
   },

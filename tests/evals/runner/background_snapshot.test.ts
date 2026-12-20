@@ -35,7 +35,6 @@ import type { UserNotification } from "../../../src/memory/user_notifications.js
 import { ArmDeferred, ArmKey } from "./arms.js";
 import { Harness, type RunResult } from "./harness.js";
 import type { Case } from "./case.js";
-// Side-effect import: loads Store.prototype.workspaceListJSON (see snapshot.test.ts).
 // Side-effect import: the harness's module graph loads only some memory
 // modules, so Store methods defined in the others (workspaceListJSON,
 // drainQueuedMessage, sessionEventsAfter, relatedSessions,
@@ -192,7 +191,11 @@ interface Live {
   closeJournal: () => void;
 }
 
-type HarnessWithStart = Harness & {
+// Harness.start is private in the port (the Go method is unexported too); this
+// structural type reaches it the way the Go test does from inside its package.
+// (Intersecting with Harness would collapse to never — the private member —
+// so the cast target declares only start.)
+type HarnessWithStart = {
   start(signal: AbortSignal | undefined, c: Case, provider: llm.Provider): Promise<Live>;
 };
 
@@ -226,7 +229,7 @@ async function startBackgroundCfg(arm: string, extra: Record<string, unknown> | 
   const lv = await (h as unknown as HarnessWithStart).start(undefined, c, p);
   // A predicate tool in the shape condition triggers use, registered on the
   // core dispatcher the way a Go built-in is: silent unless it finds something.
-  lv.core.injectHandler("predicate", (_signal, args) => {
+  lv.core.injectHandler("predicate", (_signal: AbortSignal | undefined, args: unknown) => {
     const a = (args ?? {}) as { found?: string };
     if (a.found === undefined || a.found === "") {
       return "";
@@ -277,9 +280,9 @@ async function turnEvents(lv: Live, id: string, marker: string): Promise<Session
     }
     const complete = turn >= 0 && events.some((ev) => ev.type === "turn_end" && (ev.turn ?? 0) === turn);
     if (complete || Date.now() > deadline) {
-      if (turn < 0) {
-        throw new Error(`no turn_start containing ${JSON.stringify(marker)} for session ${JSON.stringify(id)}`);
-      }
+      // Go returns the (possibly empty) filter result when no turn_start
+      // matches — e.g. a worker child's progress events carry turn 0 and no
+      // turn_start, so its journal slice is empty.
       return events.filter((ev) => (ev.turn ?? 0) === turn);
     }
     await new Promise((resolve) => setTimeout(resolve, 50)); // Go: time.Sleep(50ms)

@@ -86,7 +86,7 @@ patchClass(() => AgentBuilder, "spawnReflection", async function (this: AgentBui
   const subID = "reflect-" + parentID;
   const taskID = newID();
   const task = `Reflect on your own recent activity and update your self-model notes. Recent activity:\n${digest}`;
-  const [res, ok] = f.runSubAgentWasm(signal, parentID, task, subID, taskID, leaf, task);
+  const [res, ok] = await f.runSubAgentWasm(signal, parentID, task, subID, taskID, leaf, task);
   if (!ok) {
     log.warn("reflection: no worker spawner", "session", parentID);
     return;

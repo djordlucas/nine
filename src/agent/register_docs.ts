@@ -1,6 +1,7 @@
 // Port of internal/agent/register_docs.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { Embedder } from "../embed/embedder.js";
 import type { Store } from "../memory/db.js";
 import { DocsNamespace } from "../memory/vectors.js";
@@ -22,7 +23,7 @@ const docSearchDef: llm.ToolDef = {
   displayName: "Search Docs",
   description:
     "Semantically search Nine's own bundled documentation and specification by a natural-language query, returning the most relevant section addresses with snippets. Use this whenever a question is about how Nine itself works — its architecture, configuration, tools, wire protocol, or terminology — before answering from memory. Then doc_read the address for the exact text.",
-  input_schema: JSON.parse(
+  input_schema: schema(
     `{"type":"object","required":["query"],"properties":{"query":{"type":"string","description":"What you want to know about Nine"},"top_k":{"type":"integer","description":"Number of results (default 5)"},"bundle":{"type":"string","enum":["docs","spec"],"description":"Restrict to the user documentation or the specification; omit to search both"}}}`,
   ),
 };
@@ -32,7 +33,7 @@ const docReadDef: llm.ToolDef = {
   displayName: "Read Doc",
   description:
     "Read a section or a whole document from Nine's bundled documentation and specification. Accepts an address from doc_search (\"docs/skills.md#tools\"), a topic name (\"agent-loop\"), or a bundle path (\"spec/contracts/wire-protocol\"). Quote what you find rather than paraphrasing when the answer turns on exact behavior: these documents are the source of truth, and a wrong reference is a bug worth reporting.",
-  input_schema: JSON.parse(
+  input_schema: schema(
     `{"type":"object","required":["ref"],"properties":{"ref":{"type":"string","description":"Section address, topic name, or bundle path"}}}`,
   ),
 };

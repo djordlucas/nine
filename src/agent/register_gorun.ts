@@ -3,7 +3,7 @@
 import { Buffer } from "node:buffer";
 
 import type * as llm from "../llm/index.js";
-import { withTimeout } from "../plugin/contract.js";
+import { withTimeout , schema } from "../plugin/contract.js";
 import type { Dispatcher } from "./dispatcher.js";
 import { decodeArgs, errMsg } from "./workspace.js";
 
@@ -32,7 +32,7 @@ export const goRunToolDef: llm.ToolDef = {
   displayName: "Go Run",
   description:
     "Write Go code, compile it to Wasm via the go-toolset, and run it sandboxed in the wasm-runner (no filesystem or network). Returns the program's stdout. Granted only to roles that list go_run.",
-  input_schema: JSON.parse(
+  input_schema: schema(
     `{"type":"object","required":["source"],"properties":{"source":{"type":"string","description":"Complete Go program (package main, func main) to compile and run"},"timeout_seconds":{"type":"integer","description":"Wall-clock cap for compile+run (default 60)"}}}`,
   ),
 };

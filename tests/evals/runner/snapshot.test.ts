@@ -33,11 +33,6 @@ import { ArmDeferred, ArmKey } from "./arms.js";
 import { Harness, type RunResult } from "./harness.js";
 import type { Case, Session, Setup } from "./case.js";
 import type { SessionEvent } from "../../../src/memory/events.js";
-// Side-effect import: the harness's module graph never loads workspace_index.js,
-// so Store.prototype.workspaceListJSON (which the list_files tool calls) is never
-// installed — "this.store.workspaceListJSON is not a function". In Go the method
-// is just there (one package); in the port it needs its module loaded. (Reported
-// as a src/ bug: src/runtime/workspace_search.ts should import it.)
 // Side-effect import: the harness's module graph loads only some memory
 // modules, so Store methods defined in the others (workspaceListJSON,
 // drainQueuedMessage, sessionEventsAfter, relatedSessions,

@@ -315,7 +315,7 @@ export class AgentBuilder {
     taskID: string,
     leaf: Role,
     prompt: string,
-  ) => [SubAgentResult, boolean];
+  ) => Promise<[SubAgentResult, boolean]>;
   declare runSubAgentInProcess: (
     signal: AbortSignal | undefined,
     parentID: string,
@@ -326,7 +326,7 @@ export class AgentBuilder {
     prompt: string,
     gate: gateCtx,
     depthGuard: number,
-  ) => SubAgentResult;
+  ) => Promise<SubAgentResult>;
 
   constructor(cfg: AgentBuilderConfig) {
     this.cfg = cfg;
@@ -1151,10 +1151,10 @@ export class AgentBuilder {
       let res: SubAgentResult;
       let ok: boolean;
       if (this.inProcessSpawn) {
-        res = this.runSubAgentInProcess(signal, parentID, task, subID, taskID, leaf, prompt, gate, depthGuard);
+        res = await this.runSubAgentInProcess(signal, parentID, task, subID, taskID, leaf, prompt, gate, depthGuard);
         ok = true;
       } else {
-        [res, ok] = this.runSubAgentWasm(signal, parentID, task, subID, taskID, leaf, prompt);
+        [res, ok] = await this.runSubAgentWasm(signal, parentID, task, subID, taskID, leaf, prompt);
       }
       if (!ok) {
         res = { task, result: "", err: new Error("no worker spawner: wasm spawn unavailable (wasm is the only spawn mode)") };

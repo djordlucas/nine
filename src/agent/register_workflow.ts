@@ -1,6 +1,7 @@
 // Port of internal/agent/register_workflow.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { Store } from "../memory/db.js";
 import type { CreateResult, UpdateResult, Workflow } from "../workflow/workflow.js";
 import type { SubAgentSpawnFn } from "./types.js";
@@ -13,7 +14,7 @@ export const workflowToolDefs: llm.ToolDef[] = [
     displayName: "Create Workflow",
     description:
       "Create a named workflow with an ordered list of step labels. Use this before delegating multi-step work to sub-agents. Returns a workflow_id and step IDs to reference in subsequent workflow_update calls.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["name","steps"],"properties":{"name":{"type":"string","description":"Short human-readable workflow name."},"steps":{"type":"array","items":{"type":"string"},"description":"Ordered list of step labels describing the work to be done."}}}`,
     ),
   },
@@ -21,14 +22,14 @@ export const workflowToolDefs: llm.ToolDef[] = [
     name: "workflow_get",
     displayName: "Get Workflow",
     description: "Get the full plan and current step statuses for a workflow by ID.",
-    input_schema: JSON.parse(`{"type":"object","required":["workflow_id"],"properties":{"workflow_id":{"type":"string"}}}`),
+    input_schema: schema(`{"type":"object","required":["workflow_id"],"properties":{"workflow_id":{"type":"string"}}}`),
   },
   {
     name: "workflow_update",
     displayName: "Update Workflow",
     description:
       "Update a workflow step's status after work completes. When all steps reach a terminal status the workflow closes automatically.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["workflow_id","step_id","status"],"properties":{"workflow_id":{"type":"string"},"step_id":{"type":"string"},"status":{"type":"string","enum":["running","done","failed","skipped"]},"result":{"type":"string","description":"Final output of the step (optional)."},"failure_reason":{"type":"string","description":"Why the step failed (optional)."}}}`,
     ),
   },
@@ -37,14 +38,14 @@ export const workflowToolDefs: llm.ToolDef[] = [
     displayName: "List Workflows",
     description:
       "List your active workflows and the 10 most recently completed ones. Call this at the start of every turn to check for in-progress work and to recover after a restart.",
-    input_schema: JSON.parse(`{"type":"object","properties":{}}`),
+    input_schema: schema(`{"type":"object","properties":{}}`),
   },
   {
     name: "workflow_run_step",
     displayName: "Run Step",
     description:
       "Run a pending step for the first time: marks it running, spawns a sub-agent for the step, and marks it done or failed — one call instead of run_agent plus two workflow_update calls. For a failed step use workflow_retry_step.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["workflow_id","step_id"],"properties":{"workflow_id":{"type":"string"},"step_id":{"type":"string"}}}`,
     ),
   },
@@ -52,7 +53,7 @@ export const workflowToolDefs: llm.ToolDef[] = [
     name: "workflow_retry_step",
     displayName: "Retry Step",
     description: "Reset a failed step to pending and immediately re-run it with a new sub-agent.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["workflow_id","step_id"],"properties":{"workflow_id":{"type":"string"},"step_id":{"type":"string"}}}`,
     ),
   },
