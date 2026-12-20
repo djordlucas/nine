@@ -8,6 +8,7 @@
 // are NOT here; they stay on the toolvm host until its removal completes.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { Dispatcher, HandlerFn } from "./dispatcher.js";
 import { shippedFS } from "./shipped_fs.js";
 import { shippedTime } from "./shipped_time.js";
@@ -20,14 +21,14 @@ const shippedToolDefs: llm.ToolDef[] = [
     name: "time",
     displayName: "Get Time",
     description: "Return the current date and time in UTC (ISO-8601 and a readable form).",
-    input_schema: JSON.parse(`{"type":"object","properties":{}}`),
+    input_schema: schema(`{"type":"object","properties":{}}`),
   },
   {
     name: "read_file",
     displayName: "Read File",
     description:
       "Read a file from the WORKSPACE FILESYSTEM. Paths resolve under /work; a relative path is taken as relative to it. Read part of a large file with lines (\"120-180\") or with offset and limit, rather than pulling the whole thing into context. Pass line_numbers when you intend to edit, so you can name the exact text for edit_file. A windowed read also returns a version token for write_file's if_unchanged. A spill/... path from a truncated tool result is read with this same tool.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["path"],"properties":{
 \t\t\t"path":{"type":"string","description":"Path under the workspace, e.g. notes.txt or /work/notes.txt"},
 \t\t\t"lines":{"type":"string","description":"1-based inclusive line range, e.g. \\"120-180\\" or \\"120\\". Preferred over offset/limit for text."},
@@ -42,7 +43,7 @@ const shippedToolDefs: llm.ToolDef[] = [
     displayName: "Write File",
     description:
       "Write content to a file on the WORKSPACE FILESYSTEM, creating parent directories as needed. To copy a large payload — a spilled tool result, typically — pass content_ref with its path instead of content, and the bytes never enter your context. Paths resolve under /work. Replaces the file whole: to change part of an existing file use edit_file, and to add to the end pass mode=append. A file written here is full-text searchable with file_search_text once the workspace scan sees it.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["path","content"],"properties":{
 \t\t\t"path":{"type":"string"},
 \t\t\t"content":{"type":"string"},
@@ -58,7 +59,7 @@ const shippedToolDefs: llm.ToolDef[] = [
     displayName: "Edit File",
     description:
       "Replace exact text in a WORKSPACE FILESYSTEM file, leaving the rest byte-for-byte unchanged. Use this rather than write_file whenever the file already exists: it never loads the file into your context, so it works on a file far larger than your context window. old_text must match the file exactly, including indentation and line breaks — read the region with read_file(lines) first. The call fails, changing nothing, when the number of matches is not what you said to expect.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["path","old_text","new_text"],"properties":{
 \t\t\t"path":{"type":"string"},
 \t\t\t"old_text":{"type":"string","description":"Exact text to replace. Include enough surrounding lines to make it unique."},
@@ -73,7 +74,7 @@ const shippedToolDefs: llm.ToolDef[] = [
     displayName: "Move File",
     description:
       "Move or rename a file inside the WORKSPACE FILESYSTEM. The file is relinked, not copied and not read, so this costs nothing for a large file and never spends context on its contents. Refuses an existing destination unless overwrite is true.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["from","to"],"properties":{
 \t\t\t"from":{"type":"string"},
 \t\t\t"to":{"type":"string"},
@@ -86,7 +87,7 @@ const shippedToolDefs: llm.ToolDef[] = [
     displayName: "Copy File",
     description:
       "Copy a file inside the WORKSPACE FILESYSTEM. The contents stream from one path to the other without passing through your context, so a large file costs nothing to duplicate. Refuses an existing destination unless overwrite is true.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["from","to"],"properties":{
 \t\t\t"from":{"type":"string"},
 \t\t\t"to":{"type":"string"},
@@ -99,14 +100,14 @@ const shippedToolDefs: llm.ToolDef[] = [
     displayName: "Delete File",
     description:
       "Delete one file, or one empty directory, from the WORKSPACE FILESYSTEM. The file is moved to Nine's trash rather than destroyed, so a mistake can be undone with trash_list and restore_file until the trash is swept. There is no recursive delete: delete a directory's contents first. Prefer this over `rm` in the shell, which destroys a file outright.",
-    input_schema: JSON.parse(`{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}}`),
+    input_schema: schema(`{"type":"object","required":["path"],"properties":{"path":{"type":"string"}}}`),
   },
   {
     name: "trash_list",
     displayName: "List Trash",
     description:
       "List files recoverable from the trash, newest first: everything delete_file removed and every version write_file or edit_file replaced. Pass path to narrow to a path fragment. Each result names a trash entry to hand to restore_file.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","properties":{
 \t\t\t"path":{"type":"string","description":"Only entries whose original path contains this text."},
 \t\t\t"limit":{"type":"integer","description":"Maximum entries to return (default 50)."}
@@ -118,7 +119,7 @@ const shippedToolDefs: llm.ToolDef[] = [
     displayName: "Restore File",
     description:
       "Restore a file from the trash to the workspace, by the entry name trash_list reports. Restores to its original path unless to names another. Never overwrites: if something already occupies the destination the call fails, since recovering one file by destroying another is not a recovery.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["entry"],"properties":{
 \t\t\t"entry":{"type":"string","description":"Trash entry name from trash_list, e.g. 20260920T143015Z-1f2e3d4c."},
 \t\t\t"path":{"type":"string","description":"Which file to restore, when the entry holds more than one."},
@@ -131,7 +132,7 @@ const shippedToolDefs: llm.ToolDef[] = [
     displayName: "Diff File",
     description:
       "Show what changed in a workspace file, as a unified diff against the version before the most recent change. Use it to report an edit back to the person you are working for, rather than describing the change in prose. Only a file that write_file, edit_file or delete_file has changed has a previous version; pass against with a trash entry name from trash_list to compare with an older one.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["path"],"properties":{
 \t\t\t"path":{"type":"string"},
 \t\t\t"against":{"type":"string","description":"Trash entry name to compare against; defaults to the most recent version of this file."}
@@ -142,26 +143,26 @@ const shippedToolDefs: llm.ToolDef[] = [
     name: "http_get",
     displayName: "HTTP GET",
     description: "Fetch a URL and return its status and body.",
-    input_schema: JSON.parse(`{"type":"object","required":["url"],"properties":{"url":{"type":"string"},"headers":{"type":"object"}}}`),
+    input_schema: schema(`{"type":"object","required":["url"],"properties":{"url":{"type":"string"},"headers":{"type":"object"}}}`),
   },
   {
     name: "http_post",
     displayName: "HTTP POST",
     description: "POST a body to a URL and return the status and response.",
-    input_schema: JSON.parse(`{"type":"object","required":["url"],"properties":{"url":{"type":"string"},"body":{},"headers":{"type":"object"}}}`),
+    input_schema: schema(`{"type":"object","required":["url"],"properties":{"url":{"type":"string"},"body":{},"headers":{"type":"object"}}}`),
   },
   {
     name: "web_page_read",
     displayName: "Read Web Page",
     description: "Fetch a web page and return its readable text, with markup and scripts stripped.",
-    input_schema: JSON.parse(`{"type":"object","required":["url"],"properties":{"url":{"type":"string"}}}`),
+    input_schema: schema(`{"type":"object","required":["url"],"properties":{"url":{"type":"string"}}}`),
   },
   {
     name: "web_search",
     displayName: "Web Search",
     description:
       "Search the web and return result titles, URLs, and snippets. Uses DuckDuckGo by default; set SEARCH_PROVIDER=brave|serpapi and SEARCH_API_KEY for another backend.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["query"],"properties":{"query":{"type":"string"},"limit":{"type":"integer"}}}`,
     ),
   },

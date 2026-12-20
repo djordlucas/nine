@@ -31,7 +31,21 @@ export type ToolHandler = (signal: AbortSignal | undefined, args: unknown) => Pr
 
 // schema is a convenience wrapper for inline JSON schema literals.
 export function schema(s: string): unknown {
-  return JSON.parse(s);
+  // Go's Schema(s) returns json.RawMessage(s): the template text verbatim, and
+  // ToolTokens counts those raw bytes. Keep the parsed object for the wire
+  // (JSON.stringify re-embeds it raw) and stash the template text in a
+  // non-enumerable property so token estimates match Go byte-for-byte.
+  const v = JSON.parse(s);
+  Object.defineProperty(v, "__rawSchema", { value: s, enumerable: false, writable: false });
+  return v;
+}
+
+/** rawSchemaText returns the original template text of a schema() value, if any. */
+export function rawSchemaText(v: unknown): string | null {
+  if (v !== null && typeof v === "object" && "__rawSchema" in v) {
+    return (v as { __rawSchema: string }).__rawSchema;
+  }
+  return null;
 }
 
 // RPCErr is a JSON-RPC 2.0 error a handler can return to set a code; over MCP it

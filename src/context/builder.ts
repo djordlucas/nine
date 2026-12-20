@@ -4,6 +4,8 @@
  * priority-based trimming and embedding-based tool selection.
  */
 import { Buffer } from "node:buffer";
+import { rawSchemaText } from "../plugin/contract.js";
+import { goMarshal } from "../mcp/mcp.js";
 
 import type * as llm from "../llm/index.js";
 
@@ -330,8 +332,11 @@ export class Builder {
 
     // Assemble messages: history followed by scratchpad entries.
     // Go: messages := append([]llm.Message(nil), history...) — nil when both are empty.
+    // Go copies each Message struct into a fresh backing array, so a later
+    // history mutation (a restricted turn's RestrictedInputStub) never reaches
+    // a request already sent; copy the objects here the same way.
     let messages: llm.Message[] | undefined =
-      history !== undefined && history.length > 0 ? [...history] : undefined;
+      history !== undefined && history.length > 0 ? history.map((m) => ({ ...m })) : undefined;
     for (const e of scratchpad ?? []) {
       if (messages === undefined) {
         messages = [];
@@ -575,7 +580,13 @@ export function byteLen(s: string): number {
  * the raw JSON text of v, or "" when v is absent (a nil RawMessage).
  */
 export function rawJSON(v: unknown): string {
-  return v === undefined ? "" : JSON.stringify(v);
+  // Go's string(json.RawMessage) is the raw bytes of the original marshal. For
+  // schema() values the port preserves the template text in a non-enumerable
+  // __rawSchema property; for everything else re-marshal like encoding/json
+  // (sorted map keys, HTML escaping) so token estimates match Go byte-for-byte.
+  if (v === undefined) return "";
+  const raw = rawSchemaText(v);
+  return raw ?? goMarshal(v);
 }
 
 /**

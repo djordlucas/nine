@@ -1,6 +1,7 @@
 // Port of internal/agent/register_search.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type * as ninectx from "../context/index.js";
 import * as docindex from "../docindex/index.js";
 import type { Embedder } from "../embed/embedder.js";
@@ -24,7 +25,7 @@ const toolSearchDef: llm.ToolDef = {
   displayName: "Search Tools",
   description:
     "Semantically search the tools available to you by a natural-language query, returning the most relevant tool names, descriptions, and input schemas. Use this when the tools you can currently see do not fit the task — a relevant tool may exist that was not surfaced up front. Call the returned tool directly by its name.",
-  input_schema: JSON.parse(
+  input_schema: schema(
     `{"type":"object","required":["query"],"properties":{"query":{"type":"string","description":"What capability you are looking for"},"top_k":{"type":"integer","description":"Number of results (default 5)"}}}`,
   ),
 };
@@ -39,7 +40,7 @@ export const ToolSearchDeferredDef: llm.ToolDef = {
   displayName: "Search Tools",
   description:
     "Load the full schema of tools listed under More tools, by name or toolkit, or find tools by what they do. Loaded tools stay available for the rest of the session.",
-  input_schema: JSON.parse(
+  input_schema: schema(
     `{"type":"object","properties":{"names":{"type":"array","items":{"type":"string"},"description":"Tool or toolkit names to load"},"query":{"type":"string","description":"What capability you are looking for"},"top_k":{"type":"integer","description":"Number of query results (default 3)"}}}`,
   ),
 };
@@ -49,7 +50,7 @@ const toolListDef: llm.ToolDef = {
   displayName: "List Tools",
   description:
     "List every tool available to you, with names and descriptions. Use this when you need the whole catalog rather than the best matches for a keyword — for example when the user asks what you can do or which tools you have. Prefer tool_search when you are looking for a specific capability.",
-  input_schema: JSON.parse(
+  input_schema: schema(
     `{"type":"object","properties":{"include_schemas":{"type":"boolean","description":"Also return each tool's input schema (verbose; default false)"}}}`,
   ),
 };

@@ -1,6 +1,7 @@
 // Port of internal/agent/register_jobs.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { Dispatcher } from "./dispatcher.js";
 import { decodeArgs } from "./workspace.js";
 
@@ -26,7 +27,7 @@ export const jobToolDefs: llm.ToolDef[] = [
     displayName: "Wait for Job",
     description:
       "Wait for a background job (one a long-running tool started) to finish, then return its result. If it has not finished in time, this returns its current progress instead — that is NOT an error: you can simply move on and check again later. Use the handle from when the job started, or from job_list.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["handle"],"properties":{"handle":{"type":"string","description":"The job handle, e.g. job_7f3a."},"timeout_seconds":{"type":"integer","description":"How long to wait before returning. Default 60."}}}`,
     ),
   },
@@ -35,7 +36,7 @@ export const jobToolDefs: llm.ToolDef[] = [
     displayName: "Check Job",
     description:
       "Return a background job's current state and progress — and its result if it has finished — without waiting. Use it to poll a job you are not blocking on.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["handle"],"properties":{"handle":{"type":"string","description":"The job handle, e.g. job_7f3a."}}}`,
     ),
   },
@@ -43,13 +44,13 @@ export const jobToolDefs: llm.ToolDef[] = [
     name: "job_list",
     displayName: "List Jobs",
     description: "List your outstanding background jobs — handle, tool, age, and progress. Use it to see what is still running.",
-    input_schema: JSON.parse(`{"type":"object","properties":{}}`),
+    input_schema: schema(`{"type":"object","properties":{}}`),
   },
   {
     name: "job_cancel",
     displayName: "Cancel Job",
     description: "Request cancellation of a background job. Best-effort; the job stops as soon as the plugin notices.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["handle"],"properties":{"handle":{"type":"string","description":"The job handle, e.g. job_7f3a."}}}`,
     ),
   },

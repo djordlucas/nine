@@ -1,6 +1,7 @@
 // Port of internal/agent/register_skills.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { Embedder } from "../embed/embedder.js";
 import type { Store } from "../memory/db.js";
 import { Skill, SkillSourceAgent, skillSourceImmutable } from "../memory/skills.js";
@@ -12,20 +13,20 @@ export const skillToolDefs: llm.ToolDef[] = [
     name: "skill_list",
     displayName: "List Skills",
     description: "List all available skills with their names, descriptions, and tags.",
-    input_schema: JSON.parse(`{"type":"object","properties":{}}`),
+    input_schema: schema(`{"type":"object","properties":{}}`),
   },
   {
     name: "skill_read",
     displayName: "Read Skill",
     description: "Read the full content of a skill by name.",
-    input_schema: JSON.parse(`{"type":"object","required":["name"],"properties":{"name":{"type":"string"}}}`),
+    input_schema: schema(`{"type":"object","required":["name"],"properties":{"name":{"type":"string"}}}`),
   },
   {
     name: "skill_search",
     displayName: "Search Skills",
     description:
       "Semantically search available skills by a natural-language query, returning the most relevant skill names and descriptions. Use this to find a skill when you do not know its exact name or when the task changes; then skill_read the one you want.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["query"],"properties":{"query":{"type":"string"},"top_k":{"type":"integer","description":"Number of results (default 5)"}}}`,
     ),
   },
@@ -34,7 +35,7 @@ export const skillToolDefs: llm.ToolDef[] = [
     displayName: "Write Skill",
     description:
       "Create or replace one of your own skills (a markdown how-to note). Built-in skills are read-only and cannot be overwritten.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["name","description","content"],"properties":{"name":{"type":"string"},"description":{"type":"string"},"tags":{"type":"array","items":{"type":"string"}},"content":{"type":"string"}}}`,
     ),
   },
@@ -43,7 +44,7 @@ export const skillToolDefs: llm.ToolDef[] = [
     displayName: "Modify Skill",
     description:
       "Update one of your own skills, replacing description, tags, and/or content as provided. Built-in skills cannot be modified.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["name"],"properties":{"name":{"type":"string"},"description":{"type":"string"},"tags":{"type":"array","items":{"type":"string"}},"content":{"type":"string"}}}`,
     ),
   },

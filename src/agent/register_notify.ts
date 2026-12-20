@@ -1,6 +1,7 @@
 // Port of internal/agent/register_notify.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { Dispatcher } from "./dispatcher.js";
 import { decodeArgs } from "./workspace.js";
 
@@ -15,7 +16,7 @@ export const notifyToolDefs: llm.ToolDef[] = [
     displayName: "Notify User",
     description:
       "Post a concise finding or alert to the human's notification feed. You are a background agent with no live conversation, so this is how a human learns what you found. Use it only when something genuinely warrants human attention; keep it short and specific. Readable with `nine notifications`.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["text"],"properties":{"text":{"type":"string","description":"The message to show the human. One or two sentences."}}}`,
     ),
   },

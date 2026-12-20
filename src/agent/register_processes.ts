@@ -1,6 +1,7 @@
 // Port of internal/agent/register_processes.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { Dispatcher } from "./dispatcher.js";
 import { decodeArgs } from "./workspace.js";
 
@@ -34,21 +35,21 @@ export const processToolDefs: llm.ToolDef[] = [
     displayName: "List Processes",
     description:
       "List the processes running in the background — goal sessions, standing agents, reflection, watchers, standing tools — with each one's state, trigger and budget use. Use it to see what runs between conversations. The process-management skill (skill_read) explains stopping versus removing, and each refusal.",
-    input_schema: JSON.parse(`{"type":"object","properties":{}}`),
+    input_schema: schema(`{"type":"object","properties":{}}`),
   },
   {
     name: "process_show",
     displayName: "Show Process",
     description:
       "Show one process in detail: its state and who stopped it, its trigger, session, goal and pipe, its budget use and when that resets, its last error, and its recent activity.",
-    input_schema: JSON.parse(processIDSchema),
+    input_schema: schema(processIDSchema),
   },
   {
     name: "process_send",
     displayName: "Send to Process",
     description:
       "Send a message to a running live process; it receives it as its next trigger. It does not wait for an answer: the process answers through what it writes — files, memory, the notification feed. Refused when the process is stopped, busy, or a slice process with no session.",
-    input_schema: JSON.parse(
+    input_schema: schema(
       `{"type":"object","required":["id","text"],"properties":{"id":{"type":"string","description":"The process id, as process_list shows it."},"text":{"type":"string"}}}`,
     ),
   },
@@ -57,14 +58,14 @@ export const processToolDefs: llm.ToolDef[] = [
     displayName: "Start Process",
     description:
       "Start a stopped process. It runs under its own grants, role and budget, so starting it grants nothing new. Refused for a process the operator stopped, one its goal stopped (reactivate the goal instead), one paused by its budget until the budget resets, and at the running-process cap.",
-    input_schema: JSON.parse(processIDSchema),
+    input_schema: schema(processIDSchema),
   },
   {
     name: "process_stop",
     displayName: "Stop Process",
     description:
       "Stop a process; it stays, stopped, and can be started again. A model may start it again later; one the operator stops only the operator can. To remove a process for good, remove its [[process]] block from nine.toml.",
-    input_schema: JSON.parse(processIDSchema),
+    input_schema: schema(processIDSchema),
   },
 ];
 

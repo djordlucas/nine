@@ -1,6 +1,7 @@
 // Port of internal/agent/register_subagents.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { SubAgentResult, SubAgentTask } from "./types.js";
 import type { Dispatcher } from "./dispatcher.js";
 import { decodeArgs, errMsg } from "./workspace.js";
@@ -55,7 +56,7 @@ export function subAgentDefs(roleEnum: string): llm.ToolDef[] {
       displayName: "Gap Report",
       description:
         "Report a capability gap to the supervisor when no available tool can accomplish the task. The supervisor will attempt to resolve it autonomously.",
-      input_schema: JSON.parse(
+      input_schema: schema(
         `{"type":"object","required":["description"],"properties":{"description":{"type":"string","description":"What capability is missing and why"}}}`,
       ),
     },
@@ -64,7 +65,7 @@ export function subAgentDefs(roleEnum: string): llm.ToolDef[] {
       displayName: "Request Capability",
       description:
         "Ask the operator for a capability the generated-tool ceiling refused when you wrote a tool. A human approves or denies it; after an approval, retry the write.",
-      input_schema: JSON.parse(
+      input_schema: schema(
         `{"type":"object","required":["capability","reason"],"properties":{` +
           `"capability":{"type":"string","enum":["fs.read","fs.write","net.http","env","state","sql"],"description":"As the refusal named it."},` +
           `"reason":{"type":"string","description":"What the tool does with it; the operator decides on this alone."},` +
@@ -78,7 +79,7 @@ export function subAgentDefs(roleEnum: string): llm.ToolDef[] {
       displayName: "Run Agent",
       description:
         "Spawn a sub-agent to execute a single self-contained task and return its final answer. Use this to isolate a focused piece of work or delegate a subtask. For multiple independent tasks at once, use run_agents. The run is recorded on the board; with wait=false the call returns at once with the board task id and the result is delivered to you when it finishes.",
-      input_schema: JSON.parse(
+      input_schema: schema(
         `{"type":"object","required":["task"],"properties":{"task":{"type":"string","description":"A clear, self-contained description of the task for the sub-agent."},"context":{"type":"string","description":"Optional background the sub-agent needs. Keep concise."},"wait":{"type":"boolean","description":"Default true: block until the sub-agent finishes and return its answer. false: return immediately with the board task id; the result arrives as a restricted turn when the task completes."},` +
           roleProp +
           `}}`,
@@ -89,7 +90,7 @@ export function subAgentDefs(roleEnum: string): llm.ToolDef[] {
       displayName: "Run Agents",
       description:
         "Spawn multiple sub-agents in parallel and wait for all results. Use this when tasks are independent and can run concurrently. Returns when all agents finish or the timeout expires.",
-      input_schema: JSON.parse(
+      input_schema: schema(
         `{"type":"object","required":["tasks"],"properties":{"tasks":{"type":"array","items":{"type":"object","required":["task"],"properties":{"task":{"type":"string","description":"Self-contained."},"context":{"type":"string"},` +
           sharedRoleProp +
           `}}},"timeout_seconds":{"type":"integer","description":"For the whole group; defaults to the daemon's task timeout. Agents still running then are cancelled."}}}`,

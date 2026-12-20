@@ -1,6 +1,7 @@
 // Port of internal/agent/register_human.go.
 
 import type * as llm from "../llm/index.js";
+import { schema } from "../plugin/contract.js";
 import type { Dispatcher } from "./dispatcher.js";
 import { decodeArgs } from "./workspace.js";
 
@@ -13,7 +14,7 @@ export const AskHumanDef: llm.ToolDef = {
   name: "ask_human",
   displayName: "Ask Human",
   description: "Pause and request input from the human operator before proceeding.",
-  input_schema: JSON.parse(
+  input_schema: schema(
     `{"type":"object","required":["question"],"properties":{"question":{"type":"string"},"options":{"type":"array","items":{"type":"string"},"description":"Optional multiple-choice options to present"}}}`,
   ),
 };

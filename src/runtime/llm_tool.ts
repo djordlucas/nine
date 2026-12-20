@@ -69,6 +69,16 @@ export function registerLLMCompleteTool(d: Dispatcher, queue: () => llm.Queue | 
       req.onThinkingChunk = (chunk) => j(protocol.newThinkingChunkMsg(agentID, chunk));
     }
     const resp = await q.submit(signal, 0, req);
-    return JSON.stringify(resp);
+    // Go marshals llm.Response with its no-tag field names (Text/ToolCalls/
+    // StopReason/ThinkingUsed/Usage{InputTokens,OutputTokens}); the worker's
+    // wireLLMResponse reads those keys, so convert at this boundary.
+    const wire = {
+      Text: resp.text,
+      ToolCalls: resp.toolCalls,
+      StopReason: resp.stopReason,
+      ThinkingUsed: resp.thinkingUsed,
+      Usage: { InputTokens: resp.usage.inputTokens, OutputTokens: resp.usage.outputTokens },
+    };
+    return JSON.stringify(wire);
   });
 }
