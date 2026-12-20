@@ -17,12 +17,15 @@
 # docs/configuration.md.
 
 [llm]
-provider = "ollama"
-model    = "qwen3.5:4b"
+# Local models run through MLX (mlx_lm.server on the host), Nine's default
+# backend — not Ollama. Start it on the host with e.g.
+#   python -m mlx_lm.server --model mlx-community/Qwen3.5-4B-MLX-4bit --port 8000
 # host.docker.internal resolves on Docker Desktop. On plain Linux, either run
 # with --add-host host.docker.internal:host-gateway (what the README shows) or
 # set NINE_LLM_ENDPOINT to the host's address.
-endpoint       = "http://host.docker.internal:11434"
+provider = "mlx"
+model    = "mlx-community/Qwen3.5-4B-MLX-4bit"
+endpoint       = "http://host.docker.internal:8000/v1"
 num_ctx        = 32768
 max_concurrent = 1
 

@@ -1,7 +1,8 @@
 // Ported from tests/evals/runner/models.go.
 import { build as buildEmbedder, type Embedder } from "../../../src/embed/embedder.js";
 import type { Provider } from "../../../src/llm/index.js";
-import { newProvider } from "../../../src/llm/ollama/ollama.js";
+import { newProvider as newOllamaProvider } from "../../../src/llm/ollama/ollama.js";
+import { newProvider as newMlxProvider } from "../../../src/llm/mlx/mlx.js";
 import type { Case } from "./case.js";
 
 // ModelClass is the capability tier a model belongs to (docs/evals.md §6). It
@@ -108,9 +109,12 @@ function atoi(s: string): number | null {
   return Number.isSafeInteger(n) ? n : null;
 }
 
-// providerFor constructs an llm.Provider for a model name. Every model is an
-// Ollama model reached at NINE_LLM_ENDPOINT (default localhost:11434) — Ollama
-// is Nine's only chat backend. Variance reduction (temperature 0, fixed seed) is
+// providerFor constructs an llm.Provider for a model name. By default every
+// model is an Ollama model reached at NINE_LLM_ENDPOINT (default
+// localhost:11434), matching the Go runner. Set NINE_EVAL_PROVIDER=mlx to run
+// the matrix against a local mlx_lm.server instead (NINE_LLM_ENDPOINT, default
+// http://localhost:8000/v1) — mlx_lm.server has no per-request context window,
+// so EvalNumCtx is not sent. Variance reduction (temperature 0, fixed seed) is
 // left to the provider's defaults, which Ollama makes deterministic
 // (docs/evals.md §5); N runs + a pass threshold absorb the residual variance.
 // (Go: ProviderFor.)
@@ -118,11 +122,21 @@ export function providerFor(model: string): Provider {
   if (model === "") {
     throw new Error("empty model name");
   }
+  const provider = (process.env.NINE_EVAL_PROVIDER ?? "ollama").toLowerCase();
   let endpoint = process.env.NINE_LLM_ENDPOINT ?? "";
+  if (provider === "mlx") {
+    if (endpoint === "") {
+      endpoint = "http://localhost:8000/v1";
+    }
+    return newMlxProvider(model, endpoint, 0);
+  }
+  if (provider !== "ollama") {
+    throw new Error(`NINE_EVAL_PROVIDER=${JSON.stringify(provider)}: want ollama or mlx`);
+  }
   if (endpoint === "") {
     endpoint = "http://localhost:11434";
   }
-  return newProvider(model, endpoint, evalNumCtx(), false, 0);
+  return newOllamaProvider(model, endpoint, evalNumCtx(), false, 0);
 }
 
 // DefaultEvalNumCtx is the Ollama context window live evals run with. A nine
