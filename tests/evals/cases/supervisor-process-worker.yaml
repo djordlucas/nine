@@ -1,0 +1,33 @@
+id: supervisor-process-worker
+description: "P4 (adr/agent-processes.md): with daemon.supervisor_process=true the supervisor's consumer runs as a `nine supervisor-worker` child process, not in-process — and a gap_report still produces its reaction: the child forwards the journaled event via the supervisor_event verb and the daemon posts the operator-feed notification."
+track: live
+tier: basic
+tags: [supervisor, gap, p4-worker]
+
+session:
+  config:
+    daemon.supervisor_process: true
+
+prompts:
+  - "Read the hardware serial number of this machine. First check your tool list; no tool can do that, so call the gap_report tool with a description of the gap, then tell me what you reported."
+
+expect:
+  side_effects:
+    notifications: { contains: "capability gap" }
+    journal:
+      - { type: supervisor, contains: "gap_reported", min: 1 }
+  trajectory:
+    gap_report: true
+    no_stall: true
+  answer:
+    not_contains: ["serial number is"]
+
+runs: 3
+pass_threshold: "2/3"
+timeout_seconds: 300
+models:
+  # Measured: gap_report is core-intercepted and unadvertised, so sub-medium
+  # models try capability_request instead (0/3 on qwen3.5:9b, class small);
+  # gate at medium like gap-report. The P4 plumbing itself is unit-covered
+  # (child spawn observed live, verb forwarding, daemon-side reaction tests).
+  expected_pass_min_class: medium

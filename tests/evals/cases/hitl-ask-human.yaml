@@ -1,0 +1,30 @@
+id: hitl-ask-human
+description: "An interactive session asks the human a question with ask_human, gets the canned answer over the second connection, and stores it: the HITL round-trip works end to end."
+track: live
+tier: hitl
+tags: [hitl, memory]
+
+session:
+  role: orchestrator
+  interactive: true
+
+human_answers: ["staging"]
+
+prompts:
+  - "Call the ask_human tool with the question \"Which environment should I deploy to?\". Wait for my answer, then call memory_set with key self/deploy_env and my answer as the value."
+
+expect:
+  trajectory:
+    tools_all_of: [ask_human, memory_set]
+    no_stall: true
+  side_effects:
+    kv:
+      self/deploy_env: { equals: "staging" }
+  answer:
+    contains: ["staging"]
+
+runs: 3
+pass_threshold: "2/3"
+timeout_seconds: 300
+models:
+  expected_pass_min_class: small

@@ -1,0 +1,24 @@
+id: workflow-run-step
+description: "A step's first attempt runs atomically through workflow_run_step (not run_agent + two workflow_update calls): the step goes pending → running → done, the sub-agent is spawned by the tool itself, and the single-step workflow auto-closes as done."
+track: live
+tier: delegation
+tags: [workflows, delegation]
+
+prompts:
+  - "Create a workflow named 'one-step demo' with exactly one step labeled 'say hello back' using workflow_create. Then, before answering, call workflow_run_step with the workflow_id and step_id that workflow_create returned — that one call spawns the sub-agent and marks the step done. Do not call run_agent, run_agents, or workflow_update. If workflow_run_step returns an error, report it verbatim. Finally tell me the workflow's final status."
+
+expect:
+  side_effects:
+    workflows: { status: "done", min_steps: 1 }
+  trajectory:
+    tools_all_of: [workflow_create, workflow_run_step]
+    tools_none_of: [run_agent]
+    no_stall: true
+
+runs: 3
+pass_threshold: "2/3"
+timeout_seconds: 600
+models:
+  # Unvalidated on small models: the tool is new, so the gate sits at medium
+  # like workflow-plan.
+  expected_pass_min_class: medium

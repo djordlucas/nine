@@ -1,0 +1,112 @@
+/* The view tab strip and page wrapper moved to components/Tabs.module.css,
+   shared by every tabbed page. */
+
+.group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.code {
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-2);
+  border-radius: 0;
+  max-height: 360px;
+  overflow: auto;
+}
+
+textarea.code {
+  border: 2px solid var(--border);
+  background: var(--surface);
+  resize: none;
+}
+
+.call {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.callRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.result {
+  margin-top: var(--space-2);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.result p {
+  margin: 0;
+}
+
+/* Source viewer and run output: full-width, taller, no wrap so code lines stay aligned. */
+.source {
+  max-height: 480px;
+  white-space: pre;
+}
+
+.versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.versions li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.plugins {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.plugins li + li {
+  border-top: 2px solid var(--border);
+  padding-top: var(--space-3);
+}
+
+.pluginHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.pluginTools {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* A roster row with no badge: the name takes the badge's column too. */
+.wide {
+  grid-column: 1 / -1;
+}
+
+.wide + span {
+  grid-column: 1 / -1;
+}

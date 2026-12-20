@@ -1,0 +1,238 @@
+/* The open item of a list: a header with its actions, then facts and sections. */
+.detail {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* A grid item is as wide as its widest content unless allowed to shrink: a
+   long code line or a wide table would push the pane past its box. */
+.detail > * {
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.back {
+  display: none;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xl);
+  text-decoration: none;
+}
+
+/* The file pane's back link is always shown. */
+.backShown {
+  display: inline-flex;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.title h2 {
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+
+.title span {
+  font-size: var(--text-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* An action is ghost by default: bare until hovered, 32px tall, with a
+   press. Only the primary call to action is filled; a secondary one is a
+   field with an edge (Cancel); a destructive one is outlined red and fills
+   on hover. An icon action is a square holding only its icon, named by its
+   label and tooltip. */
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.action:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.action:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.action:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.iconAction {
+  width: 32px;
+  padding: 0;
+}
+
+/* The one solid action in a row: the filled button of the rest of the UI. */
+.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ink-text);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--ink-text);
+  filter: brightness(1.06);
+}
+
+.secondary {
+  border-color: var(--edge);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.danger {
+  border-color: var(--danger);
+  background: none;
+  color: var(--danger);
+}
+
+.danger:hover:not(:disabled) {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.notice {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: 0;
+  background: var(--surface-2);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--text-2);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding-top: 2px;
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Facts whose keys are long (commands, ids): stacked, one entry per row, so
+   a long key never squeezes the value into a word per line. */
+.factsStacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.factsStacked dt {
+  overflow-wrap: anywhere;
+}
+
+.factsStacked dd {
+  margin-bottom: var(--space-2);
+  color: var(--text-2);
+}
+
+/* A section of a detail card opens with an uppercase micro-label over a
+   hairline, console-style. */
+.section {
+  margin-top: var(--space-5);
+  padding-top: var(--space-3);
+  border-top: 2px solid var(--border);
+}
+
+.section h3 {
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-2);
+  margin-bottom: var(--space-3);
+}
+
+.badge {
+  flex: none;
+  padding: 0 8px;
+  border: 2px solid var(--border);
+  border-radius: 0;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+/* A tag is plain: only what went wrong is red, so red always means that. */
+.failing,
+.failed {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
+/* On a selected row, a tag takes the row's text and no fill. */
+[aria-current='page'] .badge {
+  background: transparent;
+  color: inherit;
+}
+
+@media (max-width: 767px) {
+  .back {
+    display: inline-flex;
+  }
+}
+
+/* On a phone the two columns squeeze long values into a word per line: the
+   label moves above the value, one fact per block. */
+@media (max-width: 767px) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .facts dt {
+    padding-top: var(--space-2);
+  }
+
+  .facts dd {
+    margin-bottom: var(--space-1);
+  }
+}

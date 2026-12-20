@@ -1,0 +1,177 @@
+/* A list beside its open item on a desktop; on a phone, the list, then the item
+   in its place. Every section with a list shares it (Split.tsx). */
+.split {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.list {
+  position: sticky;
+  top: 0;
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+  /* The gutter is reserved whether or not the bar shows, so folding rows
+     (e.g. sub-agents) never changes the list's width. */
+  scrollbar-gutter: stable;
+  /* Room for the buttons' offset shadow, which the scroll box would clip. */
+  padding: 0 3px 3px 0;
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+/* The list's first row: its controls, then the fold button at its right. */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.top > :first-child:not(.fold) {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+/* Folded, on a desktop, the list gives way to a thin strip with the button
+   that brings it back. */
+@media (min-width: 768px) {
+  .collapsed {
+    grid-template-columns: 31px minmax(0, 1fr);
+  }
+
+  .collapsed .list {
+    display: none;
+  }
+}
+
+.strip {
+  position: sticky;
+  top: 0;
+}
+
+/* The fold buttons are the New conversation button's kind, narrow. */
+.fold {
+  flex-shrink: 0;
+  width: 28px;
+  min-height: 32px;
+  padding: 0;
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+.list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.list li + li {
+  border-top: 2px solid var(--border);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px var(--space-2);
+  padding: 11px var(--space-3);
+  border-radius: 0;
+  color: inherit;
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.row:hover {
+  background: var(--surface-2);
+}
+
+.row[aria-current='page'] {
+  background: var(--ink);
+  color: var(--ink-text);
+}
+
+.row[aria-current='page'] .name,
+.row[aria-current='page'] :global(.badge) {
+  color: var(--accent);
+}
+
+/* On the ink selected row the secondary line stays readable but quieter. */
+.row[aria-current='page'] .meta,
+.row[aria-current='page'] :global(.muted) {
+  color: var(--ink-text);
+  opacity: 0.7;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  grid-column: 2;
+  color: var(--text-2);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pane {
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+/* A phone shows the list, or the open item in its place. */
+@media (max-width: 767px) {
+  /* A phone already shows the list or the item, never both: nothing folds. */
+  .fold,
+  .strip {
+    display: none;
+  }
+
+  /* The first control (a count line or a filter) gets a full row; the rest
+     wrap below it. */
+  .top > :first-child:not(.fold) {
+    flex-basis: 100%;
+  }
+
+  /* A finger needs the full touch height. */
+  .row {
+    min-height: var(--touch);
+    align-content: center;
+  }
+
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .list {
+    position: static;
+    max-height: none;
+  }
+
+  .open .list,
+  .split:not(.open) .pane {
+    display: none;
+  }
+}
+
+.top .fold {
+  margin-left: auto;
+}

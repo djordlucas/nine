@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560" font-family="monospace">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#444"/>
+    </marker>
+    <marker id="arrowBlue" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#1a5fb4"/>
+    </marker>
+  </defs>
+
+  <style>
+    .box { fill:#f8f8f8; stroke:#333; stroke-width:1.5; rx:8; }
+    .boxCgo { fill:#fdf3e3; stroke:#8a5a00; stroke-width:1.5; rx:8; }
+    .boxWasm { fill:#eef4fb; stroke:#1a5fb4; stroke-width:1.5; rx:8; }
+    .boxSide { fill:#f3f0fa; stroke:#5e35b1; stroke-width:1.5; rx:8; }
+    .title { font-size:15px; font-weight:bold; fill:#111; }
+    .sub { font-size:12px; fill:#444; }
+    .edge { stroke:#444; stroke-width:1.5; fill:none; marker-end:url(#arrow); }
+    .edgeBlue { stroke:#1a5fb4; stroke-width:1.5; fill:none; marker-end:url(#arrowBlue); }
+    .elabel { font-size:11.5px; fill:#333; }
+  </style>
+
+  <text x="60" y="32" class="title" font-size="17">Nine — proposed Wasm architecture</text>
+
+  <!-- daemon -->
+  <rect x="60" y="50" width="520" height="96" class="box"/>
+  <text x="80" y="80" class="title">nine daemon — pure Go, no Wasm runtime</text>
+  <text x="80" y="102" class="sub">owns SQLite store · LLM queue · wire protocol</text>
+  <text x="80" y="122" class="sub">embeds via go:embed: runner binary + agent.wasm</text>
+
+  <!-- daemon -> runner -->
+  <line x1="320" y1="146" x2="320" y2="206" class="edge"/>
+  <text x="335" y="180" class="elabel">spawns locally · Unix socket · NDJSON unchanged</text>
+
+  <!-- runner -->
+  <rect x="60" y="206" width="520" height="96" class="boxCgo"/>
+  <text x="80" y="236" class="title">wasm-runner — one child process (wasmtime/cgo)</text>
+  <text x="80" y="258" class="sub">hosts wasip1 + wasip2 instances · per-instance memory cap</text>
+  <text x="80" y="278" class="sub">trusted computing base · own RLIMIT_AS caps</text>
+
+  <!-- runner -> modules -->
+  <line x1="230" y1="302" x2="230" y2="360" class="edge"/>
+  <line x1="450" y1="302" x2="450" y2="360" class="edge"/>
+  <text x="245" y="336" class="elabel">stdio bridge (NDJSON)</text>
+
+  <!-- modules -->
+  <rect x="60" y="360" width="280" height="90" class="boxWasm"/>
+  <text x="80" y="390" class="title" font-size="13.5">agent module — wasip1 core</text>
+  <text x="80" y="412" class="sub">internal/agent loop,</text>
+  <text x="80" y="430" class="sub">client of the daemon only</text>
+
+  <rect x="400" y="360" width="280" height="90" class="boxWasm"/>
+  <text x="420" y="390" class="title" font-size="13.5">agent module — wasip2 component</text>
+  <text x="420" y="412" class="sub">same NDJSON-over-stdio via wasi:cli,</text>
+  <text x="420" y="430" class="sub">client of the daemon only</text>
+
+  <!-- modules -> daemon -->
+  <path d="M 680 405 L 720 405 L 720 98 L 580 98" class="edgeBlue"/>
+  <text x="730" y="120" class="elabel" fill="#1a5fb4">LLM queue · tools ·</text>
+  <text x="730" y="136" class="elabel" fill="#1a5fb4">state/HITL · journal</text>
+
+  <!-- go_run panel -->
+  <rect x="700" y="206" width="280" height="96" class="boxSide"/>
+  <text x="715" y="232" class="title" font-size="13.5">go_run (gated, P4)</text>
+  <text x="715" y="252" class="sub">compile_go via MCP plugin →</text>
+  <text x="715" y="270" class="sub">wasm bytes → runner, sandboxed</text>
+  <line x1="700" y1="254" x2="580" y2="254" class="edge"/>
+
+  <!-- plugin tier -->
+  <rect x="700" y="330" width="280" height="60" class="boxSide"/>
+  <text x="715" y="352" class="title" font-size="13.5">Wasm plugin tier (P3)</text>
+  <text x="715" y="372" class="sub">artifact dir · content hash · same runner</text>
+  <line x1="700" y1="360" x2="580" y2="290" class="edge"/>
+
+  <!-- footer -->
+  <text x="60" y="500" class="sub">Hard rule: no Wasm runtime in the daemon process — all Wasm execution happens in the one wasm-runner child.</text>
+  <text x="60" y="522" class="sub">One deployment mode: local spawn only. Details, phasing and limits: adr/wasm-agents.md</text>
+</svg>

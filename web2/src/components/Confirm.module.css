@@ -1,0 +1,60 @@
+/* The confirmation box (components/Confirm.tsx): a card with the hard edge
+   and shadow of the rest of the UI, over a dimmed page. */
+.dialog {
+  width: min(440px, calc(100vw - 2 * var(--space-4)));
+  padding: 0;
+  border: 2px solid var(--edge);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  border-radius: 0;
+  /* A console modal floats: slight scale-in, dimmed blurred backdrop. */
+  animation: dialog-in 0.14s ease-out;
+}
+
+@keyframes dialog-in {
+  from {
+    transform: translateY(6px) scale(0.98);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog {
+    animation: none;
+  }
+}
+
+.dialog::backdrop {
+  background: rgb(4 6 10 / 60%);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.box {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.box h2 {
+  font-size: var(--text-xl);
+  letter-spacing: -0.02em;
+}
+
+.box p {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.danger {
+  background: var(--danger);
+  color: #ffffff;
+}

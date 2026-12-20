@@ -1,0 +1,524 @@
+.shell {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+}
+
+/* The top bar: brand, then the sections in a row, controls at the right.
+   Translucent and blurred, so content scrolling under it stays readable. */
+.rail {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border-bottom: 2px solid var(--border);
+  overflow-x: auto;
+}
+
+/* The name as a word with an accent mark, plus this instance's name. */
+.brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 36px;
+  margin: 0 var(--space-3) 0 0;
+  color: var(--text);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.brand::before {
+  content: '9';
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  border: 2px solid var(--ink);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.railLink {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border-radius: 0;
+  color: var(--text-2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.railLink:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.railLink[aria-current='page'] {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.railFoot {
+  display: flex;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--border);
+}
+
+.control {
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--text-2);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.control:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* The section under the top bar, centered with 10% padding on each side. */
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: 0 var(--space-4);
+  overflow-y: auto;
+}
+
+/* List-plus-pane pages (Agents, Builder, Data, System's lists) get more room. */
+.main:has(> .content > [data-split]) {
+  max-width: 1440px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) 0 var(--space-4);
+}
+
+.live {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.live::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 0;
+  background: var(--danger);
+}
+
+.live[data-state='live']::before {
+  background: var(--ok);
+}
+
+.live[data-state='connecting']::before {
+  background: var(--warn);
+}
+
+.header h1 {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.03em;
+}
+
+/* The mark in the phone's top bar (the rail it belongs to is hidden there). */
+.mark {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .mark {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border: 2px solid var(--ink);
+    background: var(--accent);
+    color: var(--accent-text);
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1;
+    box-shadow: 2px 2px 0 var(--ink);
+  }
+}
+
+/* The page's own extras on the label row (the Agents counts). */
+.headerSlot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* On a desktop they sit at the right end of the label row. */
+@media (min-width: 768px) {
+  .headerSlot {
+    margin-left: auto;
+  }
+}
+
+.content {
+  padding: var(--space-3) 0 var(--space-6);
+}
+
+/* On a phone the split page's bottom padding would sit outside the chat's
+   sticky containing block, leaving a gap under the composer at full scroll;
+   the chat's timeline carries it instead. The marker is an attribute because
+   the split's class is hashed in its own module. */
+@media (max-width: 767px) {
+  .content:has(> [data-split]) {
+    padding-bottom: 0;
+  }
+}
+
+/* The phone-only pieces: the bottom tab bar, and the live state and controls
+   in the top bar (the rail they live on beside is hidden on a phone). */
+.tabs,
+.headerFoot {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .shell {
+    grid-template-rows: 1fr auto;
+  }
+
+  /* A phone keeps a little side padding, like five. */
+  .main {
+    padding: 0 var(--space-4);
+  }
+
+  .rail {
+    display: none;
+  }
+
+  .header {
+    padding: var(--space-4) 0 var(--space-2);
+  }
+
+  /* The phone header wraps instead of overflowing: title + live/theme stay on
+     the first row, the page's own extras (the Agents counts) wrap below, and
+     the title truncates rather than pushing the controls off the right edge. */
+  .header {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  .header h1 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .headerSlot {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .headerFoot {
+    flex: none;
+    margin-left: auto;
+  }
+
+  .content {
+    padding: var(--space-2) 0 var(--space-5);
+  }
+
+  .tabs {
+    display: flex;
+    min-height: var(--tabbar);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface);
+    border-top: 2px solid var(--border);
+    
+  }
+
+  /* Every section is a tab: they share the bar equally and shrink their
+     label rather than overflow. */
+  .tab {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: var(--tabbar);
+    border: none;
+    background: none;
+    color: var(--text-2);
+    font-size: 11px;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .tabLabel {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tab[aria-current='page'] {
+    color: var(--accent);
+    font-weight: 700;
+    box-shadow: inset 0 4px 0 var(--accent);
+  }
+
+  .headerFoot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+  }
+
+  .headerFoot .live {
+    font-size: var(--text-xs);
+  }
+
+  .headerFoot .control {
+    min-height: 32px;
+    padding: 0 var(--space-2);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+}
+
+/* The Inbox's count of what waits for the operator: a danger pill, since it
+   asks for a decision. */
+.badge {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 0;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.railLink .badge {
+  margin-left: auto;
+}
+
+/* The waiting count keeps its danger fill on the softer selected link. */
+[aria-current='page'] > .badge {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+@media (max-width: 767px) {
+  .tab {
+    position: relative;
+  }
+
+  .tab .badge {
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 6px);
+  }
+}
+
+.instance {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* The rail's controls are icons with a tooltip on a desktop; the phone's
+   header keeps the text, where there is room for it. */
+.control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (min-width: 768px) {
+  .rail .control {
+    padding: 0 var(--space-2);
+  }
+
+  .rail .control .controlText {
+    display: none;
+  }
+}
+
+/* Very narrow phones keep the icons and the badge; the labels go. */
+@media (max-width: 359px) {
+  .tabLabel {
+    display: none;
+  }
+}
+
+/* Hidden until focused: the first Tab from the top lands here and moves
+   focus to the page's content. */
+.skipLink {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 100;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--ink-text);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skipLink:focus-visible {
+  transform: none;
+}
+
+/* Desktop: a slim icon rail, 64px wide — the mark at the top, section icons
+   as rounded squares (label in the tooltip), controls at the bottom. The
+   phone keeps the top header and bottom tab bar. */
+@media (min-width: 768px) {
+  .shell {
+    grid-template-columns: 96px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .rail {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    height: 100%;
+    padding: var(--space-4) 0;
+    border-bottom: none;
+    border-right: 2px solid var(--border);
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  /* The mark plus the word under it; the instance name rides in the tooltip. */
+  .brand {
+    flex-direction: column;
+    gap: var(--space-1);
+    height: auto;
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-sm);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .brand::before {
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+  }
+
+  .brand .instance {
+    display: none;
+  }
+
+  .railLink {
+    width: 72px;
+    min-height: 56px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: var(--space-1);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .railLink[aria-current='page'] {
+    box-shadow: 3px 3px 0 var(--ink);
+    transform: translate(-1px, -1px);
+  }
+
+  .railLink span:not(.badge) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  .railLink .badge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    margin-left: 0;
+  }
+
+  .railLink {
+    position: relative;
+  }
+
+  .railFoot {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: 0;
+    margin-top: auto;
+    padding: var(--space-3) 0 0;
+    border-left: none;
+    border-top: 2px solid var(--border);
+    width: 100%;
+  }
+
+  .railFoot .control {
+    width: 72px;
+    min-height: 42px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .main {
+    max-width: 1080px;
+    padding: 0 var(--space-5);
+  }
+
+  .header {
+    padding: var(--space-5) 0 var(--space-4);
+    border-bottom: 2px solid var(--border);
+    margin-bottom: var(--space-4);
+  }
+}

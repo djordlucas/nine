@@ -1,0 +1,261 @@
+# The shape of this file, not the version of Nine that wrote it. Absent means 1.
+# A file declaring a schema newer than the binary understands stops the daemon
+# rather than being skipped — see docs/versioning.md §4.
+schema_version = 3
+
+## Nine configuration.
+##
+## This is the only config file: the same nine.toml serves the native and the
+## container layouts. It is written for a native run against a local
+## mlx_lm.server and works as-is after `make all` — there is no database to
+## provision.
+##
+## The container (adr/single-container.md) overrides what differs via
+## environment variables (see the Makefile's `up`/`up-hot` targets) rather than
+## a second config file:
+##   NINE_LLM_ENDPOINT     http://host.docker.internal:8000/v1
+##   NINE_PLUGINS_BIN      /opt/nine/bin
+##   NINE_WORKSPACE_ROOT   /data/workspace
+## The database needs no override there: it defaults to /data/nine.db whenever
+## the /data volume is present.
+##
+## Search order: $NINE_CONFIG, ./nine.toml, /nine.toml, ~/.nine/nine.toml.
+## Full reference: docs/configuration.md
+
+[llm]
+# Chat provider: "mlx" (the default), "ollama", or "mistral". MLX (via
+# mlx_lm.server) and Ollama keep a deployment local; mistral is a hosted API.
+# Any other value is refused at startup rather than quietly served by a
+# different backend.
+provider       = "mlx"
+model          = "mlx-community/Qwen3.5-4B-4bit"
+# Empty uses the provider's local default: mlx_lm.server's
+# http://localhost:8000/v1, Ollama's http://localhost:11434, or Mistral's
+# https://api.mistral.ai/v1. Overridden in the container with NINE_LLM_ENDPOINT.
+endpoint       = ""
+# Bearer token for a hosted provider. MLX and Ollama ignore it; mistral needs it.
+# Prefer NINE_LLM_API_KEY over writing a secret into this file.
+# api_key      = ""
+# HTTP timeout for a single model call. 0 uses the adapter default (300s);
+# a negative value removes the timeout, leaving only turn cancellation.
+# timeout_seconds = 0
+# Most tokens one reply may generate; unset keeps 8192. Raise it further for a
+# model that writes long code or documents. NINE_LLM_MAX_TOKENS overrides it.
+# max_tokens = 8192
+# Keep at 1 for local models to prevent contention.
+max_concurrent = 1
+# Requested context window; also sets the per-turn context budget.
+num_ctx        = 32768
+# context_budget defaults to num_ctx (32768) when not set
+# thinking: stream the model's reasoning to clients as it is produced (Ollama only;
+# the model must advertise the "thinking" capability; mlx and mistral ignore it).
+# Defaults to true; set to false to suppress thinking (restores /no_think) for
+# lower latency.
+# thinking = true
+
+[daemon]
+socket_path = "/tmp/nine.sock"
+task_timeout_seconds = 1800  # 30 minutes
+# Display name for this Nine instance, sent to clients. Set it here to
+# pin a fixed name. Left unset, the daemon reuses a name it generated on a prior
+# boot, or — on a first boot with none — shows "nine" and asks the LLM to coin a
+# random name, then persists it so it stays stable thereafter.
+# instance_name = "atlas"
+# When true, the [[agent]] list below is the full desired state: a config-origin
+# goal no longer listed here is archived and its session stopped on boot
+# (adr/predefined-agents-design.md §7 v3). Conversation-created goals are never
+# touched. Default false — removing an entry just stops reconciling it.
+# standing_agents_authoritative = false
+# Links topically-similar sessions out-of-band and lets a later turn pull a
+# related prior session into context (adr/reactive-events.md). On by default;
+# requires an embedder (a no-op when [embeddings] is disabled). Uncomment to
+# disable.
+# related_sessions_index = false
+
+[plugins]
+# The directory holding plugins that ship as their own binaries. The Go
+# built-ins (shell/files/http/time) are not among them: they live inside the
+# nine binary as direct in-process Go calls (adr/modular_nine.md). Nine ships
+# nothing into `bin` any more, so it matters only if one of your own plugins
+# puts its binary there (./dist/bin; the image resolves /opt/nine/bin via
+# NINE_PLUGINS_BIN). Your own plugins go in `user_dir` below.
+bin = "./dist/bin"
+# Plugins that must never start, by name — the lever for withholding a
+# capability. `shell` executes arbitrary commands, so this is the way to run
+# without it. Applies to built-ins, MCP servers (as `mcp:<name>`), and your own
+# plugins alike; a disabled plugin shows as `off` in `nine plugins` rather than
+# silently missing.
+# The container can override this with NINE_PLUGINS_DISABLED="shell,mcp:github".
+# disabled = ["shell"]
+# Your own plugins, discovered at boot from a sidecar-manifest layout (see
+# plugins.d/README.md and docs/plugins.md):
+#
+#   plugins.d/weather        the plugin executable
+#   plugins.d/weather.toml   its manifest (name + entrypoint)
+#
+# A binary with no manifest is never executed. A plugin that fails the handshake,
+# or whose tools collide with an already-loaded plugin, is skipped and surfaced —
+# the daemon still starts. Check first with `nine plugin validate`; inspect the
+# live roster with `nine plugins`; re-scan without a restart via
+# `nine plugins reload`. Unset or missing disables user plugins. The container
+# overrides this with NINE_PLUGINS_USER_DIR.
+# user_dir = "./plugins.d"
+
+# ── MCP servers ───────────────────────────────────────────────────────────────
+# Each [[mcp.server]] becomes one plugin: Nine starts (or dials) the server
+# itself, so an MCP server behaves like any other plugin — it crashes on its
+# own, shows up in `nine plugins` as `mcp:<name>`, and is switched off with
+# `[plugins] disabled = ["mcp:github"]`. MCP is the only wire protocol that
+# crosses a process boundary (adr/modular_nine.md).
+#
+# Its tools are prefixed with the server name, so two servers that both expose
+# `search` cannot collide: github__create_issue, filesystem__read_file.
+#
+# [[mcp.server]]
+# name    = "github"
+# command = "npx"
+# args    = ["-y", "@modelcontextprotocol/server-github"]
+# [mcp.server.env]
+# GITHUB_PERSONAL_ACCESS_TOKEN = "ghp_..."
+#
+# A hosted server is reached by url instead of being spawned (MCP streamable
+# HTTP). Use headers for auth; env applies only to a spawned command.
+# [[mcp.server]]
+# name = "hosted"
+# url  = "https://mcp.example.com/rpc"
+# [mcp.server.headers]
+# Authorization = "Bearer ..."
+#
+# The Go toolset for the gated go_run tool (adr/wasm-agents.md P4) — compiles
+# model-written Go to Wasm in this plugin's own process, so the toolchain
+# never enters the Nine image:
+# [[mcp.server]]
+# name = "go-toolset"
+# command = "gotoolset"
+
+# ── Web UI ──────────────────────────────────────────────────────────────────
+# Which built-in web UI the API server serves at /. "v1" is the original app,
+# "v2" the brutalist redesign (web2/). Both ship in the binary; this only picks.
+[webui]
+ui = "v2"
+
+[memory]
+# SQLite database file holding all durable state. Created on first run, along
+# with its parent directory. Defaults to /data/nine.db when the container's
+# /data volume is present, else ~/.nine/nine.db. Override with NINE_DB_PATH.
+# path = "~/.nine/nine.db"
+# Index each memory_set into a shared vector pool and pull-surface the memories
+# most relevant to the current turn as advisory context. On by default; needs an
+# embedder (no-op when embeddings are disabled). Set false to turn it off.
+# surface_memories = false
+
+[embeddings]
+# provider = "ollama" requires nomic-embed-text to be pulled and uses extra VRAM.
+# Leave empty to use the built-in keyword embedder (feature hashing, no model needed).
+# Set to "none" to disable tool ranking entirely.
+provider = ""
+model    = "nomic-embed-text"
+# Only used when provider = "ollama"; empty uses Ollama's local default.
+endpoint = ""
+api_key  = ""
+
+[workspace]
+# The one directory Nine writes agent files into: the sandboxed file tools are
+# mounted here and `shell` runs here. The container overrides it to the mounted
+# volume at /data/workspace (NINE_WORKSPACE_ROOT).
+root = "./dist"
+
+# Deleted and overwritten files are moved to .nine/trash/ inside the workspace,
+# not destroyed, so a mistake in an unsupervised session can be undone
+# (trash_list, restore_file). The trash sits on your disk, so it is bounded by
+# both age and size; the sweep runs hourly, oldest entry first.
+# trash_retention_days = 7        # -1 disables the age bound, leaving size alone
+# trash_max_bytes      = 1073741824
+
+# Files here are full-text searchable, including ones Nine never wrote: a bind
+# mount that arrived full, a git pull, a file you dropped in. A background scan
+# keeps the index in step with the directory, and a search refreshes the subtree
+# it is about to look at.
+# scan_interval_seconds = 60
+# index_max_file_bytes  = 8388608     # larger files still list, and are searched when named
+# index_max_files       = 50000       # a scan stopping here says so in search results
+
+[skills]
+# Your own skills and roles, seeded alongside the built-ins on every boot
+# (docs/skills.md). Layout mirrors the built-ins:
+#
+#   skills.d/my-skill.md          a knowledge skill
+#   skills.d/roles/my-role.md     a role (a skill with a `role:` block)
+#
+# The directory is the source of truth: edit a file and restart to update it,
+# delete the file to remove it. Discovery is boot-only — there is no watcher.
+# Invalid files are skipped with a logged reason; the daemon still starts.
+# Check them first with `nine skills validate`.
+#
+# Names must not collide with a built-in (built-ins win). Unset or missing
+# disables user skills. The container overrides this with NINE_SKILLS_USER_DIR.
+# user_dir = "./skills.d"
+
+# Tool results. [tools] is the only tool knob left: the sandboxed-tool host and
+# the generated tier it carried were removed with the toolvm
+# (adr/modular_nine.md §9.10) — the shipped tools (read_file, write_file, shell
+# and the rest) are built-in Go, and anything beyond them is an MCP user plugin
+# under [plugins] above. The old keys ([tools] enabled/user_dir/timeout/... and
+# [tools.agent]) are refused at load, not ignored.
+# [tools]
+# max_output_tokens = 8192  # per-result output cap; over it the result spills to
+#                           # the memory file store and the model gets a preview
+#                           # naming the path. 0 (unset) uses the built-in default.
+
+# Human-in-the-loop (docs/hitl.md), interactive conversations only.
+# require_approval names tools that need an explicit "yes" before each call;
+# gate_sub_agents (default true) extends those gates to sub-agents the
+# conversation spawns, so delegation is not a way around them — the prompt
+# arrives on your stream, attributed to the sub-agent.
+[hitl]
+# timeout_seconds  = 300
+require_approval = ["shell", "write_file"]
+# gate_sub_agents  = true
+
+[planning]
+# Plan-before-execute policy (adr/thinking-and-planning.md). Both keys have a
+# live per-session override via the /plan-mode command.
+# plan_mode — how the agent reasons before acting:
+#   off        no native thinking and no analysis pass
+#   plan-only  (default) reason on the first inner call, then execute
+#   always     request native thinking on every inner call
+# plan_mode = "plan-only"
+# plan_approval — interactive plan-approval checkpoint before a plan executes:
+#   off        never prompt
+#   on         always prompt
+#   on-risky   (default) prompt only when the plan intends a [hitl].require_approval tool
+plan_approval = "on-risky"
+
+# Long-running processes (docs/processes.md). Each [[process]] is reconciled
+# against the store at boot: created if missing, adjusted if edited, deleted if
+# its block is removed. A process with `goal` runs the `pursue` live program
+# under a narrowed role — no human turn needed to bring it to life. `role`
+# defaults to "monitor" (read-only). Set a wake trigger with `every` (Go
+# duration) XOR `schedule` (5-field cron; see docs/scheduling.md). Findings
+# reach you via `nine notifications`.
+#
+# [[process]]
+# name = "sec-watch"
+# tool = "pursue"
+# goal = "Monitor this repo for security issues; triage new CVEs affecting our deps."
+# role = "monitor"
+# schedule = "0 9 * * 1-5"   # weekdays at 09:00  (or e.g. every = "24h")
+
+# The orchestrator board (adr/orchestrator-board.md). Tasks posted by an
+# orchestrator session queue here until a worker claims them; the per-poster
+# cap on open (queued+running) tasks is max_queued.
+#
+# [board]
+# max_queued = 100
+
+[api]
+# HTTP API + web UI. Bound to 0.0.0.0 for network reach; auth_token is
+# disabled at the operator's request; anyone on the network can drive the daemon.
+enabled = true
+port = 8080
+host = "0.0.0.0"
