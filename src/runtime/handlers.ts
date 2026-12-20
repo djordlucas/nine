@@ -57,12 +57,12 @@ declare module "./daemon.js" {
     newConversationFromAgent(interactive: boolean, role: string, agentID: string): Promise<string>;
     handleHumanAnswer(enc: MsgEncoder, req: protocol.HumanAnswerReq): void;
     attach(agentID: string): Error | null;
-    makeAgentWorker(id: string, checkpointData: Uint8Array | null, interactive: boolean, role: string): AgentWorker;
-    makeAgentWorkerFromAgent(id: string, checkpointData: Uint8Array | null, interactive: boolean, role: string, agentID: string): AgentWorker;
+    makeAgentWorker(id: string, checkpointData: Uint8Array | null, interactive: boolean, role: string): Promise<AgentWorker>;
+    makeAgentWorkerFromAgent(id: string, checkpointData: Uint8Array | null, interactive: boolean, role: string, agentID: string): Promise<AgentWorker>;
     knownRole(name: string): boolean;
     handleRolesList(enc: MsgEncoder): void;
     processRole(id: string): [RoleParams, boolean];
-    buildWorker(id: string, checkpointData: Uint8Array | null, p: RoleParams): AgentWorker;
+    buildWorker(id: string, checkpointData: Uint8Array | null, p: RoleParams): Promise<AgentWorker>;
     userTurn(signal: AbortSignal | undefined, enc: MsgEncoder, agentID: string, text: string, forceThink: boolean): Promise<void>;
     handleConfig(enc: MsgEncoder): void;
     handleSelfModel(enc: MsgEncoder): void;
@@ -346,7 +346,7 @@ export function handleListWorkflows(d: Daemon, enc: MsgEncoder): void {
 // newConversation creates a conversation. role names the agent it runs as
 // (adr/orchestrator-board.md §2.5); empty is the default, orchestrator, and an
 // unknown role is refused rather than silently defaulted. Throws on error.
-export function newConversation(d: Daemon, interactive: boolean, role: string): string {
+export async function newConversation(d: Daemon, interactive: boolean, role: string): Promise<string> {
   return newConversationCore(d, interactive, role, "");
 }
 
@@ -361,7 +361,7 @@ export async function newConversationFromAgent(d: Daemon, interactive: boolean, 
 
 // newConversationCore is the shared body; synchronous like the Go original
 // (the store and HITL calls it makes are synchronous).
-function newConversationCore(d: Daemon, interactive: boolean, role: string, agentID: string): string {
+async function newConversationCore(d: Daemon, interactive: boolean, role: string, agentID: string): Promise<string> {
   if (role !== "" && role !== OrchestratorRole && !d.knownRole(role)) {
     throw new Error(`unknown role ${JSON.stringify(role)} (roles_list shows the registry)`);
   }
@@ -373,7 +373,7 @@ function newConversationCore(d: Daemon, interactive: boolean, role: string, agen
       log.warn("mark interactive failed", "id", id, "err", err);
     }
   }
-  const r = makeAgentWorkerFromAgent(d, id, null, interactive, role, agentID);
+  const r = await makeAgentWorkerFromAgent(d, id, null, interactive, role, agentID);
   d.sessions[id] = r;
   // Persist the row now: the session list reads the durable store, so without
   // this a fresh conversation is invisible until its first checkpoint — and
@@ -443,7 +443,7 @@ export function handleHumanAnswer(d: Daemon, enc: MsgEncoder, req: protocol.Huma
 
 // attach restores an existing conversation from its checkpoint if not already
 // running. Returns an error if the conversation is not found.
-export function attach(d: Daemon, agentID: string): Error | null {
+export async function attach(d: Daemon, agentID: string): Promise<Error | null> {
   if (d.sessions[agentID] !== undefined) {
     log.debug("conversation already active", "id", agentID);
     return null;
@@ -474,7 +474,7 @@ export function attach(d: Daemon, agentID: string): Error | null {
     }
   }
 
-  const r = makeAgentWorker(d, agentID, data, interactive, "");
+  const r = await makeAgentWorker(d, agentID, data, interactive, "");
 
   const name = loadName(d, agentID);
 
@@ -493,13 +493,13 @@ export function attach(d: Daemon, agentID: string): Error | null {
 // (adr/process-sessions.md), so attaching to a goal session or resuming one
 // rebuilds the pursue role it runs under; any other session is a conversation,
 // under the orchestrator role.
-export function makeAgentWorker(d: Daemon, id: string, checkpointData: Uint8Array | null, interactive: boolean, role: string): AgentWorker {
+export async function makeAgentWorker(d: Daemon, id: string, checkpointData: Uint8Array | null, interactive: boolean, role: string): Promise<AgentWorker> {
   return makeAgentWorkerFromAgent(d, id, checkpointData, interactive, role, "");
 }
 
 // makeAgentWorkerFromAgent is makeAgentWorker with the stored agent the session
 // runs from, '' for none (adr/agents-concept.md A5).
-export function makeAgentWorkerFromAgent(d: Daemon, id: string, checkpointData: Uint8Array | null, interactive: boolean, role: string, agentID: string): AgentWorker {
+export async function makeAgentWorkerFromAgent(d: Daemon, id: string, checkpointData: Uint8Array | null, interactive: boolean, role: string, agentID: string): Promise<AgentWorker> {
   const [p, ok] = processRole(d, id);
   if (ok) {
     return buildWorker(d, id, checkpointData, p);
@@ -565,8 +565,8 @@ export function processRoleParams(p: Process): RoleParams {
 
 // buildWorker creates a worker for id from explicit role parameters, restoring
 // checkpointData when given.
-export function buildWorker(d: Daemon, id: string, checkpointData: Uint8Array | null, p: RoleParams): AgentWorker {
-  const session = d.agent.newSession(id, p);
+export async function buildWorker(d: Daemon, id: string, checkpointData: Uint8Array | null, p: RoleParams): Promise<AgentWorker> {
+  const session = await d.agent.newSession(id, p);
   const loop = session.loop;
   if (checkpointData != null) {
     loop.loadState(checkpointData);

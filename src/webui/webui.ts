@@ -8,8 +8,8 @@ import type { Handler } from "../api/server.js";
 
 export function handler(): Handler {
   return (w) => {
+    w.setHeader("content-type", "text/plain; charset=utf-8");
     w.writeHead(404);
-    w.setHeader?.("content-type", "text/plain; charset=utf-8");
     w.write("the v1 web UI is not part of ninev2; use the web2 UI\n");
     w.end();
   };
