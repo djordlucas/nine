@@ -229,7 +229,7 @@ export interface AssemblyConfig {
   // handed to the daemon. Production passes null (buildForRole is used as-is);
   // the eval harness passes a wrapper that forces a case's declared role. The
   // argument is the builder's own buildForRole.
-  roleFactory: ((f: LoopFactory) => LoopFactory) | null;
+  roleFactory?: ((f: LoopFactory) => LoopFactory) | null;
 }
 
 // processToolCaller runs a standing tool's tick: Go builtins through the core
@@ -375,7 +375,7 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
   // to the factory (adr/roles-design.md §6). RoleFactory lets a caller intercept that
   // — the harness forces a case's role before delegating to buildForRole.
   let factory: LoopFactory = (agentID, params) => builder.buildForRole(agentID, params);
-  if (c.roleFactory !== null) {
+  if (c.roleFactory != null) {
     factory = c.roleFactory((agentID, params) => builder.buildForRole(agentID, params));
   }
   const bproto = builder as unknown as builderProto;
