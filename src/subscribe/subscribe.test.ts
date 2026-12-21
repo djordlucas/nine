@@ -83,7 +83,7 @@ describe("Subscription", () => {
 
     await waitFor(() => h.count() === 2);
     const got = h.snapshot();
-    expect(got[0]).toBeLessThan(got[1]);
+    expect(got[1]!).toBeGreaterThan(got[0]!);
 
     // Cursor advanced past every event (including filtered-out ones).
     await waitFor(() => {
@@ -121,7 +121,7 @@ describe("Subscription", () => {
 
     await new Promise((r) => setTimeout(r, 50));
     expect(h2.count()).toBe(2);
-    const firstLast = h1.snapshot()[1];
+    const firstLast = h1.snapshot()[1]!;
     for (const seq of h2.snapshot()) {
       expect(seq).toBeGreaterThan(firstLast);
     }

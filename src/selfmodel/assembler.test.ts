@@ -1,9 +1,30 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { openIsolatedStore } from "../../tests/evals/runner/isolation.js";
+import { open as openStore } from "../memory/db.js";
+import "../memory/kv.js";
 import { newAssembler } from "./assembler.js";
 
+// memtest.Open equivalent: a fresh SQLite database in its own temp directory.
+async function openTestStore(): Promise<[import("../memory/db.js").Store, () => void]> {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "nine-selfmodel-test-"));
+  const store = await openStore(path.join(dir, "nine.db"));
+  return [
+    store,
+    () => {
+      try {
+        store.close();
+      } catch {
+        // ignore
+      }
+      rmSync(dir, { recursive: true, force: true });
+    },
+  ];
+}
+
 async function newAssemblerWith(runtime: string, tools: string[]) {
-  const [store, cleanup] = await openIsolatedStore("");
+  const [store, cleanup] = await openTestStore();
   const a = newAssembler(store, null, () => tools, runtime);
   return { a, store, cleanup } as const;
 }
@@ -55,7 +76,7 @@ describe("Assembler.build", () => {
   });
 
   it("includes self/* KV keys and no others", async () => {
-    const [store, cleanup] = await openIsolatedStore("");
+    const [store, cleanup] = await openTestStore();
     try {
       store.set("self/identity", "I am nine.");
       store.set("self/learned", "Prod DB is db.prod.example.com.");

@@ -27,8 +27,9 @@ describe("fromEvents", () => {
   it("groups a turn", () => {
     const rec = fromEvents(oneToolTurn());
     expect(rec.turns).toHaveLength(1);
-    expect(rec.turns[0].input).toBe("what is it?");
-    expect(rec.turns[0].result).toBe("the answer is hi");
+    const turn = rec.turns[0]!;
+    expect(turn.input).toBe("what is it?");
+    expect(turn.result).toBe("the answer is hi");
   });
 });
 
@@ -39,7 +40,7 @@ describe("session", () => {
     const a2 = await session(undefined, rec);
     expect(a1).toEqual(["the answer is hi"]);
     expect(a2).toEqual(a1);
-    expect(a1[0]).toBe(rec.turns[0].result);
+    expect(a1[0]).toBe(rec.turns[0]!.result);
   });
 
   it("consumes responses across turn boundaries in order", async () => {
