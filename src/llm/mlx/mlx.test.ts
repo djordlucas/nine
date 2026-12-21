@@ -103,7 +103,7 @@ describe("mlx Provider.complete", () => {
       } as llm.Request);
       expect(resp.stopReason).toBe("tool_use");
       expect(resp.toolCalls).toHaveLength(1);
-      const tc = resp.toolCalls[0]!;
+      const tc = resp.toolCalls![0]!;
       expect(tc.ID).toBe("call_1");
       expect(tc.Name).toBe("get_weather");
       expect(tc.input).toEqual({ city: "Paris" });

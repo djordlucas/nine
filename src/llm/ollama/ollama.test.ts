@@ -4,6 +4,12 @@ import { describe, expect, it } from "vitest";
 import * as llm from "../index.js";
 import { newProvider } from "./ollama.js";
 
+// newProvider types as the plain LlmProvider; the ollama adapter additionally
+// implements ThinkingAware, which these tests exercise.
+type ThinkingProbe = ReturnType<typeof newProvider> & {
+  supportsThinking(signal: AbortSignal | undefined): Promise<boolean>;
+};
+
 interface Server {
   url: string;
   close: () => void;
@@ -48,7 +54,7 @@ describe("ollama Provider.complete", () => {
       `{"message":{"role":"assistant","content":""},"done":true,"done_reason":"stop"}`,
     ]);
     try {
-      const p = newProvider("qwen3", s.url, 0, false, 0);
+      const p = newProvider("qwen3", s.url, 0, false, 0) as unknown as ThinkingProbe;
       const chunks: string[] = [];
       const resp = await p.complete(undefined, {
         system: "be brief",
@@ -84,7 +90,7 @@ describe("ollama Provider.complete", () => {
       `{"message":{"role":"assistant","content":""},"done":true,"done_reason":"stop"}`,
     ]);
     try {
-      const p = newProvider("qwen3", s.url, 0, true, 0);
+      const p = newProvider("qwen3", s.url, 0, true, 0) as unknown as ThinkingProbe;
       const thinking: string[] = [];
       const chunks: string[] = [];
       const resp = await p.complete(undefined, {
@@ -111,7 +117,7 @@ describe("ollama Provider.complete", () => {
       `{"message":{"role":"assistant","content":""},"done":true,"done_reason":"tool_calls"}`,
     ]);
     try {
-      const p = newProvider("qwen3", s.url, 0, false, 0);
+      const p = newProvider("qwen3", s.url, 0, false, 0) as unknown as ThinkingProbe;
       const resp = await p.complete(undefined, {
         messages: [userMsg("weather in Paris?")],
         tools: [
@@ -123,7 +129,7 @@ describe("ollama Provider.complete", () => {
         ],
       } as llm.Request);
       expect(resp.toolCalls).toHaveLength(1);
-      const tc = resp.toolCalls[0]!;
+      const tc = resp.toolCalls![0]!;
       expect(tc.ID).toBe("c1");
       expect(tc.Name).toBe("get_weather");
       expect(JSON.stringify(tc.input)).toContain("Paris");
@@ -141,7 +147,7 @@ describe("ollama Provider.complete", () => {
   it("maps done_reason=length to max_tokens", async () => {
     const s = await startNDJSON([`{"message":{"content":"cut off"},"done":true,"done_reason":"length"}`]);
     try {
-      const p = newProvider("qwen3", s.url, 0, false, 0);
+      const p = newProvider("qwen3", s.url, 0, false, 0) as unknown as ThinkingProbe;
       const resp = await p.complete(undefined, { messages: [userMsg("x")] } as llm.Request);
       expect(resp.stopReason).toBe("max_tokens");
     } finally {
@@ -152,7 +158,7 @@ describe("ollama Provider.complete", () => {
   it("forwards num_ctx in options", async () => {
     const s = await startNDJSON([`{"message":{"content":"ok"},"done":true}`]);
     try {
-      const p = newProvider("qwen3", s.url, 4096, false, 0);
+      const p = newProvider("qwen3", s.url, 4096, false, 0) as unknown as ThinkingProbe;
       await p.complete(undefined, { messages: [userMsg("x")] } as llm.Request);
       const req = JSON.parse(s.body()) as { options?: { num_ctx: number } };
       expect(req.options?.num_ctx).toBe(4096);
@@ -164,7 +170,7 @@ describe("ollama Provider.complete", () => {
   it("surfaces an HTTP error body", async () => {
     const s = await startNDJSON([`{"error":"model not found"}`], 500);
     try {
-      const p = newProvider("qwen3", s.url, 0, false, 0);
+      const p = newProvider("qwen3", s.url, 0, false, 0) as unknown as ThinkingProbe;
       await expect(p.complete(undefined, { messages: [userMsg("x")] } as llm.Request)).rejects.toThrow(
         /model not found/,
       );
@@ -176,7 +182,7 @@ describe("ollama Provider.complete", () => {
   it("surfaces an in-stream error", async () => {
     const s = await startNDJSON([`{"error":"context canceled"}`]);
     try {
-      const p = newProvider("qwen3", s.url, 0, false, 0);
+      const p = newProvider("qwen3", s.url, 0, false, 0) as unknown as ThinkingProbe;
       await expect(p.complete(undefined, { messages: [userMsg("x")] } as llm.Request)).rejects.toThrow(
         /context canceled/,
       );
@@ -201,7 +207,7 @@ describe("ollama Provider.complete", () => {
       );
     });
     try {
-      const p = newProvider("qwen3", s.url, 0, false, 1);
+      const p = newProvider("qwen3", s.url, 0, false, 1) as unknown as ThinkingProbe;
       const start = Date.now();
       await expect(p.complete(undefined, { messages: [userMsg("x")] } as llm.Request)).rejects.toThrow();
       expect(Date.now() - start).toBeLessThan(30_000);
@@ -224,7 +230,7 @@ describe("ollama Provider.complete", () => {
         },
       ];
       // Provider thinking disabled, request enables it.
-      const p = newProvider("qwen3", s.url, 0, false, 0);
+      const p = newProvider("qwen3", s.url, 0, false, 0) as unknown as ThinkingProbe;
       const resp = await p.complete(undefined, {
         messages: [userMsg("weather in Montreal?")],
         think: true,
@@ -234,7 +240,7 @@ describe("ollama Provider.complete", () => {
       expect((JSON.parse(s.body()) as { think: boolean }).think).toBe(true);
 
       // Provider thinking enabled, request disables it.
-      const p2 = newProvider("qwen3", s.url, 0, true, 0);
+      const p2 = newProvider("qwen3", s.url, 0, true, 0) as unknown as ThinkingProbe;
       const resp2 = await p2.complete(undefined, {
         messages: [userMsg("weather in Montreal?")],
         think: false,
@@ -253,7 +259,7 @@ describe("ollama Provider.complete", () => {
       `{"message":{"role":"assistant","content":"b"},"done":true,"done_reason":"stop","prompt_eval_count":900,"eval_count":12}`,
     ]);
     try {
-      const p = newProvider("qwen3", s.url, 0, false, 0);
+      const p = newProvider("qwen3", s.url, 0, false, 0) as unknown as ThinkingProbe;
       const resp = await p.complete(undefined, { messages: [userMsg("hi")] } as llm.Request);
       expect(resp.usage.inputTokens).toBe(900);
       expect(resp.usage.outputTokens).toBe(12);
@@ -267,7 +273,7 @@ describe("ollama Provider.complete", () => {
       `{"message":{"role":"assistant","content":"Hi"},"done":true,"done_reason":"stop"}`,
     ]);
     try {
-      const p = newProvider("qwen3", s.url, 0, false, 0);
+      const p = newProvider("qwen3", s.url, 0, false, 0) as unknown as ThinkingProbe;
       const resp = await p.complete(undefined, { messages: [userMsg("hi")] } as llm.Request);
       expect(resp.usage).toEqual({ inputTokens: 0, outputTokens: 0 });
     } finally {
@@ -293,7 +299,7 @@ describe("ollama supportsThinking", () => {
       );
     });
     try {
-      const p = newProvider("qwen3", s.url, 0, true, 0);
+      const p = newProvider("qwen3", s.url, 0, true, 0) as unknown as ThinkingProbe;
       expect(await p.supportsThinking(undefined)).toBe(true);
       await p.supportsThinking(undefined);
       expect(counter).toBe(1); // cached
@@ -316,12 +322,12 @@ describe("ollama supportsThinking", () => {
       );
     });
     try {
-      const p2 = newProvider("qwen3", s.url, 0, false, 0);
+      const p2 = newProvider("qwen3", s.url, 0, false, 0) as unknown as ThinkingProbe;
       expect(await p2.supportsThinking(undefined)).toBe(false);
     } finally {
       s.close();
     }
-    const p3 = newProvider("qwen3", "invalid!", 0, true, 0);
+    const p3 = newProvider("qwen3", "invalid!", 0, true, 0) as unknown as ThinkingProbe;
     expect(await p3.supportsThinking(undefined)).toBe(false);
   });
 });
