@@ -47,7 +47,7 @@ describe("mcp server over a Unix socket", () => {
         const out = await callTool(undefined, conn, "echo", args);
         expect(JSON.parse(out)).toEqual(args);
 
-        const err = await callTool(undefined, conn, "fail", {}).catch((e: unknown) => e as Error);
+        const err = (await callTool(undefined, conn, "fail", {}).catch((e: unknown) => e)) as Error;
         expect(err).toBeInstanceOf(Error);
         expect(err.message).toContain("boom");
       } finally {
