@@ -31,7 +31,7 @@ describe("decodeRequest", () => {
   it("board_update", () => {
     const r = decodeRequest(newBoardUpdateMsg("task_1", { status: "done" }));
     expect(r).toMatchObject({ id: "task_1" });
-    expect((r as { patch: Record<string, unknown> }).patch["status"]).toBeDefined();
+    expect((r as unknown as { patch: Record<string, unknown> }).patch["status"]).toBeDefined();
   });
 
   it("board_delete", () => {
@@ -72,7 +72,7 @@ describe("decodeRequest", () => {
   it("plugin_call", () => {
     const r = decodeRequest({ type: TypePluginCall, tool_name: "echo", tool_input: { v: 1 } });
     expect(r).toMatchObject({ tool: "echo" });
-    expect((r as { args: unknown }).args).toEqual({ v: 1 });
+    expect((r as unknown as { args: unknown }).args).toEqual({ v: 1 });
   });
 
   it("human answer", () => {
