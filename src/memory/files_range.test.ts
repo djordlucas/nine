@@ -104,7 +104,10 @@ describe("file delete older than", () => {
     // An empty prefix must never be able to clear the store.
     expect(() => store.fileDeleteOlderThan("", 3_600_000)).toThrow();
 
-    // With an effectively zero cutoff, the spill goes and the note stays.
+    // With an effectively zero cutoff, the spill goes and the note stays. The
+    // 1ms age needs the row to be at least a millisecond old: on a fast host
+    // the store and the sweep land in the same millisecond, so let time pass.
+    await new Promise((r) => setTimeout(r, 5));
     expect(store.fileDeleteOlderThan("spill/", 1)).toBe(1);
     const [, found] = store.fileFetch("notes/keep.md");
     expect(found).toBe(true);
