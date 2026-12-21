@@ -39,6 +39,28 @@ export class agentStoreRouter {
     this.openStores.set(agentID, st);
   }
 
+  // eachOpenStore yields every agent store the manager or this router has
+  // opened — the synchronous stand-in for Go's eachAgentStore, which opens
+  // every agent db (the async opens cannot happen from a sync queryBackend
+  // method, so a db nobody opened this boot is picked up once it is).
+  private eachOpenStore(): Iterable<MemoryStore> {
+    const seen = new Set<MemoryStore>();
+    const out: MemoryStore[] = [];
+    for (const st of this.mgr.openStoreMap().values()) {
+      if (!seen.has(st as unknown as MemoryStore)) {
+        seen.add(st as unknown as MemoryStore);
+        out.push(st as unknown as MemoryStore);
+      }
+    }
+    for (const st of this.openStores.values()) {
+      if (!seen.has(st)) {
+        seen.add(st);
+        out.push(st);
+      }
+    }
+    return out;
+  }
+
   // registryStore exposes the registry store (daemon sets it for journaling).
   registryStore(): MemoryStore {
     return this.mgr.registry();
@@ -240,11 +262,11 @@ export class agentStoreRouter {
     const index = this.mgr.registry().sessionIndexList() ?? [];
     const out: SessionSummary[] = [];
     for (const e of index as SessionIndexEntry[]) {
-      const st = this.openStores.get(e.agentID);
+      const st = this.openStores.get(e.agentID) ?? this.mgr.openStoreMap().get(e.agentID);
       let sum: SessionSummary | null = null;
       let ok = false;
       if (st !== undefined) {
-        [sum, ok] = st.sessionGet(e.id);
+        [sum, ok] = (st as MemoryStore).sessionGet(e.id);
       }
       if (!ok || sum === null) {
         // Index row without a conversation row (already deleted): keep the
@@ -287,7 +309,7 @@ export class agentStoreRouter {
     // queryBackend's sessionsReapable is synchronous; agent stores that are not
     // open yet are skipped here and picked up once open (the reaper runs daily).
     const out: SessionSummary[] = [];
-    for (const st of this.openStores.values()) {
+    for (const st of this.eachOpenStore()) {
       out.push(...(st.sessionsReapable(maxAgeMs) ?? []));
     }
     out.push(...(this.mgr.registry().sessionsReapable(maxAgeMs) ?? []));
@@ -318,7 +340,7 @@ export class agentStoreRouter {
   jobsRunning(): Job[] | null {
     // Synchronous variant: only already-open agent stores fan out.
     const out: Job[] = [];
-    for (const st of this.openStores.values()) {
+    for (const st of this.eachOpenStore()) {
       out.push(...(st.jobsRunning() ?? []));
     }
     out.push(...(this.mgr.registry().jobsRunning() ?? []));
@@ -337,7 +359,7 @@ export class agentStoreRouter {
 
   kvEntries(): KVEntry[] | null {
     const out: KVEntry[] = [];
-    for (const st of this.openStores.values()) {
+    for (const st of this.eachOpenStore()) {
       out.push(...(st.kvEntries() ?? []));
     }
     out.push(...(this.mgr.registry().kvEntries() ?? []));
@@ -350,7 +372,7 @@ export class agentStoreRouter {
     if (ok) {
       return [v, true];
     }
-    for (const st of this.openStores.values()) {
+    for (const st of this.eachOpenStore()) {
       const [v2, ok2] = st.get(key);
       if (ok2) {
         return [v2, true];

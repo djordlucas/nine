@@ -48,6 +48,13 @@ export class AgentStores {
     this.onOpen = fn;
   }
 
+  // openStoreMap exposes the currently open agent stores (LRU-owned), so
+  // the router's synchronous fan-out reads see stores opened through the
+  // manager from any path — Go's eachAgentStore sees these too.
+  openStoreMap(): ReadonlyMap<string, Store> {
+    return this.openStores;
+  }
+
   // Registry returns the registry store (cross-agent state).
   registry(): Store {
     return this.reg;
