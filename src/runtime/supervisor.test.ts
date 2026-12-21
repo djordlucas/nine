@@ -15,7 +15,7 @@ import {
 
 // fakeEventStore is an in-memory SupervisorStore for tests that don't need a
 // real database: it records appended events and serves them by cursor.
-class fakeEventStore {
+export class fakeEventStore {
   events: SessionEvent[] = [];
   cursors: Record<string, number> = {};
 
