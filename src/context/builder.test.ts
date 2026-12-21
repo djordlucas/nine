@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as llm from "../llm/index.js";
-import { estimateTokens, newBuilder, type BuildInput, type Config, type ScratchpadEntry, type Section, type ToolWithVector } from "./builder.js";
-import type { Report } from "./report.js";
+import { estimateTokens, newBuilder, type BuildInput, type Config, type ScratchpadEntry, type ToolWithVector } from "./builder.js";
+import type { Report, Section } from "./report.js";
 
 // makeVec returns a unit vector of dimension n with 1.0 at position pos.
 function makeVec(n: number, pos: number): number[] {
