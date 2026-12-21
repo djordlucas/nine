@@ -1461,7 +1461,8 @@ function approvalQuestion(toolName: string, args: unknown): string {
 
 // approvalQuestionWithDiff is approvalQuestion for a file tool whose change can
 // be shown. The path stays — it says which file — and the diff follows it.
-function approvalQuestionWithDiff(toolName: string, args: unknown, diff: string): string {
+// Exported for the tests, the way Go exposes it through export_test.go.
+export function approvalQuestionWithDiff(toolName: string, args: unknown, diff: string): string {
   const fields = (args ?? {}) as Record<string, unknown>;
   const path = typeof fields["path"] === "string" ? (fields["path"] as string) : "";
   return (
