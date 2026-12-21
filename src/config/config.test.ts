@@ -133,7 +133,7 @@ describe("redactedTOML hides credentials", () => {
     cfg.llm.model = "mistral-small-latest";
     cfg.llm.api_key = "sk-live-123";
     cfg.api.auth_token = "tok-456";
-    cfg.mcp.servers = [
+    cfg.mcp.server = [
       {
         name: "github",
         command: "",
