@@ -41,9 +41,9 @@ function fakeMCPServer(): {
     });
     req.on("end", () => {
       const msg = JSON.parse(body) as { id?: unknown; method?: string };
-      sessions.push(req.headers["mcp-session-id"] ?? "");
-      auth.push(req.headers["authorization"] ?? "");
-      versions.push(req.headers["mcp-protocol-version"] ?? "");
+      sessions.push(Array.isArray(req.headers["mcp-session-id"]) ? req.headers["mcp-session-id"][0] ?? "" : (req.headers["mcp-session-id"] ?? ""));
+      auth.push(Array.isArray(req.headers["authorization"]) ? req.headers["authorization"][0] ?? "" : (req.headers["authorization"] ?? ""));
+      versions.push(Array.isArray(req.headers["mcp-protocol-version"]) ? req.headers["mcp-protocol-version"][0] ?? "" : (req.headers["mcp-protocol-version"] ?? ""));
 
       // Notifications carry no id and are acknowledged with 202 and no body.
       if (msg.id === undefined || msg.id === null) {
