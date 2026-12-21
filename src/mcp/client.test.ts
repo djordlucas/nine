@@ -37,7 +37,7 @@ describe("mcp stdio client", () => {
   it("returns a JSON-RPC error for an unknown method", async () => {
     const { conn } = await connect(timeoutSignal(30_000), spec());
     try {
-      const err = await conn.call(undefined, "bogus/method", undefined).catch((e: unknown) => e as Error);
+      const err = (await conn.call(undefined, "bogus/method", undefined).catch((e: unknown) => e)) as Error;
       expect(err).toBeInstanceOf(Error);
       expect(err.message).toContain("MCP error -32601");
     } finally {
@@ -62,7 +62,7 @@ describe("mcp stdio client", () => {
   it("a hung server fails at the deadline instead of hanging forever", async () => {
     const s = spec({ env: { MCP_TEST_HANG: "1" } });
     const start = Date.now();
-    const err = await connect(AbortSignal.timeout(2_000), s).catch((e: unknown) => e as Error);
+    const err = (await connect(AbortSignal.timeout(2_000), s).catch((e: unknown) => e)) as Error;
     expect(err).toBeInstanceOf(Error);
     expect(err.message).toMatch(/timed out|deadline/);
     expect(Date.now() - start).toBeLessThan(15_000);
