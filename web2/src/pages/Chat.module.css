@@ -701,10 +701,14 @@
   box-shadow: none;
 }
 
-.msgRow .input:focus {
+.msgRow .input:focus,
+.msgRow .input:focus-visible {
   border-color: transparent;
   box-shadow: none;
   background: none;
+  /* The row is the field's chrome; the field itself must not paint the global
+     :focus-visible outline on top of the row's ring — that reads as two boxes. */
+  outline: none;
 }
 
 /* The bar's actions sit inline at its right end. */
