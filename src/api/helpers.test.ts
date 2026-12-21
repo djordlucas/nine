@@ -101,8 +101,9 @@ export function makeRequest(method: string, url: string, headers: Record<string,
   raw.headers = {};
   if (remoteAddr !== undefined) {
     const [host, port] = remoteAddr.split(":");
-    (raw.socket as unknown as { remoteAddress: string | null; remotePort: number }).remoteAddress = host;
-    (raw.socket as unknown as { remotePort: number }).remotePort = Number(port ?? 0);
+    const sock = raw.socket as unknown as { remoteAddress: string | null | undefined; remotePort: number };
+    sock.remoteAddress = host;
+    sock.remotePort = Number(port ?? 0);
   }
   for (const [k, v] of Object.entries(headers)) raw.headers[k.toLowerCase()] = v;
   return new Request(raw);
