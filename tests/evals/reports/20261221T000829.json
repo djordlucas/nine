@@ -1,0 +1,226 @@
+{
+  "started_at": "2026-12-21T00:04:42.866Z",
+  "finished_at": "2026-12-21T00:08:29.373Z",
+  "models": [
+    "mlx-community/Qwen3.5-4B-MLX-4bit"
+  ],
+  "live": [
+    {
+      "case_id": "deferred-resident-no-load",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "smoke",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 2,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 5491,
+            "tool_tokens_max": 2475,
+            "tool_calls": {
+              "read_file": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "deferred-small-catalog",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "smoke",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 2,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 5108,
+            "tool_tokens_max": 1893,
+            "tool_calls": {
+              "read_file": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "hybrid-resident-no-load",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "smoke",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 2,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 5490,
+            "tool_tokens_max": 2475,
+            "tool_calls": {
+              "read_file": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "mcp-tool-call",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "smoke",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 2,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 14404,
+            "tool_tokens_max": 6730,
+            "tool_calls": {
+              "fixture__mcp_echo": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "shell-echo",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "smoke",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 2,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 14758,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "shell": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "shell-runs-in-workspace",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "smoke",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 2,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 14751,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "shell": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "time-current",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "smoke",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 2,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 14750,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "time": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    }
+  ],
+  "replay": null,
+  "summary": [
+    {
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "passed": 7,
+      "runs": 7,
+      "median_prompt_tokens": 14404,
+      "median_turns": 0,
+      "median_llm_calls": 2,
+      "tool_tokens_max": 6935
+    }
+  ],
+  "tool_use": [
+    {
+      "name": "read_file",
+      "runs": 3,
+      "calls": 3
+    },
+    {
+      "name": "shell",
+      "runs": 2,
+      "calls": 2
+    },
+    {
+      "name": "fixture__mcp_echo",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "time",
+      "runs": 1,
+      "calls": 1
+    }
+  ],
+  "graded_runs": 7
+}
