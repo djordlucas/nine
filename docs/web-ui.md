@@ -1,5 +1,11 @@
 # Web UI
 
+> **ninev2 deviation.** This document describes the Go repo's two UIs. The
+> TypeScript port ships **only web2** (brutalist, `web2/`, served by
+> `src/api/webui2.ts`); the v1 UI (`web/`) was not ported. `[webui] ui = "v2"`
+> is the forced default, and requesting `v1` answers 404
+> (`src/webui/webui.ts`).
+
 `nine api serve` serves a web UI at `/`, beside the API. It works on phones and
 desktops, and reaches Nine only through the [HTTP API](api.md): the UI can do
 nothing the API cannot. It is part of the binary and the container image, so

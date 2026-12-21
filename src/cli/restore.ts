@@ -1,5 +1,6 @@
 // Port of internal/cli/restore.go.
 import { mkdtemp, open, rename, rm, stat, type FileHandle } from "node:fs/promises";
+import { createReadStream, createWriteStream } from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 
@@ -128,17 +129,18 @@ async function exists(p: string): Promise<boolean> {
 // copyFile writes src to dst, syncing before it returns so the restored
 // database is on disk rather than in the page cache when the daemon starts.
 async function copyFile(src: string, dst: string): Promise<void> {
-  const inF = await open(src, "r");
-  let outF: FileHandle | null = null;
+  // Path-based streams, not FileHandle.create{Read,Write}Stream: a FileHandle
+  // that a stream is still attached to never settles its close() promise, so
+  // the deferred close below would hang the whole restore after a successful
+  // copy. The path streams own and close their own descriptors; the sync
+  // happens on a short-lived handle that no stream ever touched.
+  await pipeline(createReadStream(src), createWriteStream(dst, { flags: "wx", mode: 0o600 }));
+  let h: FileHandle | null = null;
   try {
-    outF = await open(dst, "wx", 0o600); // O_WRONLY|O_CREATE|O_EXCL
-    await pipeline(inF.createReadStream(), outF.createWriteStream({ autoClose: false }));
-    await outF.sync();
+    h = await open(dst, "r+");
+    await h.sync();
   } finally {
-    // Go closes out (reporting the close error on the success path) and in via
-    // defer; both closes here are best-effort so the original error wins.
-    await outF?.close().catch(() => undefined);
-    await inF.close().catch(() => undefined);
+    await h?.close().catch(() => undefined);
   }
 }
 

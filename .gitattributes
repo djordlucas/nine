@@ -1,0 +1,5 @@
+dist/** linguist-generated=true
+web2/dist/** linguist-generated=true
+web2/src/api/schema.d.ts linguist-generated=true
+package-lock.json linguist-generated=true
+web2/package-lock.json linguist-generated=true
