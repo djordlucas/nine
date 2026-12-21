@@ -16,7 +16,7 @@
     "eval": "vitest run tests/evals"
   },
   "dependencies": {
-    "better-sqlite3": "^11.0.0",
+    "better-sqlite3": "^13.2.0",
     "smol-toml": "^1.9.1",
     "toml": "^3.0.0",
     "ws": "^8.23.4",
