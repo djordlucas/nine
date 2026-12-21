@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import "../memory/index.js";
 import { openTestStore } from "../memory/helpers.test.js";
 import type { Store } from "../memory/db.js";
-import { JobBackendTool, type Job } from "../memory/jobs.js";
+import type { Job } from "../memory/jobs.js";
 import { newManager } from "../plugin/manager.js";
 import { jobWaitPoll, jobsEnrichmentFn, newJobTools, type jobTools } from "./job_tools.js";
 import { newJobWaiters } from "./job_waiters.js";
@@ -11,9 +11,11 @@ import "./index.js";
 
 // Port of internal/runtime/job_tools_test.go.
 
+// The Go test's Job{} leaves Backend unset (""), which is what routes
+// cancel to the plugin backend branch.
 const mkJob = (h: string, tool: string, plugin = "p"): Job => ({
   handle: h,
-  backend: JobBackendTool,
+  backend: "",
   plugin,
   tool,
   backend_ref: "1",
