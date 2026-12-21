@@ -242,7 +242,8 @@ patchClass(() => StandingRunner, "startProcess", async function (this: StandingR
 });
 
 // modelMayStart applies the start rule's refusals, each naming its reason.
-function modelMayStart(p: Process, now: Date): Error | null {
+// Exported for the tests, the way Go's export_test.go exposes it.
+export function modelMayStart(p: Process, now: Date): Error | null {
   switch (p.stopped_by) {
     case ByOperator:
       return new Error(`process ${p.id} was stopped by the operator${onDate(p.stopped_at ?? "")}; only the operator can start it`);
