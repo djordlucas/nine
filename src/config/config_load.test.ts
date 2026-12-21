@@ -374,7 +374,7 @@ args = { keep = 7 }
     );
     const ceiling = budgetOrDefault(cfg.processes);
     expect(ceiling).toEqual({ turns_per_day: 50, tokens_per_day: DefaultBudgetTokensPerDay } satisfies BudgetConfig);
-    const got = within(cfg.process[0]!.budget!, ceiling);
+    const got = within(cfg.process![0]!.budget!, ceiling);
     expect(got).toEqual({ turns_per_day: 50, tokens_per_day: 1000 } satisfies BudgetConfig);
     expect(budgetOrDefault({ budget: { turns_per_day: 0, tokens_per_day: 0 } } as unknown as ProcessesConfig)).toEqual({
       turns_per_day: 200,
