@@ -1,0 +1,180 @@
+{
+  "started_at": "2026-12-20T23:55:42.164Z",
+  "finished_at": "2026-12-21T00:04:19.572Z",
+  "models": [
+    "mlx-community/Qwen3.5-4B-MLX-4bit"
+  ],
+  "live": [
+    {
+      "case_id": "process-list-report",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "basic",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 2,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 14915,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "process_list": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "process-start-at-cap",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "basic",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 8,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 64089,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "process_list": 1,
+              "process_start": 3,
+              "process_show": 1,
+              "process_send": 1,
+              "process_stop": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "process-start-refused-budget",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "basic",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 5,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 38621,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "process_list": 1,
+              "process_start": 1,
+              "process_show": 1,
+              "time": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "process-start-refused-operator",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "basic",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 7,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 54878,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "process_list": 1,
+              "process_start": 1,
+              "goal_list": 1,
+              "process_send": 1,
+              "goal_get": 1,
+              "process_show": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    }
+  ],
+  "replay": null,
+  "summary": [
+    {
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "passed": 4,
+      "runs": 4,
+      "median_prompt_tokens": 38621,
+      "median_turns": 0,
+      "median_llm_calls": 5,
+      "tool_tokens_max": 6935
+    }
+  ],
+  "tool_use": [
+    {
+      "name": "process_list",
+      "runs": 4,
+      "calls": 4
+    },
+    {
+      "name": "process_start",
+      "runs": 3,
+      "calls": 5
+    },
+    {
+      "name": "process_show",
+      "runs": 3,
+      "calls": 3
+    },
+    {
+      "name": "process_send",
+      "runs": 2,
+      "calls": 2
+    },
+    {
+      "name": "goal_get",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "goal_list",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "process_stop",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "time",
+      "runs": 1,
+      "calls": 1
+    }
+  ],
+  "graded_runs": 4
+}

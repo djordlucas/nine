@@ -23,6 +23,7 @@ import {
   boundsCheck,
   errMsg,
   stringMatchMatch,
+  goRegExp,
 } from "./case.js";
 import { type RunResult, workspacePath } from "./harness.js";
 
@@ -596,7 +597,7 @@ export class Grader {
     if (a.matches) {
       let re: RegExp | null = null;
       try {
-        re = new RegExp(a.matches);
+        re = goRegExp(a.matches);
       } catch (err) {
         this.fail("answer.matches: bad regexp %q: %v", a.matches, errMsg(err));
       }
