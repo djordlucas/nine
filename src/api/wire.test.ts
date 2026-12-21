@@ -80,7 +80,7 @@ describe("toWorkflowInfo", () => {
         { id: "s3", label: "", status: "running", updated_at: "" },
         { id: "s4", label: "", status: "pending", updated_at: "" },
       ] as wireStep[],
-    } as wireWorkflow);
+    } as unknown as wireWorkflow);
 
     expect(got.steps).toBe(4);
     expect(got.completed_steps).toBe(2);
@@ -93,7 +93,7 @@ describe("toWorkflowInfo", () => {
         { id: "s1", label: "fetch", status: "done", agent_id: "a1", result: "3 files", updated_at: "2026-10-18T10:00:00Z" },
         { id: "s2", label: "build", status: "failed", failure_reason: "no compiler", depends_on: ["s1"] },
       ] as wireStep[],
-    } as wireWorkflow);
+    } as unknown as wireWorkflow);
 
     expect(got.step_list).toHaveLength(2);
     const [first, second] = got.step_list!;
@@ -108,7 +108,7 @@ describe("toWorkflowInfo", () => {
   });
 
   it("reports 0/0 with no steps", () => {
-    const got = toWorkflowInfo({ id: "w1", steps: [] } as wireWorkflow);
+    const got = toWorkflowInfo({ id: "w1", steps: [] } as unknown as wireWorkflow);
     expect(got.steps).toBe(0);
     expect(got.completed_steps).toBe(0);
   });
