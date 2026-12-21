@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege by default: a job that needs more says so itself.
+permissions:
+  contents: read
+
+# A pull request from a fork gets no CI. This repository accepts none
+# (CONTRIBUTING.md), and what a fork's branch would run here is arbitrary code
+# on the runner: the test suite starts a real daemon and the shell plugin, and
+# the Docker job builds a Dockerfile the pull request may have rewritten.
+jobs:
+  build:
+    name: Build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Setup Node
+        uses: actions/setup-node@4993395288510b4c1bcb7514e0d6daccf2a2c4b1 # v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: make build
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Web UI v2 unit tests
+        run: |
+          cd web2
+          npm ci
+          npm test
+
+      - name: Test
+        run: npm test
+
+      - name: Eval gate (infra-free)
+        run: make eval-replay
+
+  docker:
+    name: Docker build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build runtime image
+        run: docker build --target runtime -t nine:ci .
