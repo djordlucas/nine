@@ -393,11 +393,16 @@ function makeValidator(doc: Record<string, unknown>): MiddlewareFunc {
         | { required?: boolean; content?: Record<string, { schema?: Record<string, unknown> }> }
         | undefined;
       if (requestBody && requestBody.content) {
-        const jsonContent =
-          requestBody.content["application/json"] ??
-          Object.values(requestBody.content)[0] ??
-          undefined;
-        const schema = jsonContent?.schema as Record<string, unknown> | undefined;
+        // kin-openapi validates the body only for the content types it
+        // understands (JSON); an application/octet-stream body is passed
+        // through untouched — JSON.parse here would 400 every raw workspace
+        // file write.
+        const jsonContent = requestBody.content["application/json"];
+        if (jsonContent === undefined) {
+          await next(w, r);
+          return;
+        }
+        const schema = jsonContent.schema as Record<string, unknown> | undefined;
         const raw = await r.readBody();
         if (raw === "") {
           if (requestBody.required) {

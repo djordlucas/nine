@@ -23,7 +23,7 @@ import http from "node:http";
 import https from "node:https";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import type { Duplex } from "node:stream";
+import { Readable, type Duplex } from "node:stream";
 
 import {
   burstSize,
@@ -1703,16 +1703,26 @@ function operationHandler(
     const core: Handler = async (w2, r2) => {
       if (hasBody) {
         const raw = await r2.readBody();
-        if (raw === "" && bodyRequired) {
-          requestErrorHandler(w2, r2, new Error("can't decode JSON body: EOF"));
-          return;
-        }
-        try {
-          request.body = r2.bodyParsed ? r2.parsedBody : JSON.parse(raw);
-        } catch (err) {
-          const text = raw === "" ? "EOF" : (err as Error).message;
-          requestErrorHandler(w2, r2, new Error(`can't decode JSON body: ${text}`));
-          return;
+        // A binary (application/octet-stream) body binds as the raw bytes the
+        // way the generated Go code binds []byte / io.Reader — JSON.parse
+        // would 400 every raw workspace-file write.
+        const binary = op.requestBody?.content !== undefined && "application/octet-stream" in op.requestBody.content;
+        if (binary) {
+          // The generated Go code binds a binary body as io.Reader; a stream
+          // over the read bytes is the equivalent the handlers consume.
+          request.body = Readable.from([Buffer.from(raw, "utf8")]);
+        } else {
+          if (raw === "" && bodyRequired) {
+            requestErrorHandler(w2, r2, new Error("can't decode JSON body: EOF"));
+            return;
+          }
+          try {
+            request.body = r2.bodyParsed ? r2.parsedBody : JSON.parse(raw);
+          } catch (err) {
+            const text = raw === "" ? "EOF" : (err as Error).message;
+            requestErrorHandler(w2, r2, new Error(`can't decode JSON body: ${text}`));
+            return;
+          }
         }
       }
       await chained(r2.context(), w2, r2, request);
