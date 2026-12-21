@@ -539,7 +539,7 @@ function Roster({
           optionsLayout="dropdown"
           actions={
             <button type="button" class="button buttonCompact" onClick={() => { setAgentPick(null); setPicking(true); }} disabled={busy}>
-              Run agent
+              run
             </button>
           }
         />

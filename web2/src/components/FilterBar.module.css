@@ -4,12 +4,22 @@
   gap: var(--space-2);
 }
 
-/* The first row: search takes the free width, the action rides at the end. */
+/* The first row: search takes the free width, the action rides at the end
+   and stretches to the search field's full height. */
 .top {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: var(--space-2);
   min-width: 0;
+}
+
+.actions {
+  display: flex;
+  align-items: stretch;
+}
+
+.actions :global(.button) {
+  min-height: 0;
 }
 
 .top .search {
@@ -32,7 +42,10 @@
   pointer-events: none;
 }
 
-.search .input {
+/* The field is a global .input, so the padding must reach it through
+   :global — a plain .input here would be module-hashed and never match, which
+   is what let the caret slide under the icon. */
+.search :global(.input) {
   padding-left: calc(var(--space-3) + 14px + var(--space-2));
   padding-right: 36px;
 }
