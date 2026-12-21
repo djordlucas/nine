@@ -63,7 +63,7 @@ export async function doReq(
   target: string,
   body?: string,
   headers: Record<string, string> = {},
-): Promise<{ status: number; headers: Record<string, string>; text: string; json(): unknown }> {
+): Promise<{ status: number; headers: Record<string, string>; setCookies: string[]; text: string; json(): unknown }> {
   const res = await fetch(`${base}${target}`, {
     method,
     body,
