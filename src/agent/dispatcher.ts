@@ -456,10 +456,24 @@ export class Dispatcher {
       return args;
     }
 
-    if (typeof args !== "object" || args === null || Array.isArray(args)) {
+    let obj: Record<string, unknown>;
+    let wasRaw = false; // Go's json.RawMessage form: a JSON text, not a live value
+    if (typeof args === "string") {
+      try {
+        const parsed: unknown = JSON.parse(args);
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+          return args; // not a JSON object; nothing to expand
+        }
+        obj = parsed as Record<string, unknown>;
+        wasRaw = true;
+      } catch {
+        return args; // not a JSON object; nothing to expand
+      }
+    } else if (typeof args !== "object" || args === null || Array.isArray(args)) {
       return args; // not a JSON object; nothing to expand
+    } else {
+      obj = args as Record<string, unknown>;
     }
-    const obj = args as Record<string, unknown>;
 
     let expanded = false;
     for (const name of names) {
@@ -490,7 +504,9 @@ export class Dispatcher {
     if (!expanded) {
       return args;
     }
-    return obj;
+    // A raw JSON text goes back as raw JSON text, the way Go re-marshals the
+    // RawMessage.
+    return wasRaw ? JSON.stringify(obj) : obj;
   }
 
   /**
