@@ -82,9 +82,9 @@ describe("mistral Provider.complete", () => {
     });
     try {
       const p = newProvider("mistral-tiny", s.url, "invalid-key", 30);
-      const err = await p.complete(undefined, { messages: [userMsg("Hello")] } as llm.Request).catch(
-        (e: unknown) => e as Error,
-      );
+      const err = (await p.complete(undefined, { messages: [userMsg("Hello")] } as llm.Request).catch(
+        (e: unknown) => e,
+      )) as Error;
       expect(err).toBeInstanceOf(Error);
       expect(err.message).toMatch(/unauthorized|Invalid API key/);
     } finally {
@@ -132,7 +132,7 @@ describe("mistral Provider.complete", () => {
       } as llm.Request);
 
       expect(resp.toolCalls).toHaveLength(1);
-      const tc = resp.toolCalls[0]!;
+      const tc = resp.toolCalls![0]!;
       expect(tc.ID).toBe("call_1");
       expect(tc.Name).toBe("get_weather");
       expect(JSON.stringify(tc.input)).toBe(JSON.stringify({ city: "Paris" }));

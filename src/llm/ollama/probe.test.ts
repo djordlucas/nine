@@ -3,6 +3,12 @@ import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { newProvider } from "./ollama.js";
 
+// newProvider types as the plain LlmProvider; the ollama adapter additionally
+// implements ThinkingAware, which these tests exercise.
+type ThinkingProbe = ReturnType<typeof newProvider> & {
+  supportsThinking(signal: AbortSignal | undefined): Promise<boolean>;
+};
+
 const probeBackoffMs = 2_000; // the port's probeBackoff, mirrored for the wait
 
 // An inconclusive probe must not stand as a verdict: a Nine that starts before
@@ -33,7 +39,7 @@ describe("supportsThinking probe", () => {
       );
     });
     try {
-      const p = newProvider("qwen3", s.url, 0, true, 0);
+      const p = newProvider("qwen3", s.url, 0, true, 0) as unknown as ThinkingProbe;
       expect(await p.supportsThinking(undefined)).toBe(false); // the probe is failing
 
       // Inside the backoff window the retry is suppressed.
@@ -71,7 +77,7 @@ describe("supportsThinking probe", () => {
     try {
       const ctl = new AbortController();
       ctl.abort();
-      const p = newProvider("qwen3", s.url, 0, true, 0);
+      const p = newProvider("qwen3", s.url, 0, true, 0) as unknown as ThinkingProbe;
       expect(await p.supportsThinking(ctl.signal)).toBe(true);
     } finally {
       s.close();
