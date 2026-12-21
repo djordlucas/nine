@@ -591,7 +591,6 @@ function Roster({
                           )}
                         </span>
                       )}
-                      {r.age && <span class={styles.age}>{r.age}</span>}
                     </span>
                     <span class={styles.meta}>
                       {r.type !== 'conversation' && <span class={detail.badge}>{r.badge ?? r.type}</span>}
@@ -668,6 +667,9 @@ function Roster({
                     <Icon name="next" size={14} />
                   </button>
                 )}
+                {/* The last-activity time is the row's right-most element; the
+                    hover actions sit to its left. */}
+                {r.age && <span class={styles.age}>{r.age}</span>}
               </div>
               </li>
             </Fragment>

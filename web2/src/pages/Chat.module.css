@@ -673,6 +673,9 @@
 
 /* The message box spans the footer's full width; the actions (Stop, Think,
    Plan) and the session details sit on the row below it. */
+/* The message row is docked to the conversation box: flush against it, with
+   the border but no drop shadow — it reads as part of the box, not a floating
+   card. */
 .msgRow {
   position: relative;
   display: flex;
@@ -682,14 +685,12 @@
   background: var(--surface);
   border: 2px solid var(--border);
   border-radius: 0;
-  box-shadow: var(--shadow-md);
 }
 
-/* The bar lights up when the field inside it has focus: one accent box, with
-   the hard drop shadow — no extra ring outside the border. */
+/* The bar lights up when the field inside it has focus: one accent box, no
+   extra ring or shadow outside the border. */
 .msgRow:focus-within {
   border-color: var(--accent);
-  box-shadow: var(--shadow-md);
 }
 
 /* The field inside the bar is bare; the bar is the field's chrome. */

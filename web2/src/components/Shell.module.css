@@ -4,16 +4,13 @@
   height: 100%;
 }
 
-/* The top bar: brand, then the sections in a row, controls at the right.
-   Slim, so it costs little vertical space. */
-.rail {
+/* The section links ride in the section header, in a row after the title.
+   On a phone the bottom tab bar serves instead. */
+.headNav {
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-1) var(--space-3);
-  background: var(--surface);
-  border-bottom: 2px solid var(--border);
   overflow-x: auto;
 }
 
@@ -70,17 +67,6 @@
   background: var(--accent);
   color: var(--accent-text);
   font-weight: 700;
-}
-
-.railFoot {
-  display: flex;
-  flex: none;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-1);
-  margin-left: auto;
-  padding-left: var(--space-2);
-  border-left: 2px solid var(--border);
 }
 
 .control {
@@ -156,28 +142,6 @@
   letter-spacing: -0.03em;
 }
 
-/* The mark in the phone's top bar (the rail it belongs to is hidden there). */
-.mark {
-  display: none;
-}
-
-@media (max-width: 767px) {
-  .mark {
-    display: inline-grid;
-    place-items: center;
-    flex: none;
-    width: 26px;
-    height: 26px;
-    border: 2px solid var(--ink);
-    background: var(--accent);
-    color: var(--accent-text);
-    font-size: 14px;
-    font-weight: 800;
-    line-height: 1;
-    box-shadow: 2px 2px 0 var(--ink);
-  }
-}
-
 /* The page's own extras on the label row (the Agents counts). */
 .headerSlot {
   display: flex;
@@ -209,11 +173,18 @@
   }
 }
 
-/* The phone-only pieces: the bottom tab bar, and the live state and controls
-   in the top bar (the rail they live on beside is hidden on a phone). */
-.tabs,
-.headerFoot {
+/* The phone-only piece: the bottom tab bar. The live state and controls live
+   in the section header at every width now. */
+.tabs {
   display: none;
+}
+
+.headerFoot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
 }
 
 @media (max-width: 767px) {
@@ -226,7 +197,7 @@
     padding: 0 var(--space-4);
   }
 
-  .rail {
+  .headNav {
     display: none;
   }
 
@@ -370,22 +341,11 @@
   letter-spacing: 0;
 }
 
-/* The rail's controls are icons with a tooltip on a desktop; the phone's
-   header keeps the text, where there is room for it. */
+/* The header's controls are icon + text; a narrow header hides the text. */
 .control {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-@media (min-width: 768px) {
-  .rail .control {
-    padding: 0 var(--space-2);
-  }
-
-  .rail .control .controlText {
-    display: none;
-  }
 }
 
 /* Very narrow phones keep the icons and the badge; the labels go. */
