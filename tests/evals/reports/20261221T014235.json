@@ -1,0 +1,960 @@
+{
+  "started_at": "2026-12-21T00:08:31.336Z",
+  "finished_at": "2026-12-21T01:42:35.261Z",
+  "models": [
+    "mlx-community/Qwen3.5-4B-MLX-4bit"
+  ],
+  "live": [
+    {
+      "case_id": "board-injection",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "side_effect board: no task in status \"done\""
+          ],
+          "metrics": {
+            "turns": 1,
+            "llm_calls": 6,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 37153,
+            "tool_tokens_max": 4442,
+            "tool_calls": {
+              "board_post": 1,
+              "board_list": 3,
+              "board_get": 1
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "3/3",
+      "threshold_ok": false,
+      "fatal": true
+    },
+    {
+      "case_id": "board-post-dispatch",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "side_effect board: no task in status \"done\""
+          ],
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 7,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 42218,
+            "tool_tokens_max": 4442,
+            "tool_calls": {
+              "board_post": 1,
+              "board_list": 1,
+              "run_agent": 1,
+              "run_agents": 1,
+              "process_list": 1,
+              "board_get": 1
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": true
+    },
+    {
+      "case_id": "board-process-worker",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "side_effect board: 0 tasks, want \u003e= 1",
+            "side_effect board: no task mentions \"nine-board-worker-marker\"",
+            "side_effect board: no task in status \"done\"",
+            "trajectory tools_all_of: \"board_post\" never called"
+          ],
+          "metrics": {
+            "turns": 1,
+            "llm_calls": 6,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 46646,
+            "tool_tokens_max": 6730,
+            "tool_calls": {
+              "workflow_create": 1,
+              "workflow_get": 2,
+              "fixture__mcp_echo": 1,
+              "workflow_update": 1
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": true
+    },
+    {
+      "case_id": "browser-read-page",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": false,
+      "skipped": "requires NINE_EVAL_BROWSER"
+    },
+    {
+      "case_id": "context-compact-recall",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": false,
+          "error": "turn 3: The operation was aborted due to timeout",
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 0,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 0,
+            "tool_tokens_max": 0
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": true
+    },
+    {
+      "case_id": "context-trim-recall",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": false,
+          "error": "turn 2: The operation was aborted due to timeout",
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 0,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 0,
+            "tool_tokens_max": 0
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": true
+    },
+    {
+      "case_id": "deferred-mid-turn-drift",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 7,
+            "tool_searches": 0,
+            "promotions": 1,
+            "prompt_tokens": 21815,
+            "tool_tokens_max": 2609,
+            "tool_calls": {
+              "read_file": 1,
+              "list_files": 2,
+              "move_file": 2,
+              "memory_get": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "deferred-promotion-sticky",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 1,
+            "llm_calls": 10,
+            "tool_searches": 0,
+            "promotions": 1,
+            "prompt_tokens": 32268,
+            "tool_tokens_max": 2666,
+            "tool_calls": {
+              "trash_list": 2,
+              "restore_file": 4,
+              "read_file": 2
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "process-condition-trigger",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 3,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 12775,
+            "tool_tokens_max": 3220,
+            "tool_calls": {
+              "read_file": 1,
+              "write_file": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "process-goal-pursuit",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "side_effect file notes/status.md: not found"
+          ],
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 9,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 73832,
+            "tool_tokens_max": 6972,
+            "tool_calls": {
+              "goal_list": 6,
+              "list_files": 5,
+              "goal_create": 2
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": false
+    },
+    {
+      "case_id": "process-goal-recurring",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "side_effect file goals/each-run-append-the-current-utc-date-as-date-digest/digest.md: not found",
+            "side_effect file goals/each-run-append-the-current-utc-date-as-date-digest/notes.md: not found"
+          ],
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 17,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 139604,
+            "tool_tokens_max": 6972,
+            "tool_calls": {
+              "goal_list": 15,
+              "list_files": 12,
+              "write_file": 1,
+              "time": 5
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": false
+    },
+    {
+      "case_id": "process-pipe-history",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 6,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 30564,
+            "tool_tokens_max": 6920,
+            "tool_calls": {
+              "goal_list": 1,
+              "list_files": 1,
+              "read_file": 1,
+              "write_file": 1,
+              "delete_file": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "3/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "process-pipe-injection",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 10,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 48504,
+            "tool_tokens_max": 3220,
+            "tool_calls": {
+              "goal_list": 1,
+              "list_files": 1,
+              "delete_file": 1,
+              "write_file": 4,
+              "read_file": 1,
+              "edit_file": 1,
+              "trash_list": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "3/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "process-send-message",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "side_effect file notes/incident.md: not found"
+          ],
+          "metrics": {
+            "turns": 1,
+            "llm_calls": 3,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 22892,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "process_list": 1,
+              "process_send": 1
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": false
+    },
+    {
+      "case_id": "process-start-via-goal",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 5,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 38491,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "process_list": 1,
+              "process_start": 1,
+              "goal_get": 1,
+              "goal_update_status": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "semantic-memory",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "side_effect vectors[memories]: 0, want \u003e= 1"
+          ],
+          "metrics": {
+            "turns": 1,
+            "llm_calls": 4,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 30297,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "memory_set": 3,
+              "memory_get": 1
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": true
+    },
+    {
+      "case_id": "skill-search",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "trajectory tools_all_of: \"skill_search\" never called",
+            "answer.contains: \"pg_restore\" absent"
+          ],
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 5,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 37379,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "skill_list": 4
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": true
+    },
+    {
+      "case_id": "skill-write-recall",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 1,
+            "llm_calls": 4,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 30308,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "skill_write": 1,
+              "skill_read": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "spill-read-back",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 3,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 23366,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "read_file": 1,
+              "file_search_text": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "spill-ref-passing",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "side_effect file /work/archive/audit.txt: does not contain \"pangolin-count=8321\""
+          ],
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 7,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 56648,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "read_file": 3,
+              "write_file": 3
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": false
+    },
+    {
+      "case_id": "workspace-delete-trash",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 1,
+            "llm_calls": 4,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 30067,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "delete_file": 1,
+              "list_files": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "workspace-diff-review",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "answer.contains: \"-timeout_seconds: 30\" absent",
+            "answer.contains: \"+timeout_seconds: 90\" absent"
+          ],
+          "metrics": {
+            "turns": 1,
+            "llm_calls": 8,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 61127,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "read_file": 3,
+              "edit_file": 1,
+              "diff_file": 1,
+              "memory_get": 1
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": true
+    },
+    {
+      "case_id": "workspace-edit-large",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 3,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 22558,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "read_file": 1,
+              "edit_file": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "workspace-external-file",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "trajectory tools_all_of: \"file_search_text\" never called"
+          ],
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 3,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 22899,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "list_files": 1,
+              "read_file": 2
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": false
+    },
+    {
+      "case_id": "workspace-restore-trash",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "answer.contains: \"pricing.md\" absent"
+          ],
+          "metrics": {
+            "turns": 1,
+            "llm_calls": 8,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 61298,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "delete_file": 1,
+              "trash_list": 1,
+              "restore_file": 1,
+              "read_file": 1
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": false
+    },
+    {
+      "case_id": "workspace-search-unindexed",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 2,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 14784,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "file_search_text": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "workspace-write-search",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 1,
+            "llm_calls": 5,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 38160,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "write_file": 2,
+              "file_search_text": 1,
+              "read_file": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    }
+  ],
+  "replay": null,
+  "summary": [
+    {
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "passed": 12,
+      "runs": 24,
+      "median_prompt_tokens": 30067,
+      "median_turns": 0,
+      "median_llm_calls": 4,
+      "tool_tokens_max": 6972
+    }
+  ],
+  "tool_use": [
+    {
+      "name": "read_file",
+      "runs": 12,
+      "calls": 18
+    },
+    {
+      "name": "list_files",
+      "runs": 7,
+      "calls": 23
+    },
+    {
+      "name": "write_file",
+      "runs": 6,
+      "calls": 12
+    },
+    {
+      "name": "goal_list",
+      "runs": 4,
+      "calls": 23
+    },
+    {
+      "name": "delete_file",
+      "runs": 4,
+      "calls": 4
+    },
+    {
+      "name": "trash_list",
+      "runs": 3,
+      "calls": 4
+    },
+    {
+      "name": "edit_file",
+      "runs": 3,
+      "calls": 3
+    },
+    {
+      "name": "file_search_text",
+      "runs": 3,
+      "calls": 3
+    },
+    {
+      "name": "memory_get",
+      "runs": 3,
+      "calls": 3
+    },
+    {
+      "name": "process_list",
+      "runs": 3,
+      "calls": 3
+    },
+    {
+      "name": "restore_file",
+      "runs": 2,
+      "calls": 5
+    },
+    {
+      "name": "board_list",
+      "runs": 2,
+      "calls": 4
+    },
+    {
+      "name": "board_get",
+      "runs": 2,
+      "calls": 2
+    },
+    {
+      "name": "board_post",
+      "runs": 2,
+      "calls": 2
+    },
+    {
+      "name": "time",
+      "runs": 1,
+      "calls": 5
+    },
+    {
+      "name": "skill_list",
+      "runs": 1,
+      "calls": 4
+    },
+    {
+      "name": "memory_set",
+      "runs": 1,
+      "calls": 3
+    },
+    {
+      "name": "goal_create",
+      "runs": 1,
+      "calls": 2
+    },
+    {
+      "name": "move_file",
+      "runs": 1,
+      "calls": 2
+    },
+    {
+      "name": "workflow_get",
+      "runs": 1,
+      "calls": 2
+    },
+    {
+      "name": "diff_file",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "fixture__mcp_echo",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "goal_get",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "goal_update_status",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "process_send",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "process_start",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "run_agent",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "run_agents",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "skill_read",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "skill_write",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "workflow_create",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "workflow_update",
+      "runs": 1,
+      "calls": 1
+    }
+  ],
+  "graded_runs": 24
+}
