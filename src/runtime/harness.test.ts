@@ -14,6 +14,7 @@ import { newBuilder } from "../context/builder.js";
 import { PriorityConversation, providerFunc, type Provider, type Request, type Response } from "../llm/provider.js";
 import { newQueue } from "../llm/queue.js";
 import { Client } from "../protocol/client.js";
+import "../memory/index.js";
 import { openTestStore } from "../memory/helpers.test.js";
 import type { Store } from "../memory/db.js";
 
