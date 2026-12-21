@@ -72,9 +72,16 @@ export async function doReq(
   const text = await res.text();
   const outHeaders: Record<string, string> = {};
   res.headers.forEach((v, k) => (outHeaders[k] = v));
+  const setCookies =
+    typeof (res.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie === "function"
+      ? (res.headers as unknown as { getSetCookie: () => string[] }).getSetCookie()
+      : res.headers.get("set-cookie")
+        ? [res.headers.get("set-cookie")!]
+        : [];
   return {
     status: res.status,
     headers: outHeaders,
+    setCookies,
     text,
     json: () => JSON.parse(text),
   };
@@ -87,11 +94,16 @@ export function decodeErr(w: { json(): unknown }): { error: { code: string; mess
 
 // makeRequest builds a Request around a bare IncomingMessage the way the
 // server's own entry point does, for direct middleware invocation.
-export function makeRequest(method: string, url: string, headers: Record<string, string> = {}): Request {
+export function makeRequest(method: string, url: string, headers: Record<string, string> = {}, remoteAddr?: string): Request {
   const raw = new http.IncomingMessage(new PassThrough() as unknown as import("node:net").Socket);
   raw.url = url;
   raw.method = method;
   raw.headers = {};
+  if (remoteAddr !== undefined) {
+    const [host, port] = remoteAddr.split(":");
+    (raw.socket as unknown as { remoteAddress: string | null; remotePort: number }).remoteAddress = host;
+    (raw.socket as unknown as { remotePort: number }).remotePort = Number(port ?? 0);
+  }
   for (const [k, v] of Object.entries(headers)) raw.headers[k.toLowerCase()] = v;
   return new Request(raw);
 }

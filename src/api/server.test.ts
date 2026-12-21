@@ -141,3 +141,53 @@ describe("rate limit middleware", () => {
     }
   });
 });
+
+// Port of internal/api/server_test.go's clientIP tests: rate limiting is keyed
+// on clientIP, so a spoofed forwarding header must not mint fresh buckets.
+describe("client IP resolution", () => {
+  it("ignores forwarding headers from an untrusted peer", () => {
+    const s = newServer(baseConfig({ trusted_proxies: [] }));
+    const r = makeRequest("GET", "/test", { "X-Forwarded-For": "203.0.113.195", "X-Real-IP": "203.0.113.50" }, "192.168.1.1:12345");
+    expect(s.clientIP(r)).toBe("192.168.1.1");
+  });
+
+  it("keys spoofed requests to one bucket", () => {
+    const s = newServer(baseConfig({ trusted_proxies: [] }));
+    const seen = new Set<string>();
+    for (const spoof of ["1.1.1.1", "2.2.2.2", "3.3.3.3"]) {
+      const r = makeRequest("GET", "/test", { "X-Forwarded-For": spoof }, "192.168.1.1:12345");
+      seen.add(s.clientIP(r));
+    }
+    expect(seen.size).toBe(1);
+  });
+
+  it("trusts the forwarded header from a configured proxy", () => {
+    const s = newServer(baseConfig({ trusted_proxies: ["192.168.1.0/24"] }));
+    const r = makeRequest("GET", "/test", { "X-Forwarded-For": "203.0.113.195" }, "192.168.1.1:12345");
+    expect(s.clientIP(r)).toBe("203.0.113.195");
+  });
+
+  it("walks a chain to the last untrusted hop", () => {
+    const s = newServer(baseConfig({ trusted_proxies: ["192.168.1.1", "10.0.0.0/8"] }));
+    const r = makeRequest("GET", "/test", { "X-Forwarded-For": "1.2.3.4, 203.0.113.195, 10.0.0.7" }, "192.168.1.1:12345");
+    expect(s.clientIP(r)).toBe("203.0.113.195");
+  });
+
+  it("falls back to X-Real-IP from a trusted proxy", () => {
+    const s = newServer(baseConfig({ trusted_proxies: ["192.168.1.1"] }));
+    const r = makeRequest("GET", "/test", { "X-Real-IP": "203.0.113.50" }, "192.168.1.1:12345");
+    expect(s.clientIP(r)).toBe("203.0.113.50");
+  });
+
+  it("uses the peer when a trusted proxy forwards nothing", () => {
+    const s = newServer(baseConfig({ trusted_proxies: ["192.168.1.1"] }));
+    const r = makeRequest("GET", "/test", {}, "192.168.1.1:12345");
+    expect(s.clientIP(r)).toBe("192.168.1.1");
+  });
+
+  it("uses RemoteAddr directly", () => {
+    const s = newServer(baseConfig({ trusted_proxies: [] }));
+    const r = makeRequest("GET", "/test", {}, "203.0.113.1:12345");
+    expect(s.clientIP(r)).toBe("203.0.113.1");
+  });
+});
