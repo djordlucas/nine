@@ -464,7 +464,10 @@ export class liveHandler implements ProcessHandler {
     }
     try {
       for (;;) {
-        const t = await Promise.race([lp.triggers.recv(), abortPromise(signal).then(() => null)]);
+        // Go's select over the trigger channel and ctx.Done(): the losing
+        // receive must not leave a waiter that swallows a later trigger
+        // (Channel.recvRace retracts it on abort).
+        const t = await lp.triggers.recvRace(signal);
         if (t == null) throw ErrStopped;
         await lp.mu.withLock(() => {
           switch (t.kind) {
