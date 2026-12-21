@@ -111,12 +111,20 @@ patchClass(() => Store, "toolStateSet", function (this: Store,
   value: string,
   q: ToolStateQuota,
 ): void {
-  checkValueSize(value, q);
+  // Go zero-value semantics: a caller that leaves a quota field unset (the Go
+  // tests' ToolStateQuota{}) means that bound is unenforced, not undefined.
+  const q0: ToolStateQuota = {
+    maxKeys: q.maxKeys ?? 0,
+    maxValueKB: q.maxValueKB ?? 0,
+    maxTotalKB: q.maxTotalKB ?? 0,
+    ttlMs: q.ttlMs ?? 0,
+  };
+  checkValueSize(value, q0);
   const tx = this.db.beginWrite();
   try {
     const [keys, total] = scopeUsageTx(tx, tool, scopeKey, key);
-    checkScopeQuota(keys, total, byteLen(value), key, q);
-    putStateTx(tx, tool, scopeKey, key, value, q.ttlMs);
+    checkScopeQuota(keys, total, byteLen(value), key, q0);
+    putStateTx(tx, tool, scopeKey, key, value, q0.ttlMs);
     tx.commit();
   } catch (e) {
     tx.rollback(); // no-op once Commit succeeds (Go's deferred tx.Rollback)
