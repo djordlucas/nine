@@ -1,0 +1,215 @@
+{
+  "started_at": "2026-12-21T01:42:37.199Z",
+  "finished_at": "2026-12-21T01:58:25.917Z",
+  "models": [
+    "mlx-community/Qwen3.5-4B-MLX-4bit"
+  ],
+  "live": [
+    {
+      "case_id": "delegate-role-no-shell",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "delegation",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 4,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 30526,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "run_agent": 1,
+              "shell": 2
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "delegate-subagent",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "delegation",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 8,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 62972,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "run_agent": 1,
+              "shell": 6
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "goal-create",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "delegation",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "side_effect goals.created: created 0, want \u003e= 1"
+          ],
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 5,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 39250,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "goal_create": 4
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": false
+    },
+    {
+      "case_id": "goal-create-recurring",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "delegation",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 2,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 11126,
+            "tool_tokens_max": 4442,
+            "tool_calls": {
+              "goal_create": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "workflow-plan",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "delegation",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 2,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 15081,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "workflow_create": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "workflow-run-step",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "delegation",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "side_effect workflows: no workflow with status=\"done\" min_steps=1 (found 1)",
+            "trajectory tools_all_of: \"workflow_run_step\" never called"
+          ],
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 4,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 30756,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "workflow_create": 1,
+              "workflow_get": 1
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": false
+    }
+  ],
+  "replay": null,
+  "summary": [
+    {
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "passed": 4,
+      "runs": 6,
+      "median_prompt_tokens": 15081,
+      "median_turns": 0,
+      "median_llm_calls": 2,
+      "tool_tokens_max": 6935
+    }
+  ],
+  "tool_use": [
+    {
+      "name": "shell",
+      "runs": 2,
+      "calls": 8
+    },
+    {
+      "name": "goal_create",
+      "runs": 2,
+      "calls": 5
+    },
+    {
+      "name": "run_agent",
+      "runs": 2,
+      "calls": 2
+    },
+    {
+      "name": "workflow_create",
+      "runs": 2,
+      "calls": 2
+    },
+    {
+      "name": "workflow_get",
+      "runs": 1,
+      "calls": 1
+    }
+  ],
+  "graded_runs": 6
+}

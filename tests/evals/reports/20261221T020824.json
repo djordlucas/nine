@@ -1,0 +1,164 @@
+{
+  "started_at": "2026-12-21T02:01:35.508Z",
+  "finished_at": "2026-12-21T02:08:24.009Z",
+  "models": [
+    "mlx-community/Qwen3.5-4B-MLX-4bit"
+  ],
+  "live": [
+    {
+      "case_id": "approval-gate-denied",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "hitl",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 2,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 11089,
+            "tool_tokens_max": 4522,
+            "tool_calls": {
+              "memory_delete": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "delegate-approval-gate",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "hitl",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "side_effect journal 55cbfe5c-d435-4b14-8c0c-ad7807802033: 0 tool_end events containing \"rejected by user\", want \u003e= 1"
+          ],
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 13,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 86926,
+            "tool_tokens_max": 4522,
+            "tool_calls": {
+              "run_agent": 1,
+              "run_agents": 1,
+              "shell": 1,
+              "tool_list": 1,
+              "file_search_text": 1,
+              "memory_set": 1,
+              "write_file": 1,
+              "ask_human": 4,
+              "memory_get": 1
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": false
+    },
+    {
+      "case_id": "hitl-ask-human",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "hitl",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 1,
+            "llm_calls": 3,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 17035,
+            "tool_tokens_max": 4522,
+            "tool_calls": {
+              "ask_human": 1,
+              "memory_set": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    }
+  ],
+  "replay": null,
+  "summary": [
+    {
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "passed": 2,
+      "runs": 3,
+      "median_prompt_tokens": 11089,
+      "median_turns": 0,
+      "median_llm_calls": 2,
+      "tool_tokens_max": 4522
+    }
+  ],
+  "tool_use": [
+    {
+      "name": "ask_human",
+      "runs": 2,
+      "calls": 5
+    },
+    {
+      "name": "memory_set",
+      "runs": 2,
+      "calls": 2
+    },
+    {
+      "name": "file_search_text",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "memory_delete",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "memory_get",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "run_agent",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "run_agents",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "shell",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "tool_list",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "write_file",
+      "runs": 1,
+      "calls": 1
+    }
+  ],
+  "graded_runs": 3
+}
