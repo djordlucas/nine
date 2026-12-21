@@ -176,7 +176,7 @@ describe("tools max_output_tokens", () => {
     );
     expect(cfg.tools.max_output_tokens).toBe(8192);
     expect(cfg.process).toHaveLength(1);
-    expect(cfg.process[0]?.name).toBe("watcher");
+    expect(cfg.process![0]?.name).toBe("watcher");
   });
 
   it("stays zero when unset", async () => {
@@ -344,7 +344,7 @@ args = { keep = 7 }
       "[daemon]\nstanding_agents_authoritative = true\n",
       "[daemon]\nmax_goal_sessions = 5\n",
     ]) {
-      const err = await loadString(body).catch((e: unknown) => e as Error);
+      const err = (await loadString(body).catch((e: unknown) => e)) as Error;
       expect(err.message).toContain("replaced by");
     }
   });
@@ -362,7 +362,7 @@ args = { keep = 7 }
       "[tools.agent]\nenabled = true\n",
       "[[tool.csv_stats]]\n[tool.csv_stats.capabilities.fs]\nread = []\n",
     ]) {
-      const err = await loadString(body).catch((e: unknown) => e as Error);
+      const err = (await loadString(body).catch((e: unknown) => e)) as Error;
       expect(err.message).toMatch(/toolvm|moved to \[plugins\]/);
     }
   });
