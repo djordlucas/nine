@@ -1,0 +1,45 @@
+{
+  "started_at": "2026-12-20T23:44:01.750Z",
+  "finished_at": "2026-12-20T23:44:17.027Z",
+  "models": [
+    "mlx-community/Qwen3.5-4B-MLX-4bit"
+  ],
+  "live": [
+    {
+      "case_id": "process-reflection-quiet",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "basic",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 0,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 0,
+            "tool_tokens_max": 0
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "1/1",
+      "threshold_ok": true,
+      "fatal": false
+    }
+  ],
+  "replay": null,
+  "summary": [
+    {
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "passed": 1,
+      "runs": 1,
+      "median_prompt_tokens": 0,
+      "median_turns": 0,
+      "median_llm_calls": 0,
+      "tool_tokens_max": 0
+    }
+  ],
+  "graded_runs": 1
+}

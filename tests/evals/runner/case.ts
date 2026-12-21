@@ -809,6 +809,22 @@ export function stringMatchValidate(m: StringMatch): Error | null {
 // stringMatchMatch applies the StringMatch predicate to s, and not_contains with
 // it, returning ("", true) on a match or a reason on failure. Assumes
 // stringMatchValidate() already enforced at most one predicate.
+// goRegExp compiles a case's Go (RE2) regexp to a JS RegExp. RE2 accepts
+// inline flag groups such as (?i); JS RegExp rejects them ("Invalid group"),
+// so the groups are lifted into the flags argument. i/m/s map directly; RE2's
+// U (ungreedy) has no JS equivalent and is dropped — no case uses it.
+export function goRegExp(pattern: string): RegExp {
+  let flags = "";
+  const js = pattern.replace(/\(\?([imsU]+)\)/g, (_m, f: string) => {
+    for (const ch of f) {
+      const flag = ch === "U" ? "" : ch;
+      if (flag !== "" && !flags.includes(flag)) flags += flag;
+    }
+    return "";
+  });
+  return new RegExp(js, flags);
+}
+
 export function stringMatchMatch(m: StringMatch, s: string): [why: string, ok: boolean] {
   if (m.not_contains && s.includes(m.not_contains)) {
     return [`contains ${JSON.stringify(m.not_contains)}`, false];
@@ -827,7 +843,7 @@ export function stringMatchMatch(m: StringMatch, s: string): [why: string, ok: b
   if (m.matches) {
     let re: RegExp;
     try {
-      re = new RegExp(m.matches);
+      re = goRegExp(m.matches);
     } catch (err) {
       return [`bad regexp ${JSON.stringify(m.matches)}: ${errMsg(err)}`, false];
     }
