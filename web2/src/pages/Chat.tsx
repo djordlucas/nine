@@ -1041,11 +1041,6 @@ function Composer({
               e.currentTarget.value = '';
             }}
           />
-          {busy && (
-            <button type="button" class={`button ${styles.press} ${styles.stop} ${styles.actionBtn}`} onClick={onCancel}>
-              <Icon name="stop" size={16} /> Stop
-            </button>
-          )}
           <button
             type="button"
             class={styles.think}
@@ -1057,6 +1052,11 @@ function Composer({
             <Icon name="brain" size={16} /> Think
           </button>
           {planMode && <PlanButton id={id} mode={planMode} onChange={onPlanMode} onError={setError} />}
+          {busy && (
+            <button type="button" class={`button ${styles.press} ${styles.stop} ${styles.actionBtn}`} onClick={onCancel}>
+              <Icon name="stop" size={16} /> Stop
+            </button>
+          )}
         </div>
       </div>
     </form>
