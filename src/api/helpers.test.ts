@@ -126,3 +126,55 @@ export function captureWriter(): { w: ResponseWriter; body(): string } {
     },
   };
 }
+
+import net from "node:net";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { Msg } from "../protocol/index.js";
+
+// scriptedDaemon answers each request with reply(msg), the Go tests'
+// scriptedDaemon equivalent: a real Unix socket speaking newline-delimited
+// JSON, so what is tested is the HTTP mapping of the replies the daemon
+// actually sends.
+const daemonSockets: net.Server[] = [];
+const daemonDirs: string[] = [];
+afterEach(() => {
+  for (const s of daemonSockets.splice(0)) s.close();
+  for (const d of daemonDirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+export function scriptedDaemon(reply: (m: Msg) => Msg[]): string {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "nine-api-daemon-"));
+  daemonDirs.push(dir);
+  const sock = path.join(dir, "d.sock");
+  const ln = net.createServer((conn) => {
+    let buf = "";
+    conn.on("data", (chunk: Buffer) => {
+      buf += chunk.toString("utf8");
+      let i: number;
+      while ((i = buf.indexOf("\n")) !== -1) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        if (line.trim() === "") continue;
+        let m: Msg;
+        try {
+          m = JSON.parse(line) as Msg;
+        } catch {
+          continue;
+        }
+        for (const r of reply(m)) {
+          conn.write(JSON.stringify(r) + "\n");
+        }
+      }
+    });
+  });
+  ln.listen(sock);
+  daemonSockets.push(ln);
+  return sock;
+}
+
+// apiServerAt returns a base URL whose API talks to the scripted daemon.
+export async function apiServerAt(sock: string, cfgOver: Partial<APIConfig> = {}): Promise<string> {
+  return startTestServer({ socketPath: sock }, cfgOver);
+}
