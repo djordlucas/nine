@@ -607,6 +607,8 @@ function Roster({
                       {r.meta}
                     </span>
                   </a>
+                {r.age && <span class={styles.age}>{r.age}</span>}
+                <span class={styles.line2}>
                 <span class={styles.rowActions}>
                   {r.type === 'conversation' && (
                     <>
@@ -667,9 +669,7 @@ function Roster({
                     <Icon name="next" size={14} />
                   </button>
                 )}
-                {/* The last-activity time is the row's right-most element; the
-                    hover actions sit to its left. */}
-                {r.age && <span class={styles.age}>{r.age}</span>}
+                </span>
               </div>
               </li>
             </Fragment>
