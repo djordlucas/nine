@@ -64,12 +64,16 @@
   color: var(--accent);
 }
 
-/* The last activity at the far right, tabular so ages align. */
+/* The last activity at the far right of the row — after the hover actions —
+   tabular so ages align. */
 .age {
   flex: none;
+  margin-left: var(--space-1);
+  padding-right: var(--space-2);
   color: var(--text-2);
   font-size: var(--text-2xs);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* A sub-agent's row is indented under a guide line. */

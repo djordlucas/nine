@@ -12,14 +12,13 @@ import { Icon } from './Icon';
 import styles from './Shell.module.css';
 
 /**
- * The frame around every section: a slim bar across the top at every width
- * (brand, section links, controls); under 768px the bar is replaced by a
- * header and a bottom tab bar holding every section.
+ * The frame around every section: the section header is the app's one bar —
+ * brand, title, section links, and the controls at the right. Under 768px the
+ * links collapse into a bottom tab bar.
  */
 export function Shell({ children }: { children: ComponentChildren }) {
   const { path } = useLocation();
   const current = sectionFor(path);
-  const foot = sections.filter((s) => s.foot);
   const waiting = useWaiting();
   const instance = useInstanceName();
 
@@ -37,49 +36,34 @@ export function Shell({ children }: { children: ComponentChildren }) {
       <a class={styles.skipLink} href="#content">
         Skip to content
       </a>
-      <nav class={styles.rail} aria-label="Sections">
-        <a class={styles.brand} href="/">
-          Nine
-          {instance && <span class={styles.instance} title="This instance's name">{instance}</span>}
-        </a>
-        {sections.filter((s) => !s.foot).map((s) => (
-          <a
-            key={s.path}
-            href={s.path}
-            class={styles.railLink}
-            aria-current={s === current ? 'page' : undefined}
-            title={s.label}
-          >
-            <Icon name={s.icon} />
-            <span>{s.label}</span>
-            {s.path === '/conversations' && <Badge n={waiting} />}
-          </a>
-        ))}
-        <div class={styles.railFoot}>
-          {foot.map((s) => (
-            <a
-              key={s.path}
-              href={s.path}
-              class={styles.railLink}
-              aria-current={s === current ? 'page' : undefined}
-              title={s.label}
-            >
-              <Icon name={s.icon} />
-              <span>{s.label}</span>
-            </a>
-          ))}
-          <Controls />
-          <LiveState />
-        </div>
-      </nav>
 
       <div class={styles.main}>
+        {/* The section header is the app's one bar: brand, the big title, the
+           section links, the page's extras, and the controls at the right.
+           (The old separate top bar is gone; on a phone the links collapse
+           into the bottom tab bar.) */}
         <header class={styles.header}>
-          <span class={styles.mark} aria-hidden="true">9</span>
+          <a class={styles.brand} href="/">
+            Nine
+            {instance && <span class={styles.instance} title="This instance's name">{instance}</span>}
+          </a>
           <h1>{current.label}</h1>
+          <nav class={styles.headNav} aria-label="Sections">
+            {sections.map((s) => (
+              <a
+                key={s.path}
+                href={s.path}
+                class={styles.railLink}
+                aria-current={s === current ? 'page' : undefined}
+                title={s.label}
+              >
+                <Icon name={s.icon} />
+                <span>{s.label}</span>
+                {s.path === '/conversations' && <Badge n={waiting} />}
+              </a>
+            ))}
+          </nav>
           {headerSlot.value && <div class={styles.headerSlot}>{headerSlot.value}</div>}
-          {/* On a phone the rail is gone, so the live state and the controls
-             live in this top bar instead. */}
           <div class={styles.headerFoot}>
             <LiveState />
             <Controls />
