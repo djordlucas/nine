@@ -1,0 +1,9 @@
+# The toolchains are not part of any image (web2 builds at runtime into the
+# container, node_modules never ship).
+node_modules
+web2/node_modules
+web2/dist
+dist
+.git
+.github
+.playwright-mcp
