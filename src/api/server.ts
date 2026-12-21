@@ -1712,16 +1712,21 @@ function operationHandler(
           // over the read bytes is the equivalent the handlers consume.
           request.body = Readable.from([Buffer.from(raw, "utf8")]);
         } else {
-          if (raw === "" && bodyRequired) {
-            requestErrorHandler(w2, r2, new Error("can't decode JSON body: EOF"));
-            return;
-          }
-          try {
-            request.body = r2.bodyParsed ? r2.parsedBody : JSON.parse(raw);
-          } catch (err) {
-            const text = raw === "" ? "EOF" : (err as Error).message;
-            requestErrorHandler(w2, r2, new Error(`can't decode JSON body: ${text}`));
-            return;
+          if (raw === "") {
+            // An absent optional body binds as nil (Go's EOF on a not-required
+            // body); only a required one is an error.
+            if (bodyRequired) {
+              requestErrorHandler(w2, r2, new Error("can't decode JSON body: EOF"));
+              return;
+            }
+          } else {
+            try {
+              request.body = r2.bodyParsed ? r2.parsedBody : JSON.parse(raw);
+            } catch (err) {
+              const text = raw === "" ? "EOF" : (err as Error).message;
+              requestErrorHandler(w2, r2, new Error(`can't decode JSON body: ${text}`));
+              return;
+            }
           }
         }
       }
