@@ -27,7 +27,7 @@
     "@types/better-sqlite3": "^7.6.0",
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
-    "typescript": "^5.9.0",
+    "typescript": "^7.1.2",
     "vitest": "^3.0.0"
   },
   "bin": {
