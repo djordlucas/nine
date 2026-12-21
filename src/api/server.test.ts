@@ -132,7 +132,7 @@ describe("recovery middleware", () => {
 
 describe("rate limit middleware", () => {
   it("is a pass-through when disabled", async () => {
-    const s = newServer(baseConfig({ rate_limit: { enabled: false, requests_per_minute: 60, burst_size: 10 } }));
+    const s = newServer(baseConfig({ rate_limit: { enabled: false, requests_per_minute: 60, burst_size: 10, excluded_paths: [] } }));
     const wrapped = rateLimitMiddleware(s, okHandler());
     for (let i = 0; i < 10; i++) {
       const { w } = captureWriter();
