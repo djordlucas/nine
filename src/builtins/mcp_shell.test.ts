@@ -4,7 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { newManager, type Manager, type Plugin } from "../plugin/manager.js";
-import { callTool, connect, type ServerSpec } from "../mcp/client.js";
+import { callTool, connect } from "../mcp/client.js";
+import type { ServerSpec } from "../mcp/mcp.js";
 
 const nineBin = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../dist/cmd/nine/main.js");
 
