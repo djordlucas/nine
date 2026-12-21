@@ -200,11 +200,16 @@ patchClass(() => Store, "fileList", function (this: Store, prefix: string): stri
     prefix === ""
       ? this.db.query(`SELECT path FROM files ORDER BY path`)
       : this.db.query(`SELECT path FROM files WHERE path LIKE ? ORDER BY path`, prefix + "%");
-  let paths: string[] | null = null; // Go: var paths []string — nil when none
+  // Go returns a nil slice for zero rows, and its callers treat nil and empty
+  // as the same "len(paths) == 0" case (e.g. noSearchHitsMessage's
+  // path-namespace explanation). A null here would mean "the listing failed",
+  // which those callers must not take, so a successful empty listing returns
+  // an empty array and null stays reserved for the error path.
+  const paths: string[] = [];
   try {
     while (rows.next()) {
       const [p] = rows.scan() as [string];
-      (paths ??= []).push(p);
+      paths.push(p);
     }
     const err = rows.err();
     if (err) throw err;
