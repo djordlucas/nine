@@ -71,14 +71,22 @@ patchClass(() => Server, "mcpHandler", function (this: Server,): Handler {
   });
   const srv = this.mcpSrv as MCPServer;
   const sh = streamableHTTPHandler(srv);
-  let synced = false; // Go: var synced sync.Once
+  // Go: var synced sync.Once — sync.Once.Do *blocks* until the first sync
+  // completes, so the first request always sees the roster. A fire-and-forget
+  // here would serve it empty instead.
+  let syncP: Promise<void> | null = null;
   const self = this;
-  return (w, r) => {
-    if (!synced) {
-      synced = true;
-      void syncExportTools(srv, new apiExportClient(self)).catch(() => {});
+  return async (w, r) => {
+    // Start reading the request body before yielding: an HTTP body that sits
+    // unread while the first-request roster sync runs can be lost, and the
+    // cached text is what the JSON-RPC parse below reads.
+    const bodyP = r.readBody().catch(() => "");
+    if (syncP === null) {
+      syncP = syncExportTools(srv, new apiExportClient(self)).catch(() => {});
     }
-    void sh(w, r);
+    await syncP;
+    await bodyP;
+    await sh(w, r);
   };
 });
 
