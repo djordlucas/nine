@@ -576,14 +576,16 @@ export async function handleIndexTurn(d: Daemon, conn: Socket, enc: MsgEncoder, 
     return;
   }
   const idx = newRelatedIndexer(registry, embedder);
-  const payload = JSON.stringify({ result: p.result ?? "" });
+  // Go marshals {"result": …} into the event's json.RawMessage payload; the
+  // TS SessionEvent payload holds the parsed JSON value (see
+  // subscribers/related.ts), so the object goes in directly.
   try {
     await idx.handle(undefined, {
       agent_id: r.agentID,
       seq: p.seq ?? 0,
       span_id: "",
       type: "turn_end",
-      payload,
+      payload: { result: p.result ?? "" },
     } satisfies SessionEvent);
   } catch (err) {
     log.warn("index_turn", "agent_id", r.agentID, "err", errMsg(err));

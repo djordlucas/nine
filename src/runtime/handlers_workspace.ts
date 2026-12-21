@@ -80,8 +80,25 @@ class workspaceRoot {
       rp = await fsp.realpath(abs);
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
-      const parent = await fsp.realpath(path.dirname(abs));
-      rp = path.join(parent, path.basename(abs));
+      // Walk up to the nearest existing ancestor and rejoin the missing tail:
+      // a mkdirAll target can be arbitrarily deep (a fresh trash entry is two
+      // levels the moment it is named), and Go's os.Root.MkdirAll reaches
+      // through every missing parent.
+      let dir = path.dirname(abs);
+      const tail = [path.basename(abs)];
+      for (;;) {
+        try {
+          dir = await fsp.realpath(dir);
+          break;
+        } catch (err2) {
+          if ((err2 as NodeJS.ErrnoException).code !== "ENOENT") throw err2;
+          tail.unshift(path.basename(dir));
+          const parent = path.dirname(dir);
+          if (parent === dir) throw err;
+          dir = parent;
+        }
+      }
+      rp = path.join(dir, ...tail);
     }
     if (rp !== this.rootPath && !rp.startsWith(this.rootPath + path.sep)) {
       throw new Error(`path outside root: ${p}`);
@@ -136,7 +153,17 @@ class workspaceRoot {
   }
 
   async remove(p: string): Promise<void> {
-    await fsp.rm(await this.realNoFollow(p), { force: false });
+    // Go's os.Remove: unlink a file, rmdir an empty directory. Node's fs.rm
+    // without recursive refuses every directory, empty included, so an empty
+    // one is removed with rmdir the way the Go original could.
+    const t = await this.realNoFollow(p);
+    try {
+      await fsp.unlink(t);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code !== "EISDIR" && code !== "EPERM") throw err;
+      await fsp.rmdir(t);
+    }
   }
 }
 

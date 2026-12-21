@@ -280,11 +280,13 @@ export function eventPayload(ev: SessionEvent, content: boolean): unknown {
       delete data[k];
     }
   }
-  return {
+  // Go returns json.RawMessage: the trigger's event crosses to the program as
+  // JSON text, not a live object.
+  return JSON.stringify({
     type: ev.type,
     session: ev.agent_id,
     turn: ev.turn,
     at: rfc3339(ev.ts ?? new Date(NaN)), // Go: ev.TS.UTC().Format(time.RFC3339)
     data,
-  };
+  });
 }

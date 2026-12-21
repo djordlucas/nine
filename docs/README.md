@@ -19,8 +19,9 @@ make up        # build and run the daemon
 Native build:
 
 ```bash
+npm ci
 make all
-./dist/nine "What files are in the current directory?"
+npm run nine -- "What files are in the current directory?"
 ```
 
 Nine auto-starts the daemon on first use. Later calls share the same running

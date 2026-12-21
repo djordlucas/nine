@@ -288,11 +288,11 @@ func main() {
 The server loop handles the MCP handshake and `tools/list`/`tools/call` routing;
 you implement only the business logic, and a handler error becomes an in-band
 `isError` result the model sees as a failed tool call. (Nine's own built-ins use
-the `mcp.Serve` helper in `nine/internal/mcp`, which is the same shape.)
+the `mcp.Serve` helper in `src/mcp`, which is the same shape.)
 
 To register a new **built-in**: add a `serve<Name>MCP` entry in
-`internal/builtins` (`mcpServeFuncs`), add the name to `autoStart` if it starts
-at boot, and rebuild — the daemon then spawns it as `nine mcp serve <name>`.
+`src/builtins`, add the name to `autoStart` if it starts at boot, and rebuild —
+the daemon then spawns it as `nine mcp serve <name>`.
 
 ### Taking large input by reference
 
@@ -395,7 +395,7 @@ See `plugins.d/README.md` for an operator walkthrough.
 ## Plugin lifecycle
 
 ```
-build time            built-in:  go build ./cmd/nine    (handlers linked into nine)
+build time            built-in:  npm run build           (handlers linked into dist/)
                       MCP:       nothing — the server is fetched or hosted elsewhere
      │
 daemon start          built-in:  TryStartMCPBuiltin → spawn `nine mcp serve <name>`
