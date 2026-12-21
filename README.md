@@ -1,6 +1,16 @@
 <div align="center">
 
-# ⬜ NINE
+```
+ ▄▄▄▄▄▄▄
+ █     █
+ █ ▀▀▀
+ █ ▄▄▄
+ █     █
+ █     █
+ ▀▀▀▀▀▀▀
+```
+
+# NINE
 
 **A self-contained AI agent daemon.**
 It remembers, schedules, delegates, browses, and improves itself —
@@ -11,15 +21,14 @@ while never touching its own code.
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-141414?style=flat-square&logo=typescript&logoColor=%23ffffff&labelColor=%23ff4d00)](https://www.typescriptlang.org/)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522-141414?style=flat-square&logo=node.js&logoColor=%23ffffff&labelColor=%23ff4d00)](https://nodejs.org/)
 [![Tests](https://img.shields.io/badge/tests-vitest-141414?style=flat-square&logo=vitest&logoColor=%23ffffff&labelColor=%23ff4d00)](https://vitest.dev/)
-[![License](https://img.shields.io/badge/license-MIT-141414?style=flat-square&labelColor=%23ff4d00)](#)
 
-**[Quick start](#-quick-start)** · **[What it does](#-what-nine-does)** · **[Docs](#-documentation)** · **[Web UI](#-web-ui)**
+**[▸ WHAT IS NINE](#▚-▸-what-is-nine)** · **[▸ WHAT NINE DOES](#▚-▸-what-nine-does)** · **[▸ QUICK START](#▚-▸-quick-start)** · **[▸ WEB UI](#▚-▸-web-ui)** · **[▸ DOCS](#▚-▸-docs)**
 
 </div>
 
 ---
 
-## ▚ WHAT IS NINE?
+## ▚ ▸ WHAT IS NINE?
 
 Nine is a **persistent background daemon** that runs AI agent loops for you —
 not a chat window that forgets everything when you close the tab.
@@ -34,41 +43,41 @@ A single process owns the conversations, the memory, the schedules and the
 tool catalog. CLI, HTTP API and Web UI are all thin clients over one Unix
 socket.
 
-> **Fixed shape.** Nine writes skills, plugins and workflows at runtime —
+> `// FIXED SHAPE` — Nine writes skills, plugins and workflows at runtime;
 > never its own code or configuration. Its executable shape is fixed.
 
 ---
 
-## ▚ WHAT NINE DOES
+## ▚ ▸ WHAT NINE DOES
 
-| | |
-|---|---|
-| 🧠 **Persistent memory** | Conversations survive restarts; history is shared across every client. |
-| 🔄 **ReAct agent loop** | Reason → act → observe, with thinking, planning and plan approval gates. |
-| 🎯 **Background goals** | Each top-level goal gets its own session that keeps working between your turns. |
-| 🤖 **Sub-agents** | Delegate to per-role workers, spawned as Wasm modules in a sandbox. |
-| 📋 **The board** | A shared task queue: the orchestrator posts, workers claim and complete. |
-| ⏰ **Scheduling** | Interval and cron wake triggers for standing agents. |
-| 🔌 **Plugin catalog** | Built-in tools, MCP servers and user plugins — extend it without forking. |
-| 🌐 **Browser automation** | Drive a real browser via Playwright's MCP server. |
-| 🛠 **Skills** | Nine writes its own skills to get better at what you actually do. |
-| ✅ **Human-in-the-loop** | `ask_human` and approval gates when it needs you. |
-| 📰 **Event journal** | Append-only record of every model exchange and tool call. |
-| 🔔 **Notifications** | A human-facing feed pushed to webhook / ntfy / email. |
-| 🧩 **Workflows** | Persistent multi-step execution plans for sub-agent delegation. |
-| 💾 **Backup & restore** | Operational by design: retention, upgrade and recovery built in. |
+| | | |
+|---|---|---|
+| ▸ | **Persistent memory** | Conversations survive restarts; history is shared across every client. |
+| ▸ | **ReAct agent loop** | Reason → act → observe, with thinking, planning and plan approval gates. |
+| ▸ | **Background goals** | Each top-level goal gets its own session that keeps working between your turns. |
+| ▸ | **Sub-agents** | Delegate to per-role workers, spawned as Wasm modules in a sandbox. |
+| ▸ | **The board** | A shared task queue: the orchestrator posts, workers claim and complete. |
+| ▸ | **Scheduling** | Interval and cron wake triggers for standing agents. |
+| ▸ | **Plugin catalog** | Built-in tools, MCP servers and user plugins — extend it without forking. |
+| ▸ | **Browser automation** | Drive a real browser via Playwright's MCP server. |
+| ▸ | **Skills** | Nine writes its own skills to get better at what you actually do. |
+| ▸ | **Human-in-the-loop** | `ask_human` and approval gates when it needs you. |
+| ▸ | **Event journal** | Append-only record of every model exchange and tool call. |
+| ▸ | **Notifications** | A human-facing feed pushed to webhook / ntfy / email. |
+| ▸ | **Workflows** | Persistent multi-step execution plans for sub-agent delegation. |
+| ▸ | **Backup & restore** | Operational by design: retention, upgrade and recovery built in. |
 
 ---
 
-## ▚ QUICK START
+## ▚ ▸ QUICK START
 
-**Docker (one container, no compose):**
+`+` **Docker (one container, no compose):**
 
 ```bash
 make up
 ```
 
-**Native:**
+`+` **Native:**
 
 ```bash
 make all
@@ -81,7 +90,7 @@ before the first run — see [docs/configuration.md](docs/configuration.md).
 
 ---
 
-## ▚ WEB UI
+## ▚ ▸ WEB UI
 
 `nine api serve` puts a **brutalist web dashboard** at `/`: paper and ink,
 one accent, monospace, 2px rules, square corners, hard offset shadows.
@@ -99,14 +108,14 @@ all against the same daemon the CLI uses.
 
 ---
 
-## ▚ DOCUMENTATION
+## ▚ ▸ DOCS
 
 | | |
 |---|---|
-| 🚀 Getting started | [Installation](docs/installation.md) · [Usage](docs/usage.md) · [Configuration](docs/configuration.md) |
-| 🏗 Architecture | [Topology](docs/architecture.md) · [Daemon](docs/daemon.md) · [HTTP API](docs/api.md) · [Agent loop](docs/agent-loop.md) |
-| ⚙️ Features | [Plugins](docs/plugins.md) · [Skills](docs/skills.md) · [Workflows](docs/workflows.md) · [Processes](docs/processes.md) · [Scheduling](docs/scheduling.md) |
-| 🔎 Reference | [Glossary](docs/glossary.md) · [Evals](docs/evals.md) · [Model compatibility](docs/model-compatibility.md) · [Roadmap](docs/roadmap.md) |
+| `→` Getting started | [Installation](docs/installation.md) · [Usage](docs/usage.md) · [Configuration](docs/configuration.md) |
+| `→` Architecture | [Topology](docs/architecture.md) · [Daemon](docs/daemon.md) · [HTTP API](docs/api.md) · [Agent loop](docs/agent-loop.md) |
+| `→` Features | [Plugins](docs/plugins.md) · [Skills](docs/skills.md) · [Workflows](docs/workflows.md) · [Processes](docs/processes.md) · [Scheduling](docs/scheduling.md) |
+| `→` Reference | [Glossary](docs/glossary.md) · [Evals](docs/evals.md) · [Model compatibility](docs/model-compatibility.md) · [Roadmap](docs/roadmap.md) |
 
 Full index: [docs/README.md](docs/README.md) · Design rationale: [adr/](adr/README.md)
 
@@ -114,6 +123,8 @@ Full index: [docs/README.md](docs/README.md) · Design rationale: [adr/](adr/REA
 
 <div align="center">
 
-**⬜ NINE** — paper. ink. one accent. one daemon.
+```
+paper. ink. one accent. one daemon.
+```
 
 </div>
