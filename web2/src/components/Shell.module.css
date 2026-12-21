@@ -225,6 +225,14 @@
     overflow: hidden;
   }
 
+  /* The per-page extras (e.g. the Agents counts) wrap to a second row on a
+     phone, making the header taller on some sections than others. The counts
+     also live in the list's own filter row, so drop them here: one uniform
+     header height on every section. */
+  .headerSlot {
+    display: none;
+  }
+
   .headerFoot {
     flex: none;
     margin-left: auto;
