@@ -1,13 +1,13 @@
 import { defineConfig } from 'vitest/config';
 import preact from '@preact/preset-vite';
 
-// UI v2 builds into internal/webui2/dist, embedded by internal/webui2 and
-// served when [webui] ui = "v2". Same stack as web/ (preact + vite), which
-// stays the v1 app. `npm run dev` proxies the API to a daemon on :8080.
+// UI v2 builds into web2/dist, served by src/api/webui2.ts when
+// [webui] ui = "v2". Same stack as web/ (preact + vite), which stays the
+// v1 app. `npm run dev` proxies the API to a daemon on :8080.
 export default defineConfig({
   plugins: [preact()],
   build: {
-    outDir: '../internal/webui2/dist',
+    outDir: 'dist',
     emptyOutDir: true,
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
