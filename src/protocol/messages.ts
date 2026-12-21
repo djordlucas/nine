@@ -357,16 +357,21 @@ export function newSubAgentEndMsg(agentID: string, subAgentID: string, task: str
 }
 
 export function newHumanInputRequiredMsg(agentID: string, requestID: string, question: string, options: string[], timeoutSeconds: number, origin: string): Msg {
-  return {
+  // Go's Origin carries json:"origin,omitempty": an empty origin is omitted
+  // from the wire form entirely, not serialized as "origin":"".
+  const m: Msg = {
     type: TypeHumanInputRequired,
     agent_id: agentID,
     request_id: requestID,
     question,
     options,
     timeout_seconds: timeoutSeconds,
-    origin,
     ts: Date.now(),
   };
+  if (origin !== "") {
+    m.origin = origin;
+  }
+  return m;
 }
 
 export function newHumanInputAnswerMsg(agentID: string, requestID: string, answer: string): Msg {
