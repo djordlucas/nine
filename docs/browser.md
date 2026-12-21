@@ -238,9 +238,9 @@ url  = "https://mcp.example.com/rpc"
 Authorization = "Bearer ..."
 ```
 
-The **dev** image (`make up-hot`) does carry `nodejs` and `npm`, since that is
-where servers get tried out before being committed to. It still has no browser;
-install one into `/data` as above.
+The dev image of the Go repo carried `nodejs` and `npm` for trying servers out
+before committing to them; this port's image does not, so run `npx` servers from
+a host toolchain. It has no browser either; install one into `/data` as above.
 
 ---
 
@@ -249,7 +249,7 @@ install one into `/data` as above.
 Nine's own end-to-end test drives the real upstream server through the manager:
 
 ```sh
-NINE_PLAYWRIGHT_TEST=1 go test ./internal/plugin/ -run Playwright
+NINE_PLAYWRIGHT_TEST=1 npx vitest run src/plugin/mcp_playwright.test.ts
 ```
 
 It is opt-in because it needs `npx`, network for the first fetch, and an
@@ -258,7 +258,7 @@ prefixing, a navigate + evaluate round trip against a local `httptest` server,
 and a screenshot reaching the cache dir.
 
 The rest of the MCP suite runs against a compiled fixture in
-`internal/mcp/testmcpserver/`, which is fast and hermetic but agrees with
+`src/mcp/testmcpserver/`, which is fast and hermetic but agrees with
 Nine by construction. This test is the one that catches a handshake quirk or a
 reply shape upstream changed.
 
@@ -291,7 +291,7 @@ matched exactly and the prefix is yours to choose, so built-in roles like
 | 24 tools in the catalog | Every tool's name, description and schema enters the context window each turn. Against `qwen3.5:4b` at `num_ctx = 32768` that is a real fraction of the budget. Declare the server only on instances that browse. |
 | Needs `npx` and a browser | Neither runtime image ships a browser. The dev image carries Node for `npx` MCP servers; the runtime image does not. |
 | Screenshots land outside the sandbox | The plugin cache dir defaults outside `[workspace].root`, and `read_file` is confined to the workspace mount, so a screenshot is named in the reply and not readable by the agent unless the cache dir is moved inside the workspace. |
-| Opt-in end-to-end test | `NINE_PLAYWRIGHT_TEST=1 go test ./internal/builtins/ -run Playwright` needs `npx` and an installed browser, so it does not run in the default suite. |
+| Opt-in end-to-end test | `NINE_PLAYWRIGHT_TEST=1 npx vitest run src/plugin/mcp_playwright.test.ts` needs `npx` and an installed browser, so it does not run in the default suite. |
 | Built-in roles cannot call it | Allowlists match tool names exactly, and MCP tools carry an operator-chosen prefix, so no built-in role names one. `report-writer` researches over HTTP for this reason. |
 
 ## See also

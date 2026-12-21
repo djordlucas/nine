@@ -5,7 +5,7 @@ infrastructure. The case schema below is deliberately precise enough that new
 cases can be generated from this document, by a person or by a model, to cover
 features and guard against regressions.
 
-Run them with `make eval-replay` and `make eval-live`.
+Run the replay track with `make eval-replay`; the live track is the same suite with the live-model env vars set (`NINE_EVAL_MODELS=… npx vitest run tests/evals`).
 
 There are **two tracks**, and every case declares which it belongs to:
 
@@ -87,8 +87,8 @@ full trajectory printed — every tool call with its arguments, every result, th
 and the verdict:
 
 ```sh
-DIAG_MODEL=qwen3.5:9b DIAG_CASE=spill-read-back NINE_BINARY=$PWD/dist/nine \
-  go test -count=1 -v -run TestDiagLiveTrajectory ./tests/evals/runner/
+DIAG_MODEL=qwen3.5:9b DIAG_CASE=spill-read-back NINE_BINARY=$PWD/dist/cmd/nine/main.js \
+  npx vitest run tests/evals/runner -t DiagLiveTrajectory
 ```
 
 This is how each of the gaming behaviors above was found; the aggregate report only
@@ -305,10 +305,10 @@ Mappings:
 
 1. Run it live once against a chosen model; capture the journal
    (`SessionEventsByAgent`) into a fixture: `tests/evals/replay/<id>/journal.json`.
-2. In CI, load it with `internal/replay.FromEvents(events) → Recorded`, build a loop
-   wired to `rec.Provider()` (returns the recorded `llm_response`s in order) and
-   `rec.Dispatcher()` (returns the recorded `tool_end` outputs), and run
-   `replay.Session(ctx, rec)` (equivalently `nine replay <id> --turn N`).
+2. In CI, load it with `src/replay`'s `Recorded.fromEvents(events)`, build a loop
+   wired to `rec.provider()` (returns the recorded `llm_response`s in order) and
+   `rec.dispatcher()` (returns the recorded `tool_end` outputs), and run the
+   replay session (equivalently `nine replay <id> --turn N`).
 3. Assert the **reproduced** answer/trajectory equals the recorded one.
 
 This makes **zero** API/tool calls, is fully deterministic, and runs on every PR. It
@@ -330,7 +330,7 @@ pass fraction ≥ `pass_threshold`. Everything in §1–§3 applies. Requirement
   iterating on a single case:
 
   ```sh
-  NINE_EVAL_MODELS=qwen3.5:4b NINE_EVAL_CASES=tool-output-spill make eval-live
+  NINE_EVAL_MODELS=qwen3.5:4b NINE_EVAL_CASES=tool-output-spill npx vitest run tests/evals
   ```
 
   `NINE_EVAL_RUNS` overrides every case's `runs`, with thresholds scaled to it: `1`
@@ -355,7 +355,7 @@ pass fraction ≥ `pass_threshold`. Everything in §1–§3 applies. Requirement
 - **No embedder for one case**: `session.config` `embeddings.provider: none` runs the
   case with no embedder, as a deployment configured that way does.
 - **Isolation per run**: a fresh session id, a database file per run (reuse the
-  `internal/memory/memtest` pattern), and an ephemeral workspace dir. Cases must not
+  `src/memory/helpers.test.js`'s `openTestStore` pattern), and an ephemeral workspace dir. Cases must not
   see each other's memory/goals/files.
 - **Variance reduction**: temperature 0 and a fixed `seed`, which Ollama supports.
 - **Embedder wired in**: the live harness builds an embedder (Ollama
@@ -378,7 +378,7 @@ pass fraction ≥ `pass_threshold`. Everything in §1–§3 applies. Requirement
   `NINE_EVAL_TIMEOUT` for a longer matrix or a slower host:
 
   ```sh
-  NINE_EVAL_TIMEOUT=4h NINE_EVAL_MODELS=qwen3.5:4b,qwen3.5:9b make eval-live
+  NINE_EVAL_TIMEOUT=4h NINE_EVAL_MODELS=qwen3.5:4b,qwen3.5:9b npx vitest run tests/evals
   ```
 
   Size this generously. A matrix that overruns is killed by the test binary and the
@@ -398,8 +398,7 @@ pass fraction ≥ `pass_threshold`. Everything in §1–§3 applies. Requirement
   the per-case line an interrupted run reports **nothing at all**, however far it got
   — which is exactly when partial results are most wanted. A case below threshold logs
   at WARN (tolerated, under expected class) or ERROR (fatal), so a failure is greppable
-  without waiting for the grid. Note that `go test` only shows this with `-v`, which
-  `make eval-live` passes.
+  without waiting for the grid; vitest prints them as the run goes.
 
 ---
 

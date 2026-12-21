@@ -101,6 +101,15 @@ export class TryChannel<T> {
     this.count--;
     return r.value;
   }
+
+  // recvRace receives, or resolves null on abort (or once closed and drained,
+  // like recv), mirroring the Go select over the channel and ctx.Done().
+  async recvRace(signal: AbortSignal | undefined): Promise<T | null> {
+    const r = await this.ch.recvRace(signal);
+    if (r === null || r.done) return null;
+    this.count--;
+    return r.value;
+  }
 }
 
 // AgentWaker delivers a condition trigger's finding to an agent. The daemon

@@ -245,7 +245,7 @@ authoritative = false
 
 [plugins]
 # The directory holding plugins that ship as their own binaries. Nine ships none:
-# the Go built-in (shell) is compiled into the nine binary and
+# the built-in (shell) is carried by the daemon binary and
 # started as `nine mcp serve <name>`, so they are not looked up here at all.
 # It stays configurable for a plugin of your own that puts its binary here; in
 # Docker the path is /opt/nine/bin, which the container sets via
@@ -437,12 +437,12 @@ max_delegation_depth = 2
 [agents]
 # Wasm is the only spawn mode (adr/wasm-agents.md): every sub-agent loop runs as
 # a Wasm module inside the wasm-runner child, a separate cgo binary (wasmtime)
-# spawned next to `nine`. ("process" and "goroutine" were removed.)
+# spawned next to nine. ("process" and "goroutine" were removed.)
 # NINE_AGENTS_SPAWN overrides this. The runner binary and agent module are
 # resolved as NINE_WASM_RUNNER_BIN / NINE_WASM_AGENT_MODULE, else
 # nine-wasm-runner / agent-wasip1.wasm next to the nine binary, else the assets
-# embedded in a `-tags wasmassets` build; build them with `make build-wasm` and
-# the wasmrunner module.
+# bundled in `src/wasmassets/assets/`; build them with the Go repo's
+# `make build-wasm` and `make build-runner`.
 # A worker child is a pure loop: it opens no database and reaches memory, board,
 # events and the LLM only through the daemon's socket and REST API, so the
 # daemon stays the single store owner. At boot the daemon reaps orphaned

@@ -1,6 +1,6 @@
 # HTTP API
 
-Nine's HTTP API provides REST access to the daemon's functionality with feature parity to the CLI. It runs as a separate process inside the container — managed by s6-overlay alongside the daemon — and communicates with the daemon over the same Unix socket as the CLI.
+Nine's HTTP API provides REST access to the daemon's functionality with feature parity to the CLI. It runs as the container's entrypoint process, starts the daemon on its socket if it is not running, and communicates with it over the same Unix socket as the CLI.
 
 The formal contract is in [`spec/contracts/api.md`](../spec/contracts/api.md). This doc covers how to use the API and where the OpenAPI spec lives.
 
@@ -10,11 +10,11 @@ The formal contract is in [`spec/contracts/api.md`](../spec/contracts/api.md). T
 
 ### In Docker (default)
 
-The API server starts automatically alongside the daemon in both the runtime and hot-reload containers. Port 8080 is published to the host by `make up` and `make up-hot`:
+The API server starts automatically alongside the daemon in the container. Port 8080 is published to the host by `make up`:
 
 ```bash
 make up        # runtime image, port 8080 published
-make up-hot    # hot-reload image, port 8080 published
+
 ```
 
 The API is then available at `http://localhost:8080`.
@@ -38,8 +38,8 @@ nine api stop      # stop the API server
 
 ## OpenAPI document
 
-`internal/api/openapi.yaml` is an OpenAPI 3.1 document and the source of truth
-for this API. `internal/api/apigen/` — the request/response models and the
+`src/api/openapi.yaml` is an OpenAPI 3.1 document and the source of truth
+for this API. `src/api/apigen/` — the request/response models and the
 server interface — is generated from it, so a handler that disagrees with the
 document fails to compile rather than silently serving a different shape.
 
@@ -50,12 +50,13 @@ already did.
 ### Regenerating
 
 ```bash
-make openapi        # regenerate internal/api/apigen from openapi.yaml
+# The API models are generated from the spec:
+#   see src/api/apigen and the repo's generation script
 make openapi-check  # fail if the committed output is stale (runs in CI)
 make openapi-lint   # lint the document, failing on warnings (runs in CI)
 ```
 
-`internal/api/.vacuum.yaml` holds the lint ruleset, including the rules this API
+`src/api/.vacuum.yaml` holds the lint ruleset, including the rules this API
 contradicts on purpose — snake_case properties, action paths such as
 `/plugins/reload`, and the fields that are deliberately arbitrary JSON.
 
@@ -65,7 +66,7 @@ out of nine's graph and out of `vendor/`.
 ### Request validation
 
 Incoming requests are validated against the document before a handler runs
-(`internal/api/validate.go`): required body fields, declared types, and the page
+(`src/api/validate.ts`): required body fields, declared types, and the page
 bounds `limit` and `offset` carry. A failure is a `400` in the standard error
 shape.
 
@@ -636,7 +637,7 @@ Standard error codes: `invalid_request` (400), `unauthorized` (401), `forbidden`
 
 ## Hot-reload behavior
 
-In the dev container, the API server is an s6 longrun service. When the hot-reload loop detects a `.go` change, it rebuilds the binary, restarts the daemon, and restarts the API server so it picks up the new binary and reconnects to the fresh daemon socket. The API server polls for `/tmp/nine.sock` on startup, so it waits for the daemon to be ready before accepting requests.
+In the container, the API server is the image's entrypoint (`node dist/cmd/nine/main.js api serve`). It starts the daemon on its socket if it is not running, then serves. The API server polls for `/tmp/nine.sock` on startup, so it waits for the daemon to be ready before accepting requests.
 
 ## Limits
 

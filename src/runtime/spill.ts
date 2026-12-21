@@ -106,7 +106,8 @@ export function sanitizePathSegment(s: string): string {
 // sweepSpills deletes spilled outputs older than the retention. Errors are
 // logged, not returned: retention is housekeeping and must never take the
 // daemon down.
-function sweepSpills(store: Store): void {
+// Exported for the tests, the way Go exposes it through export_test.go.
+export function sweepSpills(store: Store): void {
   let n: number;
   try {
     n = store.fileDeleteOlderThan(SpillPathPrefix, SpillRetentionMs);
@@ -130,7 +131,8 @@ function sweepSpills(store: Store): void {
 // this is purely about reclaiming the space. Doing it the other way round —
 // reclaiming on read — would let a tool keep a value alive forever by never
 // looking at it, which is the opposite of what a ttl is for.
-function sweepToolState(store: Store): void {
+// Exported for the tests, the way Go exposes it through export_test.go.
+export function sweepToolState(store: Store): void {
   let n: number;
   try {
     n = store.toolStateExpire();

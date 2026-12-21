@@ -67,7 +67,7 @@ Memory, the durable file store, and skills are **in-process** capabilities of
 `memory.Store`, not plugin subprocesses. The plugin subprocesses are `shell`, any user plugin, and one spawned
 process per declared `[[mcp.server]]` that uses `command` (a `url` server is
 hosted and has no process). The workspace file tools, the fetching tools and
-`time` are **Go built-ins** compiled into the nine binary — direct in-process
+`time` are **built-in tools** carried in-process by the daemon — direct
 calls into the same `memory.Store` and workspace backend every other component
 uses (adr/modular_nine.md §9.10; the wasm sandbox they used to run in is gone).
 
@@ -86,9 +86,8 @@ Key consequences of this shape:
 - **Sub-agents are processes by default.** A sub-agent fan-out runs each child
   as a supervised Wasm module in the wasm-runner child that reaches state and tools
   only through the daemon's socket and REST API — the daemon stays the single
-  store owner; `[agents].spawn = "goroutine"` runs the fan-out as goroutines
-  in the daemon instead (§4).
-  store owner (adr/agent-processes.md).
+  store owner (adr/agent-processes.md). The `process` and `goroutine` spawn
+  modes were removed; wasm is the only one (§4).
 
 ---
 
@@ -98,7 +97,7 @@ Key consequences of this shape:
 |---------|--------|------|----------|
 | Client  | `nine` | One-shot request or operator command; connects to socket | Per invocation |
 | Daemon  | `nine` (re-exec) | Owns sockets, sessions, queue, plugins, DB connection | Long-lived |
-| API server | `nine` (re-exec) | HTTP/REST server; translates requests to the daemon socket. Serves OpenAPI/Swagger at `/api/v1/swagger/` (see [api.md](api.md)) | Long-lived (s6-managed in Docker) |
+| API server | `nine` (re-exec) | HTTP/REST server; translates requests to the daemon socket. Serves OpenAPI/Swagger at `/api/v1/swagger/` (see [api.md](api.md)) | Long-lived (the container entrypoint in Docker) |
 | Plugin  | `bin/<name>`, or `nine` (re-exec) for the built-ins | One tool provider, HTTP over a unix socket | Spawned by daemon, killed on stop |
 | MCP server | `command` child, or hosted `url` | One declared `[[mcp.server]]`: the manager connects over stdio or streamable HTTP | Spawned by daemon (command form), killed on stop |
 | Agent worker | `nine` (re-exec) | One sub-agent loop per run when `[agents].spawn = "process"`; a pure loop, all state via the daemon socket/API | Spawned per run; SIGTERM→SIGKILL on cancel, orphans reaped at boot |
@@ -129,9 +128,9 @@ whenever that volume is present, and `~/.nine/nine.db` natively. Note that a bac
 must capture the `-wal` and `-shm` sidecars alongside `nine.db`, or use
 `VACUUM INTO`.
 
-Built-in skills are embedded in the `nine` binary (`//go:embed` in the `nine/skills`
-package) and seeded into the `skills` table on every boot — there is no skills
-directory in the image or the volume.
+Built-in skills ship in the repo's `skills/` tree, read at runtime by the
+`src/skills` port (the equivalent of the Go binary's `go:embed`) and seeded
+into the `skills` table on every boot.
 
 
 Config is resolved in order: `$NINE_CONFIG` → `./nine.toml` → `/nine.toml`
@@ -434,7 +433,7 @@ load failure, not a silent override:
        ┌──────────────────────────────┬──────────────────────────────┐
        ▼                              ▼                              ▼
  PLUGIN TOOLS                 CORE-INTERCEPTED (built-ins)
- (RegisterPlugin)             (Register* in builder.go)
+ (RegisterPlugin)             (Register* in builder.ts)
  handler =                    handler = direct Go function call:
    m.Call(plugin, …)            • memory_* / skill_* / goal_* / workflow_*
  → MCP tools/call               • process_* / job_* / queued_* / doc_*
@@ -582,7 +581,7 @@ one tool-prefixing rule.
 
 The Go default plugins are not separate executables: their handlers live in
 `builtins`, and `Manager.StartMCPBuiltin` spawns them by re-executing the
-nine binary as `nine mcp serve <name>`. That is a packaging difference only —
+entrypoint as `nine mcp serve <name>`. That is a packaging difference only —
 each still gets its own process, socket, sanitized environment, and crash
 isolation.
 
@@ -611,8 +610,8 @@ Plugins are fixed: there is no runtime generation, build, or hot-swap. Each is
 compiled into the image at build time and started at daemon boot:
 
 ```
-   go build (image build) ──► TryStartMCPBuiltin (daemon boot) ──► (in use) ──► SIGTERM
-   the nine binary            spawn `nine mcp serve <name>`,  tools/call  (shutdown)
+   image build              ──► TryStartMCPBuiltin (daemon boot) ──► (in use) ──► SIGTERM
+   the nine entrypoint        spawn `nine mcp serve <name>`,  tools/call  (shutdown)
                               handshake, register
 ```
 
@@ -641,12 +640,12 @@ in-process, not subprocesses holding the daemon's own authority (adr/modular_nin
 
 ## 11. Tool tiers that no longer exist
 
-The sandboxed-tool host (`internal/toolvm`, a wazero/QuickJS sandbox with a
+The sandboxed-tool host (the Go repo's `internal/toolvm`, a wazero/QuickJS sandbox with a
 capability-grant model and a model-authored "generated" tier) was removed
 (adr/modular_nine.md §9.10). What it carried is now:
 
 - the **shipped tools** (read_file, write_file, edit_file, http_get, web_search,
-  time, …) are Go built-ins registered on the core dispatcher like every other
+  time, …) are built-ins registered on the core dispatcher like every other
   `memory_*` handler — see §7;
 - **developer tools** (`[tools].user_dir`) are MCP user plugins under
   `[plugins].user_dir` (§10, [plugins.md](plugins.md));
@@ -894,7 +893,7 @@ Nine improves what it **knows** by writing skills. It does not write tools,
 plugins, grants, configuration, or its own source at runtime (adr/modular_nine.md
 §9.10 removed the model-authored tool tier), a deliberate decision to keep the
 running system from drifting away from its source. Consequently the runtime
-container carries no Go toolchain, no git, and no source tree.
+container carries no toolchain, no git, and no source tree.
 
 ```
    AGENT SKILLS      skill_write / skill_modify → skills table

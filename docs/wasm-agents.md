@@ -16,15 +16,14 @@ max_memory_mb = 512     # linear-memory cap per wasm worker instance
 
 Build the artifacts once:
 
-```sh
-make build-wasm        # dist/agent-wasip1.wasm + dist/agent-wasip2.wasm (needs TinyGo for wasip2)
-make build-runner      # dist/nine-wasm-runner (needs libwasmtime, e.g. brew install wasmtime)
-make build-wasmassets  # embeds runner + modules into the nine binary (-tags wasmassets)
-```
+The artifacts are the Go-built ones, reused as-is: place
+`nine-wasm-runner` and `agent-wasip1.wasm` / `agent-wasip2.wasm` in
+`src/wasmassets/assets/` (the port of the Go binary's `wasmassets` embed) — see
+the Go repo's `make build-wasm` / `make build-runner` for producing them.
 
 Resolution order for the runner and module at spawn time: `NINE_WASM_RUNNER_BIN` /
-`NINE_WASM_AGENT_MODULE`, then the files next to the `nine` binary, then the embedded
-assets from a `-tags wasmassets` build.
+`NINE_WASM_AGENT_MODULE`, then the files next to the nine binary, then the
+bundled `src/wasmassets/assets/`.
 
 ## Security note on the artifacts
 
@@ -44,7 +43,7 @@ daemon ──unix socket── wasm-runner ──stdio FIFOs── wasm module (
                 └────────────────────────────────────────┘
 ```
 
-- The module is the **same worker loop** (`internal/worker`) that the daemon runs
+- The module is the **same worker loop** (`src/worker`) that the daemon runs
   compiled with `GOOS=wasip1 GOARCH=wasm` (wasip2 components via TinyGo 0.45).
 - WASI has no sockets, so the runner bridges the daemon's worker socket to the module's
   stdin/stdout — one NDJSON protocol message per line, in both directions.
