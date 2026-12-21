@@ -120,23 +120,23 @@ These message types are handled synchronously in the dispatch loop:
 
 ## Protocol
 
-All messages are newline-delimited JSON (`Msg` struct). The full message type reference and the client used by the CLI and the API server live in `protocol`, kept separate from the daemon implementation so client code doesn't pull in the whole runtime.
+All messages are newline-delimited JSON (`Msg` struct). The full message type reference and the client used by the CLI and the API server live in `src/protocol`, kept separate from the daemon implementation so client code doesn't pull in the whole runtime.
 
 ## Source files
 
 | File | Responsibility |
 |------|---------------|
-| `daemon.go` | Unix socket server, connection handling, dispatch |
-| `agent_worker.go` | Per-conversation agent loop wrapper, stall detection, checkpointing |
-| `supervisor.go` | Async event intake over a durable journal cursor |
-| `store.go` | SQL-backed `CheckpointStore` and `NotifStore` implementations |
+| `daemon.ts` | Unix socket server, connection handling, dispatch |
+| `agent_worker.ts` | Per-conversation agent loop wrapper, stall detection, checkpointing |
+| `supervisor.ts` | Async event intake over a durable journal cursor |
+| `store.ts` | SQL-backed `CheckpointStore` and `NotifStore` implementations |
 
 The wire protocol and client live in `protocol`:
 
 | File | Responsibility |
 |------|---------------|
-| `protocol.go` | Shared types: `Msg`, `ProgressEvent`, `StatusInfo` |
-| `client.go` | Client-side dial, `EnsureDaemon`, typed request methods |
+| `types.ts`, `messages.ts` | Shared types: `Msg`, `ProgressEvent`, `StatusInfo` |
+| `client.ts` | Client-side dial, `EnsureDaemon`, typed request methods |
 
 ## Limits
 

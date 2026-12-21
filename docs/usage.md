@@ -548,7 +548,7 @@ Nine handles complex, multi-step tasks without needing step-by-step prompting:
 ```
 
 ```bash
-./nine "Read all .go files in ./internal/agent, identify any TODO comments, and write a summary to /tmp/todos.md"
+./nine "Read all .ts files in ./src/agent, identify any TODO comments, and write a summary to /tmp/todos.md"
 ```
 
 ```bash

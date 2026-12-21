@@ -3,6 +3,12 @@
 Nine publishes a runtime image to GHCR. Pulling it is the supported way to run
 Nine without a source checkout.
 
+> **Port note.** The TypeScript port builds a single-stage Node image from this
+> repo's `Dockerfile` (`make image`): the daemon is `node dist/cmd/nine/main.js`,
+> the container entrypoint is `api serve`, and there is no s6-overlay. The s6,
+> cosign and Trivy machinery described below is the Go repo's release pipeline,
+> kept here as the reference for what a published image must satisfy.
+
 The package is public, so a pull needs no credentials and no `docker login`:
 
 ```bash

@@ -34,7 +34,7 @@ turn's limits. Live instances run in their own pool, sized by
 an ordinary tool call needs.
 
 ```go
-// The shape of a live program (internal/runtime/liveprog.go): a loop over
+// The shape of a live program (src/runtime/liveprog.ts): a loop over
 // Next/Turn/Report until the process is stopped.
 for {
     t := h.Next(ctx)                    // a clock tick, a piped report, an event
@@ -63,7 +63,7 @@ ran a turn and nothing changed, the tick runs no turn and costs nothing; the
 process log says it was skipped. The first tick after a start reads from the
 end of the session's own last turn.
 
-They are Go programs in the binary — read `internal/runtime/liveprog.go`.
+They are TypeScript programs run by the daemon — read `src/runtime/liveprog.ts`.
 
 ## Triggers
 

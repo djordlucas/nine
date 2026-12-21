@@ -9,7 +9,7 @@ a real break happens.
 | Surface | Protects | Scheme | Lives in |
 |---|---|---|---|
 | **Release version** | "which Nine is this" (user-facing) | SemVer, git-tag driven | git tag `vX.Y.Z` → injected at build |
-| **Plugin protocol** | daemon ↔ plugin wire compat | MCP `initialize` negotiation (`protocolVersion`) | `internal/mcp` |
+| **Plugin protocol** | daemon ↔ plugin wire compat | MCP `initialize` negotiation (`protocolVersion`) | `src/mcp` |
 | **Memory DB schema** | SQLite schema | sequential forward migrations, applied on open | `PRAGMA user_version`, currently **23** |
 | **Config schema** | `nine.toml` shape | single integer, bump on break | `schema_version` in `nine.toml`, currently **4** |
 
@@ -46,7 +46,7 @@ LDFLAGS := -ldflags "-X main.Version=$(VERSION)"
 - `v1.1.0` — on a tagged commit, clean tree
 - `v1.1.0-3-gabc123` — 3 commits past the tag (self-identifying dev build)
 - `v1.1.0-dirty` — tagged commit with uncommitted changes
-- `dev` — plain `go build` / `go run`, or outside a git checkout
+- `dev` — a plain `npm run build` / `npm run nine`, or outside a git checkout
 
 Check it with `nine version` (aliases: `--version`, `-v`).
 

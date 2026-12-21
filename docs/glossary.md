@@ -352,7 +352,7 @@ Nine enforces no URL policy on it. This replaced a built-in Playwright plugin
 that did block private/loopback URLs — see [Browser Automation](browser.md) for
 the migration and the security consequences.
 
-**`mcp.Serve`** — Helper in `internal/mcp` that implements the
+**`mcp.Serve`** — Helper in `src/mcp` that implements the
 MCP server loop for a plugin, so a plugin's `main` only passes its
 `ServerTool`s and a `name → Handler` map. See
 [Plugins § Adding a Plugin](plugins.md#adding-a-plugin).
@@ -458,7 +458,7 @@ than self-generated.
 
 **LLM provider** — `[llm].provider`: `mlx` (the default), `ollama`, or
 `mistral` — the chat backends `BuildProvider` wires. Nine runs on local models,
-so any other value is refused at boot. (`internal/llm/openai` is an empty
+so any other value is refused at boot. (`src/llm/openai` is an empty
 placeholder — OpenAI is available for *embeddings* only, via
 `[embeddings].provider`.) The `Provider` interface is a single method,
 `Complete(ctx, Request) (Response, error)`, with streaming via the request's
