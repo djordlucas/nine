@@ -751,7 +751,15 @@ export class Daemon {
     try {
       const reader = new protocol.LineReader(conn);
       for (;;) {
-        const line = await reader.readLine();
+        // Go's bufio.Scanner.Scan returns false on a read error as on EOF, and
+        // the goroutine exits; a rejecting readLine must not become an
+        // unhandled rejection when the peer resets the connection.
+        let line: Buffer | null;
+        try {
+          line = await reader.readLine();
+        } catch {
+          break;
+        }
         if (line === null) break; // scanner.Scan() false: EOF or read error
         let msg: protocol.Msg;
         try {
