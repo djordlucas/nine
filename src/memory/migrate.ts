@@ -524,12 +524,19 @@ export const migrations: migrationStep[] = [
 interface goalPlanRoutine {
   kind: string;
   status: string;
-  config: {
-    idle_interval_seconds: number;
-    schedule: string;
-    role: string;
-    delegates: boolean;
-  };
+  config?: {
+    idle_interval_seconds?: number;
+    schedule?: string;
+    role?: string;
+    delegates?: boolean;
+  } | null;
+}
+
+// zeroRoutineConfig is the Go zero struct a missing "config" key decodes to —
+// JSON.parse leaves the field undefined here instead, and the step reads its
+// fields unconditionally.
+function zeroRoutineConfig(): NonNullable<goalPlanRoutine["config"]> {
+  return { idle_interval_seconds: 0, schedule: "", role: "", delegates: false };
 }
 
 // convertGoalPlans turns each session plan with a pursue routine into the
@@ -564,7 +571,12 @@ export function convertGoalPlans(q: sqlExec): void {
       state = "stopped";
       stoppedBy = "goal";
     }
-    let role = pursue.config.role;
+    // Every field is coerced to the Go zero value its struct decodes a missing
+    // key to: undefined would bind as NULL, and the INSERT OR IGNORE below
+    // would then silently drop the row — a NOT NULL column is a constraint
+    // violation, not an error.
+    const pc = (pursue.config ??= zeroRoutineConfig());
+    let role = pc.role ?? "";
     if (role === "") role = "pursue";
     q.exec(
       `INSERT OR IGNORE INTO processes(id, tool, mode, session_id, owner, role, delegates, goal_id,
@@ -573,15 +585,16 @@ export function convertGoalPlans(q: sqlExec): void {
       "goal:" + p.id,
       p.id,
       role,
-      pursue.config.delegates,
+      pc.delegates ?? false,
       p.id,
-      pursue.config.idle_interval_seconds,
-      pursue.config.schedule,
+      pc.idle_interval_seconds ?? 0,
+      pc.schedule ?? "",
       state,
       stoppedBy,
     );
     for (const r of p.routines) {
       if (r.kind !== "idle-reflection") continue;
+      const rc = (r.config ??= zeroRoutineConfig());
       q.exec(
         `INSERT OR IGNORE INTO processes(id, tool, mode, session_id, owner, goal_id,
                                  interval_secs, schedule, state, stopped_by)
@@ -589,8 +602,8 @@ export function convertGoalPlans(q: sqlExec): void {
         "reflect:" + p.id,
         p.id,
         p.id,
-        r.config.idle_interval_seconds,
-        r.config.schedule,
+        rc.idle_interval_seconds ?? 0,
+        rc.schedule ?? "",
         state,
         stoppedBy,
       );
