@@ -188,6 +188,10 @@ describe("workspace index", () => {
     const sc = newTestScanner(store, root);
     await sc.scanAll(undefined);
 
+    // The port's timestamps are millisecond-resolution (Go's carried real
+    // microseconds), so the cutoff must land strictly after the scan that
+    // wrote old.md's row — a same-millisecond cutoff would include it.
+    await new Promise((r) => setTimeout(r, 5));
     const cutoff = writeTime(new Date());
     await new Promise((r) => setTimeout(r, 5));
 
