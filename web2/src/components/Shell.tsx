@@ -12,8 +12,9 @@ import { Icon } from './Icon';
 import styles from './Shell.module.css';
 
 /**
- * The frame around every section: a rail on desktop; a header and a bottom
- * tab bar holding every section under 768px.
+ * The frame around every section: a slim bar across the top at every width
+ * (brand, section links, controls); under 768px the bar is replaced by a
+ * header and a bottom tab bar holding every section.
  */
 export function Shell({ children }: { children: ComponentChildren }) {
   const { path } = useLocation();
