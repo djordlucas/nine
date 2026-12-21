@@ -1,5 +1,5 @@
 import http from "node:http";
-import { afterEach } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { Request, ResponseWriter, Server, type Config } from "./server.js";
 import type { APIConfig } from "../config/index.js";
 import type { Duplex } from "node:stream";
@@ -55,6 +55,17 @@ export async function startTestServer(over: Partial<Config> = {}, cfgOver: Parti
       .finally(() => {
         req.resume();
       });
+  });
+  // Upgrade requests go through the same handler chain, the way the server's
+  // own listener wires them (server.ts): auth and rate limiting apply to a
+  // WebSocket handshake exactly as they do to every other route.
+  server.on("upgrade", (req, socket, head) => {
+    const r = new Request(req);
+    r.upgrade = { socket, head };
+    const w = new ResponseWriter(null, socket);
+    Promise.resolve(handler(w, r)).catch((err: unknown) => {
+      socket.destroy(err instanceof Error ? err : new Error(String(err)));
+    });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   servers.push(server);
@@ -210,3 +221,14 @@ export function textReply(typ: Msg["type"], v: unknown): Msg[] {
 export function errReply(text: string): Msg[] {
   return [{ type: "error", text } as Msg];
 }
+
+// The file is a helper library the other suites import; this keeps vitest from
+// reporting it as a test file with no suite.
+describe("api test helpers", () => {
+  it("shapes reply shorthands as single daemon messages", () => {
+    expect(textReply("response", { ok: true })).toEqual([
+      { type: "response", text: `{"ok":true}` } as Msg,
+    ]);
+    expect(errReply("gone")).toEqual([{ type: "error", text: "gone" } as Msg]);
+  });
+});
