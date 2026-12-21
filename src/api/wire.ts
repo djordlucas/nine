@@ -176,8 +176,14 @@ export function optionalTime(s: string): Date | undefined {
  * the zero time rather than an error: a malformed timestamp on one row should
  * not fail the whole list.
  */
+// rfc3339RE is the shape time.Parse(time.RFC3339, …) accepts. JS's Date
+// constructor is far laxer (it happily reads "2026-08-04 12:34:56"), and the
+// zero-time sentinel below must not let such a value through: a stray
+// CURRENT_TIMESTAMP must parse as the zero time the way Go's parser makes it.
+const rfc3339RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+
 export function parseStoredTime(s: string): Date {
-  if (s === "") return new Date(0);
+  if (!rfc3339RE.test(s)) return new Date(0);
   const t = new Date(s); // RFC3339(Nano) parses as ISO in JS
   if (Number.isNaN(t.getTime())) return new Date(0);
   return new Date(t.getTime()); // .UTC() in Go normalizes the zone; Date keeps the instant

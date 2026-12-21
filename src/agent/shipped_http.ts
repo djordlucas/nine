@@ -62,7 +62,18 @@ function ip(s: string): bigint {
 function parseIPv6(s: string): bigint {
   const [head, tail] = s.split("::");
   const headParts = head === undefined || head === "" ? [] : head.split(":");
-  const tailParts = tail === undefined || tail === "" ? [] : tail.split(":");
+  let tailParts = tail === undefined || tail === "" ? [] : tail.split(":");
+  // An embedded IPv4 tail ("::ffff:127.0.0.1") is two 16-bit words; without
+  // this the dotted group parses as truncated hex and the address slips past
+  // the IPv4-mapped unmap (and the loopback gate with it).
+  if (tailParts.length > 0 && tailParts[tailParts.length - 1]!.includes(".")) {
+    const dotted = tailParts.pop()!;
+    const bytes = dotted.split(".");
+    if (bytes.length !== 4) {
+      return 0n;
+    }
+    tailParts = [...tailParts, `${parseInt(bytes[0]!, 10).toString(16)}${parseInt(bytes[1]!, 10).toString(16).padStart(2, "0")}`, `${parseInt(bytes[2]!, 10).toString(16)}${parseInt(bytes[3]!, 10).toString(16).padStart(2, "0")}`];
+  }
   const missing = 8 - headParts.length - tailParts.length;
   const parts: string[] = [...headParts, ...new Array<string>(Math.max(0, missing)).fill("0"), ...tailParts];
   let v = 0n;
@@ -179,6 +190,12 @@ export function checkIP(addr: parsedAddr | null): Error | null {
     return new Error(`blocked: ${addrStr(addr)} is a private address`);
   }
   for (const [base, bits, v6] of blockedRanges) {
+    // A block only applies to its own family: an IPv4 address's 32-bit value
+    // masked against an IPv6 range's 128-bit base can spuriously match (e.g.
+    // 1.1.1.1 against fc00::/7 once both are truncated to 32 bits).
+    if (v6 !== addr.v6) {
+      continue;
+    }
     if (prefixContains(base, bits, addr.big, addr.v6 && v6)) {
       return new Error(`blocked: ${addrStr(addr)} is in ${addrStr({ big: base, v6, zone: "" })}/${bits}`);
     }
@@ -290,6 +307,23 @@ export class shippedHTTPClient {
     body: string | null,
   ): Promise<[number, string, string]> {
     return await new Promise((resolve, reject) => {
+      // Node does not run the agent's lookup for an IP-literal host, so the
+      // dial-time gate is pre-flighted here — Go's Control hook fires for
+      // every dial, literals included, and the TS gate must too.
+      let u: URL;
+      try {
+        u = new URL(rawURL);
+      } catch (err) {
+        reject(err);
+        return;
+      }
+      const literalErr = checkDialAddr(
+        u.hostname.includes(":") ? `[${u.hostname}]:${u.port || "80"}` : `${u.hostname}:${u.port || "80"}`,
+      );
+      if (literalErr !== null) {
+        reject(literalErr);
+        return;
+      }
       const req = http.request(
         rawURL,
         { method, agent: this.agent, headers: headers ?? undefined, timeout: this.timeoutMs },
