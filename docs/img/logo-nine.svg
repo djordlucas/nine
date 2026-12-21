@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" role="img" aria-label="Nine logo">
+  <rect x="20" y="20" width="180" height="180" fill="#141414"/>
+  <rect x="8" y="8" width="180" height="180" fill="#ff4d00" stroke="#141414" stroke-width="8"/>
+  <g fill="#ffffff">
+    <rect x="122" y="34" width="20" height="136"/>
+    <rect x="48" y="148" width="74" height="22"/>
+  </g>
+  <rect x="48" y="44" width="84" height="84" fill="none" stroke="#ffffff" stroke-width="20"/>
+</svg>
