@@ -178,3 +178,12 @@ export function scriptedDaemon(reply: (m: Msg) => Msg[]): string {
 export async function apiServerAt(sock: string, cfgOver: Partial<APIConfig> = {}): Promise<string> {
   return startTestServer({ socketPath: sock }, cfgOver);
 }
+
+// textReply/errReply mirror the Go tests' reply shorthands.
+export function textReply(typ: Msg["type"], v: unknown): Msg[] {
+  return [{ type: typ, text: JSON.stringify(v) } as Msg];
+}
+
+export function errReply(text: string): Msg[] {
+  return [{ type: "error", text } as Msg];
+}
