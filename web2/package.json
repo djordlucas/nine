@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "gen:api": "openapi-typescript ../internal/api/openapi.yaml -o src/api/schema.d.ts",
+    "gen:api": "openapi-typescript ../src/api/openapi.yaml -o src/api/schema.d.ts",
     "build": "npm run -s gen:api && tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
