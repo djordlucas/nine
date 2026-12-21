@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { open, type Store } from "./db.js";
 
 // Port of internal/memory/memtest + helpers_test.go: each openTestStore call
@@ -24,3 +24,12 @@ export async function openTestStore(): Promise<Store> {
   stores.push(store);
   return store;
 }
+
+// The file is a helper library the other suites import; this keeps vitest
+// from reporting it as a test file with no suite.
+describe("memory test helpers", () => {
+  it("opens an isolated store", async () => {
+    const store = await openTestStore();
+    expect(store.dbPath).toContain("nine-memtest-");
+  });
+});
