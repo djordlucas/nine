@@ -25,7 +25,7 @@ you test a new model or a new host.
 Reproduce any row:
 
 ```sh
-NINE_EVAL_MODELS=<model> make eval-live      # needs Ollama at NINE_LLM_ENDPOINT
+NINE_EVAL_MODELS=<model> npx vitest run tests/evals   # needs Ollama at NINE_LLM_ENDPOINT
 ```
 
 ## Hardware profiles

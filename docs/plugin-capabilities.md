@@ -387,7 +387,7 @@ persistent):
 |---|---|
 | `handle` | the daemon-side id the model sees (`job_7f3a`) — stable and unique across plugins |
 | `plugin`, `tool`, `plugin_job_id` | where to poll |
-| `owner_id` | who to notify, and whose `job_list` it appears in. One column, not two: the notification path already treats the agent id and the conversation id as the same value (`runtime/store.go` passes `agentID` into `NotificationCreate`'s `conversationID`, and `AgentWorker` reads its own `w.id` back). Every job has one — a tool call only ever happens inside a turn. |
+| `owner_id` | who to notify, and whose `job_list` it appears in. One column, not two: the notification path already treats the agent id and the conversation id as the same value (`runtime/store.ts` passes `agentID` into `NotificationCreate`'s `conversationID`, and `AgentWorker` reads its own `w.id` back). Every job has one — a tool call only ever happens inside a turn. |
 | `state` | `queued` \| `running` \| `done` \| `failed` \| `cancelled` \| `lost` |
 | `ack`, `progress` | what to show without fetching the result |
 | `output`, `spill_path`, `error` | the terminal result; large output goes to the file store, not the row |
@@ -478,7 +478,7 @@ reverse channel §2 removed, arriving by another door.
 
   | Daemon exit | Plugin process | The job |
   |---|---|---|
-  | Ctrl-C in a terminal | SIGINT reaches the whole process group; `serve.go` exits | dies with it |
+  | Ctrl-C in a terminal | SIGINT reaches the whole process group; the serving process exits | dies with it |
   | `kill <pid>`, service restart, crash | **orphaned and still running** — no signal handler, no `StopAll`, no `Setpgid` | keeps running, unreachable: the new daemon spawns a fresh plugin on a fresh socket and can never ask the old one for status |
 
   Either way the answer is unreachable, so on boot every row still in `running` is

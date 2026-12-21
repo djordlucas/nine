@@ -202,14 +202,14 @@ goes through the API, and authentication and rate limits apply there in full.
 ## Building it
 
 The app's source is `web/` (Preact, TypeScript, Vite). Its build is committed
-in `internal/webui/dist`, so `go build` needs no Node.
+in `web2/dist`, copied next to the compiled server by the build, so no browser toolchain is needed at runtime.
 
 | Command | Does |
 |---|---|
-| `make webui` | regenerates the API types from `internal/api/openapi.yaml` and builds, in a pinned Node container |
+| `make webui` | builds the web UI (`web2/`) with its own npm install |
 | `make webui-check` | fails if the committed build or types differ from a fresh build |
 | `make webui-test` | unit tests (Vitest) |
-| `make webui-e2e` | Playwright against the runtime image, at 390×844 and 1440×900. The daemon's model is `web/e2e/stub-model.mjs`, which answers from a script, so no model runs. |
+| web2 e2e | Playwright against the runtime image, at 390×844 and 1440×900, run from `web2/`. The daemon's model is `web/e2e/stub-model.mjs`, which answers from a script, so no model runs. |
 | `npm run dev` in `web/` | a dev server that proxies `/api` and `/ws` to a daemon on `:8080` |
 
 ## Limits

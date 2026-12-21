@@ -6,7 +6,7 @@ Three ways to run Nine, in increasing order of effort:
 |------|-------|-----|
 | [Pull the image](docker-image.md) | Docker, an LLM endpoint | Running Nine |
 | Build the image from a clone | Docker, the repo | Changing the image, or auditing the build |
-| Native build | Go 1.27+, the repo | Developing Nine |
+| Native build | Node.js 22+, the repo | Developing Nine |
 
 The published image is the shortest path and needs no clone. The package is public, so the
 pull needs no credentials:
@@ -28,9 +28,7 @@ building it yourself.
 | Requirement | Version | Notes |
 |-------------|---------|-------|
 | Docker | 24+ | Required — runs the whole stack in one container. Only this is needed to run the published image. |
-| Go | 1.27+ | For development (build from source) |
-| Node.js | 18+ | Optional — only to run `npx`-launched MCP servers (e.g. a browser) |
-| golangci-lint | Latest | Optional — only for `make lint-host`; `make lint` runs it pinned, in a container |
+| Node.js | 22+ | For development (build from source; `npm ci` compiles better-sqlite3) |
 
 An LLM provider is also required — see [Configuration](configuration.md) for options.
 
@@ -39,7 +37,7 @@ An LLM provider is also required — see [Configuration](configuration.md) for o
 ## Deployment (single container)
 
 Nine's durable state is a SQLite file, so the deployment unit is **one
-container** running the daemon alone under s6-overlay (see
+container** running the daemon alone (see
 [Single-container Nine](../adr/single-container.md) for the full design). There is no
 docker-compose file and no database service to orchestrate; `docker run` is
 wrapped in a handful of Makefile targets for the env/volume/flag boilerplate.
@@ -50,11 +48,11 @@ These targets build the image locally. The same `runtime` stage is what gets
 published — `make image` builds it exactly as a release does, and `make
 image-test` asserts the same contract CI does before a push.
 
-There are two modes, built from the same `Dockerfile`, both based on
-`debian:bookworm-slim`. The `nine` binary is pure Go and carries no libc
-dependency of its own. Neither image ships a browser; the dev image carries
-`nodejs`/`npm` so an `npx`-launched MCP server can be tried out, and the runtime
-image carries neither (see [Browser Automation](browser.md#6-docker)).
+There is one mode, built from the `Dockerfile` on
+`node:24-bookworm-slim` — better-sqlite3 is a native module, so it is compiled
+in the same image it runs in. The image ships no browser; an `npx`-launched MCP
+server (e.g. a browser) can be tried out with a Node toolchain of your own (see
+[Browser Automation](browser.md#6-docker)).
 
 ### Production mode
 
@@ -64,22 +62,12 @@ The built runtime image (immutable; no toolchain or source):
 make up               # then open http://localhost:8080 for the web UI
 ```
 
-### Hot-reload mode
+### Development loop (native)
 
-The Go toolchain runs over a bind-mount of the source tree; the `nine` service's
-run script builds `nine` + the Go plugins and **rebuilds and restarts the
-daemon on any `.go` change** (via `inotifywait`, see `docker/dev-entrypoint.sh`).
-This is the containerized development loop:
-
-```bash
-make up-hot
-make logs              # watch builds + daemon output
-```
-
-The hot-reload container (`nine-dev`) uses its own volumes and a cached Go build
-volume; the two modes are separate containers and are not meant to run at once.
-LLM knobs (`NINE_LLM_PROVIDER`/`MODEL`/`ENDPOINT`) pass through (empty = use
-`nine.toml`).
+The TypeScript port's development loop is native, not containerized: `npm run dev`
+recompiles on every source change (tsc `--watch`), and the daemon restarts are
+whatever you make them (the daemon auto-starts on first CLI use). There is no
+hot-reload container in this port.
 
 ### Inspecting the database
 
@@ -115,7 +103,7 @@ make down
 ```
 
 This removes the container but **keeps the named volumes**, so the next
-`make up` / `make up-hot` comes back up with all state intact.
+`make up` comes back up with all state intact.
 
 ### Completely remove Nine
 
@@ -123,7 +111,9 @@ To tear everything down — the container, **all data volumes**, and the locally
 built images:
 
 ```bash
-make destroy
+make down
+docker volume rm nine-data
+docker image rm nine
 ```
 
 This is destructive and irreversible: the database and workspace are wiped.
@@ -142,22 +132,22 @@ the code from a checkout. For a containerized development loop instead, use
 ```bash
 git clone https://github.com/djordlucas/nine
 cd nine
+npm ci
 
-# Build the nine binary
+# Compile to dist/ (and copy the runtime assets: docs/, spec/, skills/, web2/dist)
 make all
 ```
 
-The build produces **one file**:
+The build produces **one tree**, `dist/` — the CLI, the daemon, the API server
+with its web UI, and the `shell` plugin, run as `node dist/cmd/nine/main.js`
+(`npm run nine -- …` from the repo). The daemon starts a plugin as a
+`nine mcp serve <name>` child process, so it keeps its own process, socket, and
+crash isolation while needing no build step of its own. Files, HTTP and the
+clock are built-in tools carried in-process rather than plugins, and need no
+subprocess at all.
 
-- `dist/nine` — the CLI, the daemon, the API server with its web UI, and the `shell` plugin. The daemon
-  starts a plugin as a `nine mcp serve <name>` child process, so it keeps its
-  own process, socket, and crash isolation while needing no build step and no
-  binary of its own. Files, HTTP and the clock are built-in tools compiled into
-  the binary rather than plugins, and need no subprocess at all.
-
-There is no second artifact. `dist/bin/` stays empty unless one of your own plugins
-puts a binary there, and a capability Nine does not implement itself arrives as an
-`[[mcp.server]]` rather than something to build (see [Browser Automation](browser.md)).
+A capability Nine does not implement itself arrives as an `[[mcp.server]]`
+rather than something to build (see [Browser Automation](browser.md)).
 
 ### 2. Config
 
@@ -179,7 +169,7 @@ Nine searches `$NINE_CONFIG`, then `./nine.toml`, then `/nine.toml`, then
 
 ```bash
 python -m mlx_lm.server --model mlx-community/Qwen3.5-4B-4bit
-./dist/nine "Hello"
+npm run nine -- "Hello"
 ```
 
 The daemon starts automatically and stays running in the background.
@@ -199,50 +189,28 @@ and how they did.
 
 | Target | Description |
 |--------|-------------|
-| `make build` | Compile `dist/nine` (which serves the `shell` plugin too) |
+| `make build` | Compile to `dist/` via `npm run build` (which also serves the `shell` plugin) |
 | `make all` | Same as `make build` |
-| `make test` | Run all tests. The two live-model tests skip unless `NINE_LIVE_MODEL` names an Ollama tag (e.g. `NINE_LIVE_MODEL=qwen3.5:4b make test`) |
+| `make test` | Run all tests (`npm test` — vitest). The live-model tests skip unless `NINE_LIVE_MODEL` names an Ollama tag (e.g. `NINE_LIVE_MODEL=qwen3.5:4b make test`) |
 | `make test-v` | Run tests with verbose output |
-| `make cover` | Generate `dist/coverage.out` |
-| `make cover-html` | Open HTML coverage report in browser |
-| `make lint` | Run golangci-lint from a pinned container image (reproducible; needs Docker) |
-| `make lint-host` | Run the golangci-lint installed on `PATH` — quicker, but version-dependent |
-| `make model` | Pull the default Ollama model (`qwen3.5:4b`) |
-| `make integration-test` | Run integration tests (requires Docker + Ollama) |
-| `make clean` | Remove `dist/` |
-
-**The gate**
-
-GitHub Actions runs these on every push and pull request. `make ci` is the same
-gate, run locally, and is what a merge should pass either way.
-
-| Target | Description |
-|--------|-------------|
-| `make ci` | Build, OpenAPI drift + lint, tests, eval gate, lint, and the Docker image contract tests. Needs a running Docker daemon; nothing else to install. |
-| `make ci-test` | The test step alone. Excludes `tests/evals/runner`, which starts a real in-process daemon per test and deadlocks intermittently; `make test` still runs everything. |
-| `make scan` | Trivy over the filesystem and the runtime image — CRITICAL and HIGH, fixable only. |
-| `make scan-fs` | The filesystem half of `make scan`. |
-
-The scan targets run Trivy as a container and `make lint` runs golangci-lint
-as one, both at pinned versions, so there is nothing to install beyond Docker
-and no machine-to-machine drift in what the gate reports.
+| `make typecheck` | `tsc --noEmit` over the whole tree |
+| `make eval` | Run the deterministic eval suite (`npm run eval`) |
+| `make eval-replay` | The replay-track eval tests alone |
+| `make webui` | Build the web UI (`web2/`) |
+| `make webui-test` | Run the web UI's own tests |
+| `make webui-check` | Rebuild the web UI and fail if the committed `web2/dist` drifted |
 
 **Deploy (single container)**
 
 | Target | Description |
 |--------|-------------|
 | `make up` | Build + run the production container |
-| `make up-hot` | Build + run the hot-reload container (rebuild on `.go` change) |
-| `make shell` | Open a shell in the running container |
-| `make logs` | Follow the container's logs |
 | `make down` | Remove the container, keeping all data volumes |
-| `make destroy` | Remove the container **and all data volumes and images** |
+| `make image` | Build the runtime image exactly as a release does |
 
-The rest of the Makefile is documented where its subject is: `image`,
-`image-test`, `image-scan` and `image-verify` in
-[Container image](docker-image.md), `eval-replay` / `eval-live` /
-`eval-generate` in [Evals](evals.md), and `openapi` and its lint/check pair in
-[HTTP API](api.md).
+The rest of the Makefile is documented where its subject is: `image` in
+[Container image](docker-image.md) and `eval` / `eval-replay` in
+[Evals](evals.md).
 
 ---
 
@@ -252,15 +220,14 @@ The rest of the Makefile is documented where its subject is: `image`,
 check status from a shell in the container:
 
 ```bash
-make shell
-nine status
+docker exec -it nine node dist/cmd/nine/main.js status
 ```
 
 **Native build** — the daemon auto-starts on first use:
 
 ```bash
-./dist/nine status
-./dist/nine "What tools do you have available?"
+npm run nine -- status
+npm run nine -- "What tools do you have available?"
 ```
 
 Expected output from `nine status`:
@@ -279,6 +246,6 @@ Plugins:  mcp, shell
 | One container, one host | The deployment unit is a single container holding the daemon and its SQLite file. There is no multi-node story and no second service to orchestrate. |
 | Config changes need a restart | Nine cannot rewrite `nine.toml` at runtime. Edit the file and restart the daemon. |
 | Environment overrides are a fixed set | Only the documented `NINE_*` variables override the file. |
-| No browser in either image | The dev image carries Node for `npx` MCP servers; the runtime image carries neither Node nor a browser. |
+| No browser in the image | The runtime image carries no browser; an `npx` MCP server needs a Node toolchain of your own. |
 | Published image runs unprivileged | The daemon and API run as uid 1000, so the agent cannot install packages or write outside `/data` inside the container. Derive an image to add anything. |
 | `docker exec` lands as root | Pass `-u nine` for anything touching `/data`, or a root-owned file appears in the volume. |
