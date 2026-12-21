@@ -890,7 +890,14 @@ function Composer({
     m.textContent = el.value.slice(0, el.selectionStart ?? el.value.length);
     mk.textContent = '​';
     m.appendChild(mk);
-    c.style.transform = `translate(${mk.offsetLeft - el.scrollLeft}px, ${mk.offsetTop - el.scrollTop}px)`;
+    // The mirror overlays the textarea's content box exactly — the row's
+    // padding and the textarea's flex offset included — so the caret lands on
+    // the text, not offset from it.
+    m.style.left = `${el.offsetLeft + el.clientLeft}px`;
+    m.style.top = `${el.offsetTop + el.clientTop}px`;
+    m.style.width = `${el.clientWidth}px`;
+    m.style.height = `${el.clientHeight}px`;
+    c.style.transform = `translate(${el.offsetLeft + mk.offsetLeft - el.scrollLeft}px, ${el.offsetTop + mk.offsetTop - el.scrollTop}px)`;
     c.style.height = `${mk.offsetHeight || 22}px`;
   }, []);
 
