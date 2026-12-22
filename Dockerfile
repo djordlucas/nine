@@ -2,13 +2,16 @@
 # is a native module, so it is compiled in the same image it runs in.
 # Base pinned by digest where the tag is mutable; see the Go repo's Dockerfile
 # for the rationale.
-FROM node:24-bookworm-slim AS runtime
+FROM node:25-bookworm-slim AS runtime
 
 # build-essential + python3 are needed to compile better-sqlite3 from source;
 # ca-certificates for https. They stay in the image to keep the build simple —
 # the published Go image drops to a slim runtime, but for ninev2 the node
 # runtime itself is the bulk of the image anyway.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# node:25-bookworm-slim is currently cut from an older bookworm snapshot than
+# node:24's, so upgrade the base packages before adding ours; the Trivy image
+# scan in security.yml fails the build on any CRITICAL/HIGH otherwise.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
       build-essential python3 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
