@@ -2,7 +2,7 @@ name: Security Scan
 
 on:
   push:
-    branches: [main]
+    branches: [main, diag-trivy]
     tags: ["v*"]
   pull_request:
     branches: [main]
@@ -108,8 +108,8 @@ jobs:
           ignore-unfixed: true
           vuln-type: os,library
           limit-severities-for-sarif: true
-          format: sarif
-          output: trivy-image-results.sarif
+          format: table
+          output: trivy-image-results.txt
       - name: Upload to Security Tab
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
