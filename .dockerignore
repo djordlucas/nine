@@ -7,3 +7,7 @@ dist
 .git
 .github
 .playwright-mcp
+# The wasm runner is a Mach-O arm64 binary from the Go repo; it cannot execute
+# in this linux/amd64 image and only trips vulnerability scanners (Go stdlib
+# CVEs). Users who need wasm agents in-container set NINE_WASM_RUNNER_BIN.
+src/wasmassets/assets/nine-wasm-runner
