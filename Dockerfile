@@ -32,6 +32,16 @@ COPY nine.toml ./nine.toml
 
 RUN npm run build
 
+# Build the web2 UI so the container serves it (web2/dist is dockerignored on
+# purpose — the image builds its own instead of shipping host build output).
+RUN cd web2 && npm ci --no-audit --no-fund && npm run build && rm -rf node_modules
+
+# The runtime only ever launches `node`; npm (and its bundled deps, e.g. the
+# tar package) is attack surface it never needs. Drop it from the final image
+# — also removes npm's vulnerable bundled node_modules from the Trivy scan.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
+      /usr/local/lib/node_modules/corepack /usr/local/bin/corepack
+
 # Container config baked in (mirrors docker/nine.toml of the Go repo): all
 # durable state under /data, LLM at the host's Ollama by default.
 COPY docker/nine.toml /nine.toml
