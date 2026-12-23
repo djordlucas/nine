@@ -2,7 +2,7 @@
 # is a native module, so it is compiled in the same image it runs in.
 # Base pinned by digest where the tag is mutable; see the Go repo's Dockerfile
 # for the rationale.
-FROM node:25-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 
 # build-essential + python3 are needed to compile better-sqlite3 from source;
 # ca-certificates for https. They stay in the image to keep the build simple —
