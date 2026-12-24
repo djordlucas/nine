@@ -65,6 +65,13 @@ workspace (§4) or through agent-to-agent messages, and a daemon-side
 promotion (a skill or tool adopted as a daemon-wide built-in) is performed by
 the daemon's own agent tooling, not by writing into a shared store at runtime.
 
+Operator-authored skills (`[skills].user_dir`, today read at boot) change
+home the same way: they are per agent, provisioned into the agent database at
+creation or when the operator assigns them, and an operator can share one
+skill file with one or more agents. The "one store, two scopes" convention is
+replaced by "provisioning, then ownership": the source of a skill is
+provisioning metadata; the copy in the agent database is the skill that runs.
+
 ### 4 — The workspace is daemon-owned and shared, with per-agent access
 
 The operator's workspace — the bind-mounted, human-shared directory — is
@@ -95,11 +102,22 @@ simplification.
 
 Message inboxes and outboxes are per-agent tables in the agent database: the
 daemon's only role is delivery between them, and it holds no message content
-of its own. Boards are likewise agent-owned: a board and its tasks live in the
-owning agent's database, and only that agent's sub-agents (its spawned
-workers, run under its roles) claim from it. There is no daemon-wide board
-shared across independent agents; cross-agent work goes through messages
-(§6) or the workspace, not through a common task pool.
+of its own. Boards are likewise agent-owned: a board and its tasks live in
+the owning agent's database, and only that agent's sub-agents (its spawned
+workers, run under its roles) claim from it. The operator can still post
+(`nine task post`, `POST /api/v1/tasks`) — to a named agent's board, which
+amends `adr/coded-sub-agents.md` §5: there is no daemon-wide board shared
+across independent agents, and cross-agent work goes through messages or the
+workspace, not through a common task pool.
+
+### 6a — Events split by origin
+
+Agent events (session journals, task events, board events) are stored in the
+agent database; daemon events (operator notifications, daemon lifecycle) in
+the daemon registry. This amends the single daemon-wide `session_events`/
+`event_cursors` shape: a subscriber that today tails one journal now resolves
+through the registry which agent database holds the events it wants, and the
+daemon routes wake paths (`Daemon.WakeAgent`) per agent.
 
 ### 7 — The daemon registry stays minimal
 
