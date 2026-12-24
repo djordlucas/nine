@@ -32,10 +32,20 @@ the daemon registry (§5), and the daemon itself.
 One `.db` file per agent holds its identity and version history, sessions and
 history, goals, jobs, skills, generated tools and tool state, spill and
 agent-authored files, vectors, message inboxes and outboxes, boards, and its
-wasm runtime (§3). Copying the file is an export; importing it is loading a
-whole agent. Deletion is deleting the file. `agent_versions` lives in the
+wasm runtime (§3). Copying the file is an export — of a closed store; a
+running agent is exported through SQLite's online backup (backup API /
+`VACUUM INTO`), never a naive copy of a hot file. Importing it is loading a
+whole agent: on first open the daemon runs the numbered migration steps
+(`migrate.ts`) to the current schema, gated by the §8 blob validation, so an
+export back out is always current. Deletion is deleting the file.
+`agent_versions` lives in the
 agent database, not the registry: an agent's version history is its own, and
 it travels with the file.
+
+Jobs, processes and cron schedules are agent-owned: each agent holds and fires
+its own schedules in its database when its store is open, and the daemon's
+role is to wake the agent when a schedule is due. Operator-facing
+notifications stay in the registry (§6a's daemon events).
 
 ### 2 — Agent loop wasm lives in the agent database
 
@@ -102,7 +112,10 @@ simplification.
 
 Message inboxes and outboxes are per-agent tables in the agent database: the
 daemon's only role is delivery between them, and it holds no message content
-of its own. Boards are likewise agent-owned: a board and its tasks live in
+of its own. Delivery spans two database files, so it is not transactional:
+it is **at-least-once**, with a durable delivery cursor per outbox held in
+the registry, crash-resume from that cursor, and dedupe by message id on the
+receiver's inbox. Boards are likewise agent-owned: a board and its tasks live in
 the owning agent's database, and only that agent's sub-agents (its spawned
 workers, run under its roles) claim from it. The operator can still post
 (`nine task post`, `POST /api/v1/tasks`) — to a named agent's board, which
@@ -155,3 +168,8 @@ operator's grants, and running an imported agent is an explicit operator act.
   servers and capability-gated CLI tools.
 - A rejected workspace grant is the isolation story: an agent with no
   workspace and no messages is bounded by exactly one file.
+- Agent-owned schedules fire only while the agent's store is open: the daemon
+  wakes an idle agent for a due schedule, and a store opened late must run
+  missed fires per its own catch-up rule, not lose them.
+- Delivery is at-least-once by construction: receivers dedupe, senders do not
+  need to confirm.
