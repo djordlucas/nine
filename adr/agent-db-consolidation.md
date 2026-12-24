@@ -1,0 +1,175 @@
+# Design note — One database per agent, complete
+
+**Status:** **Proposed** · **Date:** 2026-11-17 ·
+**Related:** `adr/agents-concept.md` (A3, A4), `adr/agent-boundary.md`,
+`adr/capability-grants.md`, `adr/coded-sub-agents.md` ·
+**Amends:** the storage scope of skills, generated tools and tool state
+(`src/memory/db.ts`), the plugin model (`[[mcp.server]]`, `[plugins]`,
+`docs/plugins.md`), the fixed-shape rule as narrowed in §2, and the residence
+of the agent-loop wasm runtime
+
+## Context
+
+`adr/agents-concept.md` A4 already gives each agent a dedicated SQLite
+database for its conversations, checkpoints and memory. A3 already declares
+that an agent's role, skills, self-model and self-reflection are attached to
+the agent rather than to the daemon. The store did not follow the concept:
+skills live in one daemon-wide `skills` table with two scopes, generated tools
+and `tool_state` live in the daemon store, the agent-loop wasm runtime is a
+build-time bundled asset, and plugins are boot-time operator processes. An
+export of an agent today is therefore not the whole agent.
+
+This note decides the completion: everything that makes an agent that agent —
+metadata, skills, generated tools and their state, agent-authored files, its
+wasm runtime, its message inboxes and outboxes, its boards — lives in the
+agent's own database file. What stays outside: the operator's workspace (§4),
+the daemon registry (§5), and the daemon itself.
+
+## Decision
+
+### 1 — The agent database is the unit
+
+One `.db` file per agent holds its identity and version history, sessions and
+history, goals, jobs, skills, generated tools and tool state, spill and
+agent-authored files, vectors, message inboxes and outboxes, boards, and its
+wasm runtime (§3). Copying the file is an export — of a closed store; a
+running agent is exported through SQLite's online backup (backup API /
+`VACUUM INTO`), never a naive copy of a hot file. Importing it is loading a
+whole agent: on first open the daemon runs the numbered migration steps
+(`migrate.ts`) to the current schema, gated by the §8 blob validation, so an
+export back out is always current. Deletion is deleting the file.
+`agent_versions` lives in the
+agent database, not the registry: an agent's version history is its own, and
+it travels with the file.
+
+Jobs, processes and cron schedules are agent-owned: each agent holds and fires
+its own schedules in its database when its store is open, and the daemon's
+role is to wake the agent when a schedule is due. Operator-facing
+notifications stay in the registry (§6a's daemon events).
+
+### 2 — Agent loop wasm lives in the agent database
+
+The wasm runtime an agent runs on is agent state, not daemon state: it is
+stored in the agent's database as a content-addressed blob (sha256, size
+recorded), extracted to disk to execute. A new daemon can therefore run an
+agent on exactly the runtime it was built for, and an upgraded runtime rolls
+out per agent, not per daemon. The wasm *host* (the wasmrunner) remains part
+of the daemon; only the guest module is agent-scoped.
+
+This amends the fixed-shape rule ("Nine writes skills, plugins and workflows
+at runtime — never its own code", `README.md`, and the runtime side of the
+agent boundary in `adr/agent-boundary.md`): the agent loop guest is now
+runtime-written state, carried per agent. The rule survives in narrowed form —
+the daemon's executable and the wasmrunner host stay fixed; the loop module
+travels with the agent. Import of a loop blob (§8) is therefore import of
+code the daemon will execute as that agent's runtime: the operator's grant
+review covers it, and running an imported agent is an explicit act.
+
+### 3 — Skills and generated tools are agent-scoped, shared through tooling
+
+Skills, generated tools and tool state move fully into the agent database —
+the daemon-wide `skills`/`tools` tables and their scope conventions are
+removed. Sharing still happens, but through agent mechanisms rather than
+through a shared table: agents exchange skills and tools through the shared
+workspace (§4) or through agent-to-agent messages, and a daemon-side
+promotion (a skill or tool adopted as a daemon-wide built-in) is performed by
+the daemon's own agent tooling, not by writing into a shared store at runtime.
+
+Operator-authored skills (`[skills].user_dir`, today read at boot) change
+home the same way: they are per agent, provisioned into the agent database at
+creation or when the operator assigns them, and an operator can share one
+skill file with one or more agents. The "one store, two scopes" convention is
+replaced by "provisioning, then ownership": the source of a skill is
+provisioning metadata; the copy in the agent database is the skill that runs.
+
+### 4 — The workspace is daemon-owned and shared, with per-agent access
+
+The operator's workspace — the bind-mounted, human-shared directory — is
+**never** inside any agent database. It stays daemon-owned and shared by
+default. A per-agent capability decides workspace access: an agent can be
+granted the workspace (it reads and writes the shared directory) or denied it
+(a truly isolated agent, whose file system is only what its database holds).
+This is a capability grant like the existing tool grants, owned by the
+operator in `nine.toml`.
+
+### 5 — Plugins are removed; shared tooling is MCP or CLI
+
+The plugin process model — operator-supplied processes discovered at boot
+(`[plugins] user_dir`, `[[mcp.server]]`) — is removed. Shared daemon-side
+tooling takes two forms only:
+
+- **MCP servers**, configured by the operator, connected over the daemon;
+- **CLI tools**, granted as capabilities to agents.
+
+No plugin processes to discover, install, supervise or restart. Anything a
+plugin did today is one of those two. Plugin code that must execute is
+extracted to the workspace (or another operator-named directory) and run as
+one of the two forms — the daemon no longer owns a lifecycle for third-party
+processes. The existing A7 runtime-install flow is superseded by this
+simplification.
+
+### 6 — Messages, boards and sessions are agent-owned; the daemon delivers
+
+Message inboxes and outboxes are per-agent tables in the agent database: the
+daemon's only role is delivery between them, and it holds no message content
+of its own. Delivery spans two database files, so it is not transactional:
+it is **at-least-once**, with a durable delivery cursor per outbox held in
+the registry, crash-resume from that cursor, and dedupe by message id on the
+receiver's inbox. Boards are likewise agent-owned: a board and its tasks live in
+the owning agent's database, and only that agent's sub-agents (its spawned
+workers, run under its roles) claim from it. The operator can still post
+(`nine task post`, `POST /api/v1/tasks`) — to a named agent's board, which
+amends `adr/coded-sub-agents.md` §5: there is no daemon-wide board shared
+across independent agents, and cross-agent work goes through messages or the
+workspace, not through a common task pool.
+
+### 6a — Events split by origin
+
+Agent events (session journals, task events, board events) are stored in the
+agent database; daemon events (operator notifications, daemon lifecycle) in
+the daemon registry. This amends the single daemon-wide `session_events`/
+`event_cursors` shape: a subscriber that today tails one journal now resolves
+through the registry which agent database holds the events it wants, and the
+daemon routes wake paths (`Daemon.WakeAgent`) per agent.
+
+### 7 — The daemon registry stays minimal
+
+A small registry database remains, always open, holding: the agent roster
+(agent id, name, path to its database, status), `session_index` for fan-out
+reads, `worker_tokens`, and daemon configuration state. It holds no agent
+content. Cross-agent queries and delivery resolve through the registry into
+per-agent databases, opened under the existing LRU pool.
+
+### 8 — Workspace boundary and import trust
+
+Two boundaries are fixed here: (a) the operator's filesystem is outside every
+agent database, reachable only through the §4 capability — an agent's file
+system is its database plus whatever of the workspace it was granted; (b)
+importing an agent database imports code — skills, tool source and wasm blobs
+that will execute. The import path validates every blob (sha256, size) against
+its recorded hash, and imported capabilities land in the same operator-grant
+review (`nine.toml`) that generated tools get today. Nothing executes on
+import; execution — including the agent's loop module (§2) — is gated by the
+operator's grants, and running an imported agent is an explicit operator act.
+
+## Consequences
+
+- Export, import, backup, versioning and deletion of an agent are all one
+  file operation; A3 becomes literally true.
+- Same-name skills or tools in two agents can no longer collide — the shared
+  primary key disappears with the shared table.
+- Cross-agent scans become fan-outs through the registry; hot daemon-side
+  sweeps (e.g. tool-state expiry) are re-scoped per database.
+- Schema migration (`migrate.ts`) becomes per-agent-file: numbered steps must
+  be idempotent and cheap enough to run on every LRU reopen, and an agent
+  database carries its own schema version alongside the registry's.
+- Removing plugins deletes a whole lifecycle — process discovery, health,
+  restart, live tool registration — in exchange for configuration-only MCP
+  servers and capability-gated CLI tools.
+- A rejected workspace grant is the isolation story: an agent with no
+  workspace and no messages is bounded by exactly one file.
+- Agent-owned schedules fire only while the agent's store is open: the daemon
+  wakes an idle agent for a due schedule, and a store opened late must run
+  missed fires per its own catch-up rule, not lose them.
+- Delivery is at-least-once by construction: receivers dedupe, senders do not
+  need to confirm.
