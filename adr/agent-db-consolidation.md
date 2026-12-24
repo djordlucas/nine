@@ -5,7 +5,8 @@
 `adr/capability-grants.md`, `adr/coded-sub-agents.md` ·
 **Amends:** the storage scope of skills, generated tools and tool state
 (`src/memory/db.ts`), the plugin model (`[[mcp.server]]`, `[plugins]`,
-`docs/plugins.md`), and the residence of the agent-loop wasm runtime
+`docs/plugins.md`), the fixed-shape rule as narrowed in §2, and the residence
+of the agent-loop wasm runtime
 
 ## Context
 
@@ -43,7 +44,16 @@ stored in the agent's database as a content-addressed blob (sha256, size
 recorded), extracted to disk to execute. A new daemon can therefore run an
 agent on exactly the runtime it was built for, and an upgraded runtime rolls
 out per agent, not per daemon. The wasm *host* (the wasmrunner) remains part
-of the daemon's fixed shape; only the guest module is agent-scoped.
+of the daemon; only the guest module is agent-scoped.
+
+This amends the fixed-shape rule ("Nine writes skills, plugins and workflows
+at runtime — never its own code", `README.md`, and the runtime side of the
+agent boundary in `adr/agent-boundary.md`): the agent loop guest is now
+runtime-written state, carried per agent. The rule survives in narrowed form —
+the daemon's executable and the wasmrunner host stay fixed; the loop module
+travels with the agent. Import of a loop blob (§8) is therefore import of
+code the daemon will execute as that agent's runtime: the operator's grant
+review covers it, and running an imported agent is an explicit act.
 
 ### 3 — Skills and generated tools are agent-scoped, shared through tooling
 
@@ -108,7 +118,8 @@ importing an agent database imports code — skills, tool source and wasm blobs
 that will execute. The import path validates every blob (sha256, size) against
 its recorded hash, and imported capabilities land in the same operator-grant
 review (`nine.toml`) that generated tools get today. Nothing executes on
-import; execution is gated by the operator's grants.
+import; execution — including the agent's loop module (§2) — is gated by the
+operator's grants, and running an imported agent is an explicit operator act.
 
 ## Consequences
 
