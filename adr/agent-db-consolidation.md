@@ -1,12 +1,15 @@
 # Design note — One database per agent, complete
 
 **Status:** **Proposed** · **Date:** 2026-11-17 ·
-**Related:** `adr/agents-concept.md` (A3, A4), `adr/agent-boundary.md`,
-`adr/capability-grants.md`, `adr/coded-sub-agents.md` ·
+**Related:** `adr/agents-concept.md` (A3, A4, and its question table Q5/Q10/Q31),
+`adr/agent-boundary.md`, `adr/capability-grants.md`, `adr/coded-sub-agents.md`,
+`adr/roles-design.md` ·
 **Amends:** the storage scope of skills, generated tools and tool state
 (`src/memory/db.ts`), the plugin model (`[[mcp.server]]`, `[plugins]`,
-`docs/plugins.md`), the fixed-shape rule as narrowed in §2, and the residence
-of the agent-loop wasm runtime
+`docs/plugins.md`), the fixed-shape rule as narrowed in §2, the residence of
+the agent-loop wasm runtime, and `adr/agents-concept.md` Q5/Q31 — which kept
+`processes`, `board_tasks` and operator-facing notifications in the registry;
+this note moves all three into agent databases (§1, §6, §6a)
 
 ## Context
 
@@ -22,36 +25,47 @@ export of an agent today is therefore not the whole agent.
 This note decides the completion: everything that makes an agent that agent —
 metadata, skills, generated tools and their state, agent-authored files, its
 wasm runtime, its message inboxes and outboxes, its boards — lives in the
-agent's own database file. What stays outside: the operator's workspace (§4),
-the daemon registry (§5), and the daemon itself.
+agent's own database file. What stays outside: the operator's workspace (§4), the
+daemon registry (§7), and the daemon itself.
 
 ## Decision
 
 ### 1 — The agent database is the unit
 
 One `.db` file per agent holds its identity and version history, sessions and
-history, goals, jobs, skills, generated tools and tool state, spill and
-agent-authored files, vectors, message inboxes and outboxes, boards, and its
-wasm runtime (§3). Copying the file is an export — of a closed store; a
-running agent is exported through SQLite's online backup (backup API /
-`VACUUM INTO`), never a naive copy of a hot file. Importing it is loading a
-whole agent: on first open the daemon runs the numbered migration steps
-(`migrate.ts`) to the current schema, gated by the §8 blob validation, so an
-export back out is always current. Deletion is deleting the file.
-`agent_versions` lives in the
-agent database, not the registry: an agent's version history is its own, and
-it travels with the file.
+history, goals, jobs, skills (roles ride in skill frontmatter per
+`adr/roles-design.md`, so §3 carries them), generated tools and tool state,
+spill and agent-authored files, vectors, message inboxes and outboxes,
+boards, and its wasm runtime (§2). Copying the file is an export — of a
+closed store; a running agent is exported through SQLite's online backup
+(backup API / `VACUUM INTO`), never a naive copy of a hot file. A closed
+store must be exactly one file: stores checkpoint (and delete WAL/journal
+sidecars) on LRU close, so "delete the file is deleting the agent" and
+"copy the file is exporting it" are literally true. Importing a file is
+loading a whole agent: on first open the daemon runs the numbered migration
+steps (`migrate.ts`) to the current schema, gated by the §8 blob validation,
+so an export back out is always current. `agent_versions` lives in the agent
+database, not the registry: an agent's version history is its own, and it
+travels with the file.
 
-Jobs, processes and cron schedules are agent-owned: each agent holds and fires
-its own schedules in its database when its store is open, and the daemon's
-role is to wake the agent when a schedule is due. Operator-facing
-notifications stay in the registry (§6a's daemon events).
+Jobs, processes and cron schedules are agent-owned: each agent holds and
+fires its own schedules in its database when its store is open, and the
+daemon's role is to wake the agent when a schedule is due. This amends
+`adr/agents-concept.md` Q31, which kept `processes` in the registry because
+board/process coordination was cross-agent: with boards agent-local (§6),
+no process kind is cross-agent by nature anymore, so the registry loses its
+last reason to hold them. Operator-facing notifications are daemon events
+and stay in the registry (§6a) — also amending Q31, which held
+`notifications`/`user_notifications` per-agent; notifications addressed to
+the operator are about the operator, not the agent.
 
 ### 2 — Agent loop wasm lives in the agent database
 
 The wasm runtime an agent runs on is agent state, not daemon state: it is
 stored in the agent's database as a content-addressed blob (sha256, size
-recorded), extracted to disk to execute. A new daemon can therefore run an
+recorded), extracted to disk to execute — to a daemon-managed, content-addressed
+cache directory under the daemon's data dir, never the shared workspace
+(§4), with the hash re-verified on every extraction, not only at import. A new daemon can therefore run an
 agent on exactly the runtime it was built for, and an upgraded runtime rolls
 out per agent, not per daemon. The wasm *host* (the wasmrunner) remains part
 of the daemon; only the guest module is agent-scoped.
@@ -121,7 +135,12 @@ workers, run under its roles) claim from it. The operator can still post
 (`nine task post`, `POST /api/v1/tasks`) — to a named agent's board, which
 amends `adr/coded-sub-agents.md` §5: there is no daemon-wide board shared
 across independent agents, and cross-agent work goes through messages or the
-workspace, not through a common task pool.
+workspace, not through a common task pool. This also supersedes Q31's
+registry-first ordering with boot reconciliation, which existed for
+board/process coordination across the registry and agent databases: with
+boards, processes and messages all agent-local, the only remaining
+cross-database write is message delivery itself, governed by the
+at-least-once rule above.
 
 ### 6a — Events split by origin
 
@@ -136,8 +155,10 @@ daemon routes wake paths (`Daemon.WakeAgent`) per agent.
 
 A small registry database remains, always open, holding: the agent roster
 (agent id, name, path to its database, status), `session_index` for fan-out
-reads, `worker_tokens`, and daemon configuration state. It holds no agent
-content. Cross-agent queries and delivery resolve through the registry into
+reads, `worker_tokens`, daemon configuration state, and the per-outbox
+message-delivery cursors of §6. It holds no agent content: cursors, like
+`session_index` and `worker_tokens`, are coordination state, not content.
+Cross-agent queries and delivery resolve through the registry into
 per-agent databases, opened under the existing LRU pool.
 
 ### 8 — Workspace boundary and import trust
