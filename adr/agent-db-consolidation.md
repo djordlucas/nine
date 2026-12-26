@@ -6,8 +6,7 @@
 `adr/roles-design.md` ·
 **Amends:** the storage scope of skills, generated tools and tool state
 (`src/memory/db.ts`), the plugin model (`[[mcp.server]]`, `[plugins]`,
-`docs/plugins.md`), the fixed-shape rule as narrowed in §2, the residence of
-the agent-loop wasm runtime, and `adr/agents-concept.md` Q5/Q31 — which kept
+`docs/plugins.md`), and `adr/agents-concept.md` Q5/Q31 — which kept
 `processes`, `board_tasks` and operator-facing notifications in the registry;
 this note moves all three into agent databases (§1, §6, §6a)
 
@@ -18,15 +17,16 @@ database for its conversations, checkpoints and memory. A3 already declares
 that an agent's role, skills, self-model and self-reflection are attached to
 the agent rather than to the daemon. The store did not follow the concept:
 skills live in one daemon-wide `skills` table with two scopes, generated tools
-and `tool_state` live in the daemon store, the agent-loop wasm runtime is a
-build-time bundled asset, and plugins are boot-time operator processes. An
-export of an agent today is therefore not the whole agent.
+and `tool_state` live in the daemon store, the agent names no runtime version
+at all — it runs whatever loop the daemon bundles — and plugins are
+boot-time operator processes. An export of an agent today is therefore not
+the whole agent.
 
 This note decides the completion: everything that makes an agent that agent —
 metadata, skills, generated tools and their state, agent-authored files, its
-wasm runtime, its message inboxes and outboxes, its boards — lives in the
-agent's own database file. What stays outside: the operator's workspace (§4), the
-daemon registry (§7), and the daemon itself.
+loop version pin, its message inboxes and outboxes, its boards — lives in the
+agent's own database file. What stays outside: the operator's workspace (§4),
+the loop module itself (§2), the daemon registry (§7), and the daemon itself.
 
 ## Decision
 
@@ -36,7 +36,7 @@ One `.db` file per agent holds its identity and version history, sessions and
 history, goals, jobs, skills (roles ride in skill frontmatter per
 `adr/roles-design.md`, so §3 carries them), generated tools and tool state,
 spill and agent-authored files, vectors, message inboxes and outboxes,
-boards, and its wasm runtime (§2). Copying the file is an export — of a
+boards, and its loop version pin (§2). Copying the file is an export — of a
 closed store; a running agent is exported through SQLite's online backup
 (backup API / `VACUUM INTO`), never a naive copy of a hot file. A closed
 store must be exactly one file: stores checkpoint (and delete WAL/journal
@@ -59,25 +59,28 @@ and stay in the registry (§6a) — also amending Q31, which held
 `notifications`/`user_notifications` per-agent; notifications addressed to
 the operator are about the operator, not the agent.
 
-### 2 — Agent loop wasm lives in the agent database
+### 2 — The loop module is pinned, not carried
 
-The wasm runtime an agent runs on is agent state, not daemon state: it is
-stored in the agent's database as a content-addressed blob (sha256, size
-recorded), extracted to disk to execute — to a daemon-managed, content-addressed
-cache directory under the daemon's data dir, never the shared workspace
-(§4), with the hash re-verified on every extraction, not only at import. A new daemon can therefore run an
-agent on exactly the runtime it was built for, and an upgraded runtime rolls
-out per agent, not per daemon. The wasm *host* (the wasmrunner) remains part
-of the daemon; only the guest module is agent-scoped.
+Only Nine builds loop modules, so the agent database stores a **version
+pin** — the content hash of one of the loop runtimes the daemon itself builds
+and bundles — never the module itself. The module stays a build-time daemon
+asset, inside the fixed-shape rule unchanged. The pin buys what carrying the
+blob would have bought, at a narrower trust surface:
 
-This amends the fixed-shape rule ("Nine writes skills, plugins and workflows
-at runtime — never its own code", `README.md`, and the runtime side of the
-agent boundary in `adr/agent-boundary.md`): the agent loop guest is now
-runtime-written state, carried per agent. The rule survives in narrowed form —
-the daemon's executable and the wasmrunner host stay fixed; the loop module
-travels with the agent. Import of a loop blob (§8) is therefore import of
-code the daemon will execute as that agent's runtime: the operator's grant
-review covers it, and running an imported agent is an explicit act.
+- each agent keeps running the loop it was built and tested under; a daemon
+  upgrade does not flip every agent at once, and a runtime rollout is a
+  per-agent repin, not a fleet-wide swap;
+- paired with `agent_versions` (§1), a version is a fully reproducible unit:
+  this data, this prompt assembly, this loop hash;
+- importing an agent imports no executable runtime — an unknown pin is a
+  hard error, resolved by the operator upgrading the daemon or repinning
+  the agent, never by executing agent-carried code.
+
+The traded-away property is stated openly: an exported file is no longer
+self-contained at the runtime level — it runs only on a daemon that carries
+the pinned loop. That is acceptable because only Nine builds loops: the pin
+names something the daemon can be assumed to have through its own build, not
+something only the file holds.
 
 ### 3 — Skills and generated tools are agent-scoped, shared through tooling
 
@@ -169,17 +172,20 @@ per-agent databases, opened under the existing LRU pool.
 Two boundaries are fixed here: (a) the operator's filesystem is outside every
 agent database, reachable only through the §4 capability — an agent's file
 system is its database plus whatever of the workspace it was granted; (b)
-importing an agent database imports code — skills, tool source and wasm blobs
-that will execute. The import path validates every blob (sha256, size) against
+importing an agent database imports code — skills and tool source that will
+execute. The import path validates every blob (sha256, size) against
 its recorded hash, and imported capabilities land in the same operator-grant
 review (`nine.toml`) that generated tools get today. Nothing executes on
-import; execution — including the agent's loop module (§2) — is gated by the
-operator's grants, and running an imported agent is an explicit operator act.
+import; execution is gated by the operator's grants. A loop pin the daemon
+does not recognize is a hard error (§2), not a trust decision: the daemon
+never executes agent-carried runtime code.
 
 ## Consequences
 
 - Export, import, backup, versioning and deletion of an agent are all one
-  file operation; A3 becomes literally true.
+  file operation; A3 becomes literally true — with one stated exception:
+  the loop module is pinned, not carried, so a restored file runs only on a
+  daemon that carries the pinned loop (§2).
 - Same-name skills or tools in two agents can no longer collide — the shared
   primary key disappears with the shared table.
 - Cross-agent scans become fan-outs through the registry; hot daemon-side
@@ -197,3 +203,7 @@ operator's grants, and running an imported agent is an explicit operator act.
   missed fires per its own catch-up rule, not lose them.
 - Delivery is at-least-once by construction: receivers dedupe, senders do not
   need to confirm.
+- The fixed-shape rule stands unamended: an agent file carries data and a
+  loop hash, never its own runtime — importing an agent can never import an
+  executable loop, and runtime upgrades are daemon builds plus per-agent
+  repins.
