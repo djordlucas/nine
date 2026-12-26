@@ -117,6 +117,44 @@ provenance — author agent, source hash — recorded with the copy. The
 receiving agent's operator approves it under the §8 review before it
 executes: sharing a loop is importing a loop, with the same trust path.
 
+### 2b — Agent modes are loop code over host primitives
+
+Today the daemon has three agent modes (`[[process]]`, `adr/agent-processes.md`):
+**live** — a live tool (`pursue`, `reflect`, manifest `live = true`) runs
+until stopped and drives a session; **slice** — a non-live tool invoked once
+per trigger, the old standing-tool shape; and **cron** — the clock (`every`
+duration or schedule) with boot reconciliation and `max_running` as the pool
+cap. With custom loops, the *policy* of all three is loop code, and only
+their *triggers and lifecycle* remain the daemon's:
+
+| Concern | Owner | Mechanism |
+|---|---|---|
+| What happens when running (pursue/reflect/slice policy) | loop code | custom loop, per agent |
+| When it runs (cron, every, wake-me-at) | daemon | schedule requests declared by the loop, granted by the operator |
+| How long and how many (`max_running`, budgets, timeouts) | daemon | host-side enforcement |
+| Restart, reconciliation, survival | daemon | process machinery |
+
+- **Slice** is one turn per invocation — trivially loop code.
+- **Live** is a loop that chooses not to yield: it keeps reflecting and
+  deciding to continue until it decides it is done. `pursue` and `reflect`
+  collapse from daemon built-ins into loop variants, which is where the
+  persistence policy belongs — it is agent judgment, not runtime plumbing.
+- **Cron** cannot be loop code, and neither can lifecycle or enforcement:
+  a sleeping agent is a closed store, so nothing is executing to schedule
+  itself; a loop cannot restart itself after a crash because it is not
+  running at that moment; and a loop cannot be trusted to enforce caps
+  against itself. The daemon keeps only clock, pool, wake and restart as
+  primitive services (§1's agent-owned schedules, daemon-fired).
+
+The split is the same line as capabilities: the loop *declares* intent —
+run-until-stopped, wake me at 3am — and the daemon *grants* and enforces it.
+The scheduling primitives the host interface grows (`wake_at`, `yield`,
+schedule declaration) become part of the §2 host ABI, so they are designed
+once and every loop declares against them. `[[process]]` configuration
+shrinks accordingly: daemon resource caps and `authoritative` stay in
+`nine.toml`; per-process tool and schedule settings move into the agent
+database.
+
 ### 3 — Skills and generated tools are agent-scoped, shared through tooling
 
 Skills, generated tools and tool state move fully into the agent database —
