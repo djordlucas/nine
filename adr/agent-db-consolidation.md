@@ -1,7 +1,8 @@
 # Design note — One database per agent, complete
 
 **Status:** **Proposed** · **Date:** 2026-11-17 ·
-**Related:** `adr/agents-concept.md` (A3, A4, and its question table Q5/Q10/Q31),
+**Related:** `adr/agents-concept.md` (A3, A4, A8 — its Builder UI is extended
+by §2c, and its question table Q5/Q10/Q31),
 `adr/agent-boundary.md`, `adr/capability-grants.md`, `adr/coded-sub-agents.md`,
 `adr/roles-design.md`, `adr/agent-processes.md` (its live/slice/cron modes
 are re-specified as loop code in §2b) ·
@@ -155,6 +156,41 @@ once and every loop declares against them. `[[process]]` configuration
 shrinks accordingly: daemon resource caps and `authoritative` stay in
 `nine.toml`; per-process tool and schedule settings move into the agent
 database.
+
+### 2c — The Builder UI composes the loop at creation
+
+Custom loops are only real if a person can produce one without leaving the
+product, so the Builder UI (`adr/agents-concept.md` A8) extends its compose
+flow: creating an agent gains a **loop step** beside role, skills, self-model
+and self-reflection (A3). This extends A8's scope — the Builder authors the
+agent's runtime, not only its data.
+
+The loop step offers three paths:
+
+- **Stock**: pick a bundled loop runtime; the agent database records the
+  default blob and provenance "daemon build". This is the default, and the
+  creation flow works exactly as A8 specifies it today.
+- **Templated**: start from a stock loop and modify it — the Builder
+  surfaces the loop's declarative knobs (scheduling defaults per §2b,
+  capability declarations per §2) and, for deeper changes, its source, so
+  the user edits loop code the way they edit a skill.
+- **Generated**: describe the loop in the Builder (or let the daemon's agent
+  tooling propose one from the agent's role and self-model); the daemon
+  builds it — only Nine builds loops (§2), so generation goes through the
+  daemon's build path, never client-side code execution.
+
+Every path lands the same way: a content-addressed blob in the agent
+database with provenance (builder path, author, source hash), capability
+declarations shown to the user for review against the §2 authoring rule,
+the host-ABI version the build targeted, and the §2 probation applied at the
+agent's first run. The compose flow makes the capability review explicit —
+the same review `nine.toml` grants would demand later happens at creation,
+before anything runs, so an operator creating an agent has already seen and
+approved what its loop may do.
+
+After creation the loop step is the loop view of the Builder: version
+history (`agent_versions`), probation state, rollback target, and share
+provenance per §2's sharing rule.
 
 ### 3 — Skills and generated tools are agent-scoped, shared through tooling
 
