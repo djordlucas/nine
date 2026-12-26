@@ -61,6 +61,14 @@ the operator are about the operator, not the agent.
 
 ### 2 — Agent loop wasm lives in the agent database
 
+The purpose of carrying the loop in the agent database is **custom and
+modifiable loops**: an agent is not restricted to a stock runtime the daemon
+happens to bundle — its loop can differ per agent, be replaced, and be
+modified as agent state, the way skills and tools are. A version pin into the
+daemon's bundled runtimes (the alternative considered) is simpler and safer,
+but forecloses exactly this: it restricts every agent to loops the daemon
+already built, so a custom loop could never travel with its agent.
+
 The wasm runtime an agent runs on is agent state, not daemon state: it is
 stored in the agent's database as a content-addressed blob (sha256, size
 recorded), extracted to disk to execute — to a daemon-managed, content-addressed
