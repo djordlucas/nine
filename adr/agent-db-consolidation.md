@@ -87,6 +87,36 @@ travels with the agent. Import of a loop blob (§8) is therefore import of
 code the daemon will execute as that agent's runtime: the operator's grant
 review covers it, and running an imported agent is an explicit act.
 
+The custom-loop mechanism is specified by four rules.
+
+**Authoring — free code, operator-owned capabilities.** An agent may modify
+its loop code freely, exactly as it writes generated tools: in the sandbox,
+as store state. What it cannot do is grant itself capabilities. A loop
+declares its capabilities the way `tools.capabilities` does — a declaration,
+never a grant; grants live in `nine.toml` and are the operator's. A loop
+version whose declaration exceeds the capabilities the agent holds requires
+operator approval before it runs at all.
+
+**Adoption — probation, then rollback.** A new or modified loop does not
+become the active loop on write. It runs under probation first, like a
+generated tool on probation (`tools.probation`): if the probation run
+fails, the agent rolls back automatically to its previous loop, whose blob
+is retained in `agent_versions`. A loop change is a version event, never an
+in-place edit of the running loop.
+
+**Host interface — declared, refused on mismatch.** The blob declares the
+wasmrunner host-interface version it was built against. The daemon refuses
+to run a loop on a mismatched host — a hard error, resolved by rebuilding
+or re-approving the loop. A daemon upgrade that changes the interface never
+adapts agent code silently; each affected loop surfaces, and its agent's
+operator decides.
+
+**Sharing — like skills, gated at the receiver.** A custom loop can be
+shared through the workspace (§4) or agent-to-agent messages (§6), with
+provenance — author agent, source hash — recorded with the copy. The
+receiving agent's operator approves it under the §8 review before it
+executes: sharing a loop is importing a loop, with the same trust path.
+
 ### 3 — Skills and generated tools are agent-scoped, shared through tooling
 
 Skills, generated tools and tool state move fully into the agent database —
