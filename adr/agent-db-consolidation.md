@@ -5,7 +5,8 @@
 by §2c, and its question table Q5/Q10/Q31),
 `adr/agent-boundary.md`, `adr/capability-grants.md`, `adr/coded-sub-agents.md`,
 `adr/roles-design.md`, `adr/agent-processes.md` (its live/slice/cron modes
-are re-specified as loop code in §2b) ·
+are re-specified as loop code in §2b), `adr/wasm-agents.md` (the loop's
+language, toolchain and build path in §2 build on it) ·
 **Amends:** the storage scope of skills, generated tools and tool state
 (`src/memory/db.ts`), the plugin model (`[[mcp.server]]`, `[plugins]`,
 `docs/plugins.md`), the fixed-shape rule as narrowed in §2, the residence of
@@ -118,6 +119,26 @@ shared through the workspace (§4) or agent-to-agent messages (§6), with
 provenance — author agent, source hash — recorded with the copy. The
 receiving agent's operator approves it under the §8 review before it
 executes: sharing a loop is importing a loop, with the same trust path.
+
+**Loop language and build path — Go source, one TinyGo toolchain.** A
+custom loop is **Go source** against a host-interface SDK, compiled through
+the daemon's build path — the Go toolset MCP server, the same §5-form
+service `go_run` uses (`adr/wasm-agents.md`); never client-side execution,
+never an agent-run compiler. The toolchain is **TinyGo**: it targets both
+formats, builds smaller wasip1 modules than stock Go (6.4 MB vs 9.1 MB in the
+spike — and the blob now lives in every agent database), and is already
+proven for wasip2 components and size-sensitive plugin modules. In this
+port only the wasip1 module runs (the host has no component-model support),
+so the practical target is TinyGo + wasip1, with the format kept in the ABI
+declaration. The blob's provenance records source hash **and TinyGo
+version**, so a build is reproducible and a toolchain upgrade is a visible,
+operator-decided event — the same philosophy as the host-ABI rule. The
+stock loop itself is currently built with the regular Go compiler;
+`adr/wasm-agents.md` deferred TinyGo on the agent tree for compatibility
+risk. The gate to one toolchain is re-running the spike validation against
+the agent tree (stdlib coverage, and a conservative-GC soak for long
+§2b live-mode runs); until it passes, stock builds stay on stock Go and the
+toolset ships both compilers.
 
 ### 2b — Agent modes are loop code over host primitives
 
