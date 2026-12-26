@@ -115,12 +115,15 @@ tooling takes two forms only:
 - **MCP servers**, configured by the operator, connected over the daemon;
 - **CLI tools**, granted as capabilities to agents.
 
-No plugin processes to discover, install, supervise or restart. Anything a
-plugin did today is one of those two. Plugin code that must execute is
+What is removed is the **plugin** lifecycle: discovery, installation,
+health, restart and live tool registration. Processes do not disappear
+entirely — an MCP server over stdio is a process the daemon spawns and
+supervises — but it is operator configuration, not a discovered plugin:
+nothing to scan a directory for, install at runtime, or reload. Anything a
+plugin did today is one of the two forms. Plugin code that must execute is
 extracted to the workspace (or another operator-named directory) and run as
-one of the two forms — the daemon no longer owns a lifecycle for third-party
-processes. The existing A7 runtime-install flow is superseded by this
-simplification.
+one of the two forms. The existing A7 runtime-install flow is superseded by
+this simplification.
 
 ### 6 — Messages, boards and sessions are agent-owned; the daemon delivers
 
