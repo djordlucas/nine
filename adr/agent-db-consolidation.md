@@ -5,8 +5,8 @@
 by §2c, and its question table Q5/Q10/Q31),
 `adr/agent-boundary.md`, `adr/capability-grants.md`, `adr/coded-sub-agents.md`,
 `adr/roles-design.md`, `adr/agent-processes.md` (its live/slice/cron modes
-are re-specified as loop code in §2b), `adr/wasm-agents.md` (the loop's
-language, toolchain and build path in §2 build on it) ·
+are re-specified as loop code in §2b), `adr/wasm-agents.md` (its runner and
+blob model carry over; §2 supersedes its Go toolchain choice for loops) ·
 **Amends:** the storage scope of skills, generated tools and tool state
 (`src/memory/db.ts`), the plugin model (`[[mcp.server]]`, `[plugins]`,
 `docs/plugins.md`), the fixed-shape rule as narrowed in §2, the residence of
@@ -120,25 +120,33 @@ provenance — author agent, source hash — recorded with the copy. The
 receiving agent's operator approves it under the §8 review before it
 executes: sharing a loop is importing a loop, with the same trust path.
 
-**Loop language and build path — Go source, one TinyGo toolchain.** A
-custom loop is **Go source** against a host-interface SDK, compiled through
-the daemon's build path — the Go toolset MCP server, the same §5-form
-service `go_run` uses (`adr/wasm-agents.md`); never client-side execution,
-never an agent-run compiler. The toolchain is **TinyGo**: it targets both
-formats, builds smaller wasip1 modules than stock Go (6.4 MB vs 9.1 MB in the
-spike — and the blob now lives in every agent database), and is already
-proven for wasip2 components and size-sensitive plugin modules. In this
-port only the wasip1 module runs (the host has no component-model support),
-so the practical target is TinyGo + wasip1, with the format kept in the ABI
-declaration. The blob's provenance records source hash **and TinyGo
-version**, so a build is reproducible and a toolchain upgrade is a visible,
-operator-decided event — the same philosophy as the host-ABI rule. The
-stock loop itself is currently built with the regular Go compiler;
-`adr/wasm-agents.md` deferred TinyGo on the agent tree for compatibility
-risk. The gate to one toolchain is re-running the spike validation against
-the agent tree (stdlib coverage, and a conservative-GC soak for long
-§2b live-mode runs); until it passes, stock builds stay on stock Go and the
-toolset ships both compilers.
+**Loop language and build path — JavaScript, one Javy toolchain.** A loop
+is **JavaScript** against a JS host-interface SDK, compiled to wasm with
+**Javy** (QuickJS compiled to wasm; ComponentizeJS for wasip2 components
+once a runner supports them). The toolset — compile and bundle — is exposed
+as an **MCP server**, §5's one form for shared tooling: never client-side
+execution, never an agent-run compiler. **Go is dropped completely**: no Go
+toolchain, no Go SDK; if Go is wanted later, it returns as a second SDK
+against the same host ABI, not as a second architecture. JS makes the loop
+one language with the rest of the agent — skills are markdown, generated
+tools and sub-agent programs are JS — so §2's agent-modifies-its-own-loop
+rule is the same skill as tool writing, and the §2c Builder edits loop
+source the way it edits a skill. The workload justifies it: the loop is
+orchestration glue between host calls, and interpreter overhead is noise
+against model latency. Javy modules (~1–2 MB) are smaller than either Go
+build, and the blob now lives in every agent database. The blob's provenance
+records source hash **and Javy version**, so a build is reproducible and a
+toolchain upgrade is a visible, operator-decided event — the same
+philosophy as the host-ABI rule.
+
+The gate: Javy's QuickJS uses reference counting, not a tracing GC — cyclic
+garbage in a long §2b live-mode run leaks — so adoption of the toolchain is
+gated on a long-run memory soak, the JS counterpart of the conservative-GC
+gate TinyGo would have needed. The existing stock loop blob (built with the
+regular Go compiler per `adr/wasm-agents.md`) is a blob like any other and
+keeps running; the Go *toolchain* is what is dropped. The stock loop is
+re-authored in JS against the SDK as part of this design, after which one
+language and one toolchain serve stock and custom loops alike.
 
 ### 2b — Agent modes are loop code over host primitives
 
@@ -193,12 +201,13 @@ The loop step offers three paths:
   creation flow works exactly as A8 specifies it today.
 - **Templated**: start from a stock loop and modify it — the Builder
   surfaces the loop's declarative knobs (scheduling defaults per §2b,
-  capability declarations per §2) and, for deeper changes, its source, so
-  the user edits loop code the way they edit a skill.
+  capability declarations per §2) and, for deeper changes, its JS source,
+  so the user edits loop code the way they edit a skill or a generated
+  tool: same language, same editor.
 - **Generated**: describe the loop in the Builder (or let the daemon's agent
-  tooling propose one from the agent's role and self-model); the daemon
-  builds it — only Nine builds loops (§2), so generation goes through the
-  daemon's build path, never client-side code execution.
+  tooling propose one from the agent's role and self-model); the Javy
+  toolset MCP server builds it (§2) — never client-side code execution,
+  never an agent-run compiler.
 
 Every path lands the same way: a content-addressed blob in the agent
 database with provenance (builder path, author, source hash), capability
