@@ -3,7 +3,8 @@
 **Status:** **Proposed** · **Date:** 2026-11-17 ·
 **Related:** `adr/agents-concept.md` (A3, A4, and its question table Q5/Q10/Q31),
 `adr/agent-boundary.md`, `adr/capability-grants.md`, `adr/coded-sub-agents.md`,
-`adr/roles-design.md` ·
+`adr/roles-design.md`, `adr/agent-processes.md` (its live/slice/cron modes
+are re-specified as loop code in §2b) ·
 **Amends:** the storage scope of skills, generated tools and tool state
 (`src/memory/db.ts`), the plugin model (`[[mcp.server]]`, `[plugins]`,
 `docs/plugins.md`), the fixed-shape rule as narrowed in §2, the residence of
