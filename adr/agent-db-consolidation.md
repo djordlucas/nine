@@ -1,6 +1,8 @@
 # Design note — One database per agent, complete
 
-**Status:** **Proposed** · **Date:** 2026-11-17 ·
+**Status:** **Proposed** (revised 2026-12-26: custom-loop rules §2, modes as
+loop code §2b, Builder loop step §2c, JS/Javy build path) · **Date:**
+2026-11-17 ·
 **Related:** `adr/agents-concept.md` (A3, A4, A8 — its Builder UI is extended
 by §2c, and its question table Q5/Q10/Q31),
 `adr/agent-boundary.md`, `adr/capability-grants.md`, `adr/coded-sub-agents.md`,
@@ -10,9 +12,10 @@ blob model carry over; §2 supersedes its Go toolchain choice for loops) ·
 **Amends:** the storage scope of skills, generated tools and tool state
 (`src/memory/db.ts`), the plugin model (`[[mcp.server]]`, `[plugins]`,
 `docs/plugins.md`), the fixed-shape rule as narrowed in §2, the residence of
-the agent-loop wasm runtime, and `adr/agents-concept.md` Q5/Q31 — which kept
+the agent-loop wasm runtime, `adr/agents-concept.md` Q5/Q31 — which kept
 `processes`, `board_tasks` and operator-facing notifications in the registry;
-this note moves all three into agent databases (§1, §6, §6a)
+this note moves all three into agent databases (§1, §6, §6a) — and
+`adr/wasm-agents.md` §4's `go_run` tool, superseded by JS tooling (§2)
 
 ## Context
 
@@ -76,7 +79,8 @@ The wasm runtime an agent runs on is agent state, not daemon state: it is
 stored in the agent's database as a content-addressed blob (sha256, size
 recorded), extracted to disk to execute — to a daemon-managed, content-addressed
 cache directory under the daemon's data dir, never the shared workspace
-(§4), with the hash re-verified on every extraction, not only at import. A new daemon can therefore run an
+(§4), with the hash re-verified on every extraction, not only at import.
+A new daemon can therefore run an
 agent on exactly the runtime it was built for, and an upgraded runtime rolls
 out per agent, not per daemon. The wasm *host* (the wasmrunner) remains part
 of the daemon; only the guest module is agent-scoped.
@@ -93,19 +97,21 @@ review covers it, and running an imported agent is an explicit act.
 The custom-loop mechanism is specified by four rules.
 
 **Authoring — free code, operator-owned capabilities.** An agent may modify
-its loop code freely, exactly as it writes generated tools: in the sandbox,
-as store state. What it cannot do is grant itself capabilities. A loop
-declares its capabilities the way `tools.capabilities` does — a declaration,
-never a grant; grants live in `nine.toml` and are the operator's. A loop
-version whose declaration exceeds the capabilities the agent holds requires
-operator approval before it runs at all.
+its loop code freely, exactly as it writes generated tools: sandboxed, as
+store state (a loop's sandbox is the wasmrunner; the principle is the one
+generated tools already follow). What it cannot do is grant itself
+capabilities. A loop declares its capabilities the way `tools.capabilities`
+does — a declaration, never a grant; grants live in `nine.toml` and are the
+operator's. A loop version whose declaration exceeds the capabilities the
+agent holds requires operator approval before it runs at all.
 
 **Adoption — probation, then rollback.** A new or modified loop does not
 become the active loop on write. It runs under probation first, like a
 generated tool on probation (`tools.probation`): if the probation run
 fails, the agent rolls back automatically to its previous loop, whose blob
-is retained in `agent_versions`. A loop change is a version event, never an
-in-place edit of the running loop.
+is retained in `agent_versions`. For a newly created agent with no previous
+loop, the stock blob is the rollback floor. A loop change is a version
+event, never an in-place edit of the running loop.
 
 **Host interface — declared, refused on mismatch.** The blob declares the
 wasmrunner host-interface version it was built against. The daemon refuses
@@ -127,7 +133,10 @@ once a runner supports them). The toolset — compile and bundle — is exposed
 as an **MCP server**, §5's one form for shared tooling: never client-side
 execution, never an agent-run compiler. **Go is dropped completely**: no Go
 toolchain, no Go SDK; if Go is wanted later, it returns as a second SDK
-against the same host ABI, not as a second architecture. JS makes the loop
+against the same host ABI, not as a second architecture. This supersedes
+`adr/wasm-agents.md` §4's `go_run` tool and its Go toolset plugin:
+model-written code is JS — compiled by the Javy toolset MCP server — so no
+Go toolset ships at all. JS makes the loop
 one language with the rest of the agent — skills are markdown, generated
 tools and sub-agent programs are JS — so §2's agent-modifies-its-own-loop
 rule is the same skill as tool writing, and the §2c Builder edits loop
@@ -197,8 +206,9 @@ agent's runtime, not only its data.
 The loop step offers three paths:
 
 - **Stock**: pick a bundled loop runtime; the agent database records the
-  default blob and provenance "daemon build". This is the default, and the
-  creation flow works exactly as A8 specifies it today.
+  default blob and provenance "daemon build". This is the default: no loop
+  input beyond it is required, and the rest of the compose flow works as A8
+  specifies it.
 - **Templated**: start from a stock loop and modify it — the Builder
   surfaces the loop's declarative knobs (scheduling defaults per §2b,
   capability declarations per §2) and, for deeper changes, its JS source,
@@ -301,10 +311,12 @@ daemon routes wake paths (`Daemon.WakeAgent`) per agent.
 
 A small registry database remains, always open, holding: the agent roster
 (agent id, name, path to its database, status), `session_index` for fan-out
-reads, `worker_tokens`, daemon configuration state, and the per-outbox
+reads, `worker_tokens`, daemon configuration state, the daemon events of
+§6a (operator notifications, daemon lifecycle), and the per-outbox
 message-delivery cursors of §6. It holds no agent content: cursors, like
-`session_index` and `worker_tokens`, are coordination state, not content.
-Cross-agent queries and delivery resolve through the registry into
+`session_index` and `worker_tokens`, are coordination state, not content —
+and daemon events are about the daemon and the operator, not about any
+agent. Cross-agent queries and delivery resolve through the registry into
 per-agent databases, opened under the existing LRU pool.
 
 ### 8 — Workspace boundary and import trust
@@ -340,3 +352,13 @@ operator's grants, and running an imported agent is an explicit operator act.
   missed fires per its own catch-up rule, not lose them.
 - Delivery is at-least-once by construction: receivers dedupe, senders do not
   need to confirm.
+- The agent-facing modes lose their daemon vocabulary: `pursue` and
+  `reflect` collapse from daemon built-ins into loop variants (§2b), and
+  `[[process]]` shrinks to daemon resource caps and `authoritative`, with
+  per-process tool and schedule settings living in agent databases.
+- One language serves the whole agent: skills are markdown, generated tools
+  and sub-agent programs are JS, and the loop is JS compiled by one Javy
+  toolchain (§2) — the stock loop is re-authored in JS under the same SDK.
+- The host ABI grows scheduling primitives (`wake_at`, `yield`, schedule
+  declaration, §2b): every loop declares against them, so they are designed
+  once.
