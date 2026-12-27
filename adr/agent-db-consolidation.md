@@ -3,7 +3,8 @@
 **Status:** **Proposed** (revised 2026-12-26: custom-loop rules §2, modes as
 loop code §2b, Builder loop step §2c, JS/Javy build path; grants as registry
 state §7a with Builder grants surface §2d; loop-management skills and
-context §2e; sub-agents contained in the parent's database §6b) · **Date:**
+context §2e; sub-agents contained in the parent's database §6b; the wasm
+host concretized on the TypeScript/Node daemon §2) · **Date:**
 2026-11-17 ·
 **Related:** `adr/agents-concept.md` (A3, A4, A8 — its Builder UI is extended
 by §2c's loop step and §2d's grants surface, and its question table
@@ -89,6 +90,21 @@ A new daemon can therefore run an
 agent on exactly the runtime it was built for, and an upgraded runtime rolls
 out per agent, not per daemon. The wasm *host* (the wasmrunner) remains part
 of the daemon; only the guest module is agent-scoped.
+
+The host is concrete now that Nine is a **TypeScript/Node daemon**: the
+wasmrunner is daemon-owned **Node-side code** — a supervised Node child
+process (or an in-process WebAssembly engine, should isolation be traded
+away deliberately) instantiating the guest through Node's WebAssembly API or
+a wasi-capable embed. There is **no cgo artifact and no per-platform
+prebuilt runner binary**: the constraints that shaped
+`adr/wasm-agents.md`'s Go runner (wasmtime linked via cgo, runner artifacts
+per `GOOS/GOARCH`, the pure-Go-image rule) existed only under the former Go
+implementation and are gone with the port. §2b's budgets, timeouts and
+memory caps are enforced by Node-side supervision — terminating or
+restarting the guest instance from the host — since the Node WebAssembly
+API offers no epoch/fuel metering; if instance-level metering is ever
+needed, a wasi-capable embed chosen for that feature, not a runtime
+migration, is the path.
 
 This amends the fixed-shape rule ("Nine writes skills, plugins and workflows
 at runtime — never its own code", `README.md`, and the runtime side of the

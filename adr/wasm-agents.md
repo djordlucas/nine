@@ -5,6 +5,21 @@
 `adr/coded-sub-agents.md`, `spec/contracts/agent-loop.md`, `spec/contracts/plugin.md`
 · **Amends:** `[agents] spawn` — wasm is now the only value; the process and goroutine modes were removed (2026-12-14)
 
+**Note — written against the former Go implementation (superseded in part).** This
+note describes the wasm design as built in Go. Nine is now a **TypeScript/Node
+program** (`package.json`: "daemon/client AI agent system (TypeScript/Node.js
+port)", Node ≥ 22, `better-sqlite3`), so the Go specifics below no longer
+describe the codebase: the regular-Go/TinyGo compilers, the wasip1/wasip2
+toolchain split, the **cgo** wasmtime runner, `go:embed` embedding, the
+per-`GOOS/GOARCH` prebuilt runner artifacts, `modernc.org/sqlite`, and §4's
+`go_run` tool with its `cmd/gotoolset` plugin —
+`adr/agent-db-consolidation.md` §2 makes loops **JavaScript/Javy** (the Go
+toolchain is dropped completely, `go_run` with it) and re-specifies the wasm
+host on the Node side (§2 of that note). What this note still contributes:
+the pure-client invariant (§1), the never-in-the-daemon-process rule, the
+single supervised runner topology, the trusted-computing-base note, and the
+eval/plugin-tier structure.
+
 **Proposal.** Run agent loops and tool/plugin code as **Wasm modules** — wasip1 core
 modules compiled with the **regular Go compiler** (`GOOS=wasip1 GOARCH=wasm go build`),
 wasip2 components compiled with **TinyGo** (`tinygo build -target=wasip2`; stock Go has no
