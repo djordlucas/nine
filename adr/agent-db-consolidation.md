@@ -1,10 +1,12 @@
 # Design note — One database per agent, complete
 
 **Status:** **Proposed** (revised 2026-12-26: custom-loop rules §2, modes as
-loop code §2b, Builder loop step §2c, JS/Javy build path) · **Date:**
+loop code §2b, Builder loop step §2c, JS/Javy build path; grants as registry
+state §7a with Builder grants surface §2d) · **Date:**
 2026-11-17 ·
 **Related:** `adr/agents-concept.md` (A3, A4, A8 — its Builder UI is extended
-by §2c, and its question table Q5/Q10/Q31),
+by §2c's loop step and §2d's grants surface, and its question table
+Q5/Q10/Q31),
 `adr/agent-boundary.md`, `adr/capability-grants.md` (its store-over-file
 doctrine carries over; §7a keys its grants per agent and adds the
 daemon-written ID with fail-closed recognition), `adr/coded-sub-agents.md`,
@@ -234,6 +236,35 @@ approved what its loop may do.
 After creation the loop step is the loop view of the Builder: version
 history (`agent_versions`), probation state, rollback target, and share
 provenance per §2's sharing rule.
+
+### 2d — The Builder UI grants surface
+
+Grants are registry state (§7a), so they need their own Builder surface:
+the operator manages reach at runtime, in the product, not by editing a
+file. The Builder gains a **grants view** per agent:
+
+- **Held grants, next to declarations.** The view shows what the agent's
+  registry row grants, beside what its loop, tools and workspace use
+  declare — so the gap between declared and granted is visible at a
+  glance, and a loop version waiting on §2 operator approval is a row in
+  this table, not a mystery.
+- **Requests, one click from resolution.** Pending `capability_requests`
+  (the existing request path, `adr/capability-grants.md`) queue in the
+  view; approve installs the grant on the running daemon, refuse tells the
+  agent why — no restart either way.
+- **Revoke, effective at once.** Removing a grant is a registry edit; the
+  agent's next capability check sees it. The fail-closed rule of §7a is
+  what makes revoke safe: reach can only ever shrink to the safe
+  built-ins, never below the boundary.
+- **Import, as a review screen.** An imported agent arrives unrecognized
+  with no grants (§7a, §8); the grants view is where the operator works
+  through its declarations and grants what they choose — the same surface
+  as creation (§2c) and requests, so an operator learns one review flow
+  for all three.
+
+The grants view reads the registry, never the agent database — it renders
+the operator's decisions about this daemon, not the agent's opinion of
+itself (declarations come from the agent file, and are labeled as such).
 
 ### 3 — Skills and generated tools are agent-scoped, shared through tooling
 
