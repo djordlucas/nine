@@ -2,10 +2,11 @@
 //
 // AgentStores manages the registry database plus one database file per agent
 // (adr/agents-concept.md A4, Q9): the registry lives at [memory].path and holds
-// the cross-agent state — processes, board_tasks, agent definitions, the skills
-// catalog, and the session index; each agent's own state (conversations, kv,
-// files, vectors, events, goals, …) lives in <dir>/agents/<agentID>.db next to
-// it. Agent stores open lazily and are LRU-closed beyond the open cap (Q35).
+// the cross-agent state — processes, board_tasks, agent definitions, the legacy
+// skills catalog, and the session index; each agent's own state (conversations,
+// kv, files, vectors, events, goals, skills, …) lives in
+// <dir>/agents/<agentID>.db next to it. Agent stores open lazily and are
+// LRU-closed beyond the open cap (Q35).
 import { mkdir, readdir } from "node:fs/promises";
 import type { Dirent } from "node:fs";
 import { dirname, extname, join } from "node:path";

@@ -129,8 +129,10 @@ must capture the `-wal` and `-shm` sidecars alongside `nine.db`, or use
 `VACUUM INTO`.
 
 Built-in skills ship in the repo's `skills/` tree, read at runtime by the
-`src/skills` port (the equivalent of the Go binary's `go:embed`) and seeded
-into the `skills` table on every boot.
+`src/skills` port (the equivalent of the Go binary's `go:embed`). They are
+provisioned into each agent database as it opens and seeded into the
+registry's operator catalog on every boot — skills are agent-scoped
+([agent-db-consolidation.md](../adr/agent-db-consolidation.md) §3).
 
 
 Config is resolved in order: `$NINE_CONFIG` → `./nine.toml` → `/nine.toml`
@@ -676,7 +678,7 @@ fast if the file cannot be opened.
    ├─ notifications      pending push messages → next active turn
    ├─ user_notifications human-facing feed (nine notifications)
    ├─ workflows          multi-step plans (steps as JSON array on the row)
-   ├─ skills             built-in (seeded) + agent-authored skills, by source
+   ├─ skills             per-agent: built-in + user (provisioned) + agent-authored, by source
    ├─ processes          what runs between turns: definition, run state, triggers
    ├─ human_requests     HITL question/answer state
    ├─ interactive_sessions  which sessions are HITL-eligible
