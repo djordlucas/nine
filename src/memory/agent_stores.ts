@@ -7,7 +7,7 @@
 // kv, files, vectors, events, goals, skills, …) lives in
 // <dir>/agents/<agentID>.db next to it. Agent stores open lazily and are
 // LRU-closed beyond the open cap (Q35).
-import { mkdir, readdir } from "node:fs/promises";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import type { Dirent } from "node:fs";
 import { dirname, extname, join } from "node:path";
 
@@ -102,6 +102,41 @@ export class AgentStores {
   // OpenCount reports how many agent stores are currently open (for tests/metrics).
   openCount(): Promise<number> {
     return this.mu.withLock(() => this.openStores.size);
+  }
+
+  // evictLocked closes the agent's open store, if any, and drops it from the
+  // pool. The caller must hold the mutex.
+  private async evictLocked(agentID: string): Promise<void> {
+    const st = this.openStores.get(agentID);
+    if (st !== undefined) {
+      this.openStores.delete(agentID);
+      const i = this.lru.indexOf(agentID);
+      if (i >= 0) {
+        this.lru.splice(i, 1);
+      }
+      st.close();
+    }
+  }
+
+  // RemoveAgentDB closes the agent's store if it is open and deletes its
+  // database file with the WAL/journal sidecars: deleting an agent is deleting
+  // its file (adr/agent-db-consolidation.md §1). A store closed here
+  // checkpoints its WAL first, so the delete is of a quiescent file.
+  async removeAgentDB(agentID: string): Promise<void> {
+    await this.mu.withLock(() => this.evictLocked(agentID));
+    const base = this.agentDBPath(agentID);
+    for (const suffix of ["", "-wal", "-shm", "-journal"]) {
+      await rm(base + suffix, { force: true });
+    }
+  }
+
+  // WriteAgentDB replaces an agent's database file with the given bytes — the
+  // import path loading a whole agent (§1). Any open store for the agent is
+  // evicted first, so no handle outlives the file it was opened from.
+  async writeAgentDB(agentID: string, db: Uint8Array): Promise<void> {
+    await this.mu.withLock(() => this.evictLocked(agentID));
+    await mkdir(this.dir, { recursive: true });
+    await writeFile(this.agentDBPath(agentID), db);
   }
 
   private touchLocked(agentID: string): void {

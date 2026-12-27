@@ -679,6 +679,7 @@ fast if the file cannot be opened.
    ├─ user_notifications human-facing feed (nine notifications)
    ├─ workflows          multi-step plans (steps as JSON array on the row)
    ├─ skills             per-agent: built-in + user (provisioned) + agent-authored, by source
+   ├─ agent_versions     per-agent: the agent's version history, travels with its file
    ├─ processes          what runs between turns: definition, run state, triggers
    ├─ human_requests     HITL question/answer state
    ├─ interactive_sessions  which sessions are HITL-eligible

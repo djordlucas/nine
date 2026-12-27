@@ -48,6 +48,7 @@ import { type ProcessToolCaller } from "./liveprog.js";
 import { modelProcesses } from "./process_control.js";
 import { seedSkills, seedUserSkills } from "./skills_seed.js";
 import { migrateSkillsToAgentStores } from "./skills_agent_migration.js";
+import { migrateAgentVersionsToAgentStores, reconcileAgentIdentities } from "./agent_identity.js";
 import { newStandingRunner, type StandingRunner } from "./standing_tools.js";
 import { newStores, SQLCheckpointStore } from "./store.js";
 import { newSupervisor, type Reactions, type Supervisor, type SupervisorStore } from "./supervisor.js";
@@ -496,6 +497,20 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
       await migrateSkillsToAgentStores(c.agentStores);
     } catch (err) {
       log.warn("migrate skills to agent stores failed", "err", err);
+    }
+    // Each agent database gets the daemon's ID when it does not carry one
+    // (§7a recognition; an import's file keeps its source daemon's ID until
+    // approved), and the agents' version history moves into their databases
+    // (§1: it travels with the exported file).
+    try {
+      await reconcileAgentIdentities(c.agentStores);
+    } catch (err) {
+      log.warn("reconcile agent identities failed", "err", err);
+    }
+    try {
+      await migrateAgentVersionsToAgentStores(c.agentStores);
+    } catch (err) {
+      log.warn("migrate agent versions to agent stores failed", "err", err);
     }
     // The default agent's database is the home of the operator's daemon-wide
     // skill surface (the Builder's create/modify and the registry's legacy
