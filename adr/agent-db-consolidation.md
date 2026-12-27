@@ -5,7 +5,9 @@ loop code §2b, Builder loop step §2c, JS/Javy build path) · **Date:**
 2026-11-17 ·
 **Related:** `adr/agents-concept.md` (A3, A4, A8 — its Builder UI is extended
 by §2c, and its question table Q5/Q10/Q31),
-`adr/agent-boundary.md`, `adr/capability-grants.md`, `adr/coded-sub-agents.md`,
+`adr/agent-boundary.md`, `adr/capability-grants.md` (its store-over-file
+doctrine carries over; §7a keys its grants per agent and adds the
+daemon-written ID with fail-closed recognition), `adr/coded-sub-agents.md`,
 `adr/roles-design.md`, `adr/agent-processes.md` (its live/slice/cron modes
 are re-specified as loop code in §2b), `adr/wasm-agents.md` (its runner and
 blob model carry over; §2 supersedes its Go toolchain choice for loops) ·
@@ -101,9 +103,10 @@ its loop code freely, exactly as it writes generated tools: sandboxed, as
 store state (a loop's sandbox is the wasmrunner; the principle is the one
 generated tools already follow). What it cannot do is grant itself
 capabilities. A loop declares its capabilities the way `tools.capabilities`
-does — a declaration, never a grant; grants live in `nine.toml` and are the
-operator's. A loop version whose declaration exceeds the capabilities the
-agent holds requires operator approval before it runs at all.
+does — a declaration, never a grant; grants live in the daemon registry
+(§7a) and are the operator's. A loop
+version whose declaration exceeds the capabilities the agent holds requires
+operator approval before it runs at all.
 
 **Adoption — probation, then rollback.** A new or modified loop does not
 become the active loop on write. It runs under probation first, like a
@@ -224,7 +227,7 @@ database with provenance (builder path, author, source hash), capability
 declarations shown to the user for review against the §2 authoring rule,
 the host-ABI version the build targeted, and the §2 probation applied at the
 agent's first run. The compose flow makes the capability review explicit —
-the same review `nine.toml` grants would demand later happens at creation,
+the same review a runtime grant would demand later happens at creation,
 before anything runs, so an operator creating an agent has already seen and
 approved what its loop may do.
 
@@ -256,8 +259,10 @@ The operator's workspace — the bind-mounted, human-shared directory — is
 default. A per-agent capability decides workspace access: an agent can be
 granted the workspace (it reads and writes the shared directory) or denied it
 (a truly isolated agent, whose file system is only what its database holds).
-This is a capability grant like the existing tool grants, owned by the
-operator in `nine.toml`.
+This is a capability grant like the existing tool grants — operator-owned,
+held in the daemon registry (§7a), never in the agent database: workspace
+access is the operator's decision about this daemon, not a property that
+travels with the agent.
 
 ### 5 — Plugins are removed; shared tooling is MCP or CLI
 
@@ -313,11 +318,37 @@ A small registry database remains, always open, holding: the agent roster
 (agent id, name, path to its database, status), `session_index` for fan-out
 reads, `worker_tokens`, daemon configuration state, the daemon events of
 §6a (operator notifications, daemon lifecycle), and the per-outbox
-message-delivery cursors of §6. It holds no agent content: cursors, like
+message-delivery cursors of §6, and the per-agent capability grants of §7a.
+It holds no agent content: grants, cursors, like
 `session_index` and `worker_tokens`, are coordination state, not content —
 and daemon events are about the daemon and the operator, not about any
 agent. Cross-agent queries and delivery resolve through the registry into
 per-agent databases, opened under the existing LRU pool.
+
+### 7a — Grants live in the registry, keyed by agent ID; fail closed
+
+Grants are operator decisions about *this daemon*, so they live in the
+daemon registry, keyed by agent ID — not in `nine.toml` and not in the agent
+database. This is the per-agent form of what `adr/capability-grants.md`
+already implemented daemon-wide: the file declares a baseline, the store
+holds what is in force, and an approval installs on the running daemon.
+`nine.toml` keeps resource configuration and the boot baseline that is
+reconciled into the registry; runtime approvals, reviews and removals act on
+the registry directly, with no file edit and no restart.
+
+To recognize its agents, the daemon **writes its agent ID into the agent
+database** at creation, and every grant row in the registry is keyed by that
+ID. The rule is fail closed: an agent database whose ID is missing, or
+whose ID the registry does not know, gets **no grants by default** — only
+the safe built-ins apply; nothing operator-granted runs until the operator
+grants to the recognized ID. Losing the ID in an agent database therefore
+means losing the agent's grants, never the boundary: the agent cannot
+regain reach by rewriting its own file, because reach was never in the file.
+
+Grants do not travel with an exported agent. An imported database arrives
+with its old ID or none; this daemon does not recognize it, so it starts
+with no grants and the operator grants what they choose after the §8
+review. Portability (§1) and trust (§8) stay separate decisions on purpose.
 
 ### 8 — Workspace boundary and import trust
 
@@ -326,8 +357,10 @@ agent database, reachable only through the §4 capability — an agent's file
 system is its database plus whatever of the workspace it was granted; (b)
 importing an agent database imports code — skills, tool source and wasm blobs
 that will execute. The import path validates every blob (sha256, size) against
-its recorded hash, and imported capabilities land in the same operator-grant
-review (`nine.toml`) that generated tools get today. Nothing executes on
+its recorded hash. Grants do not come with the file (§7a): an imported
+agent is unrecognized, so it starts with no grants and the operator grants
+what they choose in the runtime review `adr/capability-grants.md`
+established. Nothing executes on
 import; execution — including the agent's loop module (§2) — is gated by the
 operator's grants, and running an imported agent is an explicit operator act.
 
@@ -362,3 +395,7 @@ operator's grants, and running an imported agent is an explicit operator act.
 - The host ABI grows scheduling primitives (`wake_at`, `yield`, schedule
   declaration, §2b): every loop declares against them, so they are designed
   once.
+- Grants are registry state keyed by agent ID (§7a): no grant edit needs a
+  restart, grants never travel with an exported agent, and an agent whose
+  ID is lost loses its grants — not the boundary. Portability and trust are
+  separate decisions.
