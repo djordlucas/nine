@@ -332,24 +332,25 @@ held in the daemon registry (§7a), never in the agent database: workspace
 access is the operator's decision about this daemon, not a property that
 travels with the agent.
 
-### 5 — Plugins are removed; shared tooling is MCP or CLI
+### 5 — Plugins are removed; shared tooling is MCP
 
 The plugin process model — operator-supplied processes discovered at boot
 (`[plugins] user_dir`, `[[mcp.server]]`) — is removed. Shared daemon-side
-tooling takes two forms only:
+tooling takes **one form only**:
 
-- **MCP servers**, configured by the operator, connected over the daemon;
-- **CLI tools**, granted as capabilities to agents.
+- **MCP servers**, configured by the operator, connected over the daemon.
 
+Direct command execution stays what it already was: the `shell` built-in,
+capability-gated as a tool grant — not a shared-tooling form of its own.
 What is removed is the **plugin** lifecycle: discovery, installation,
 health, restart and live tool registration. Processes do not disappear
 entirely — an MCP server over stdio is a process the daemon spawns and
 supervises — but it is operator configuration, not a discovered plugin:
 nothing to scan a directory for, install at runtime, or reload. Anything a
-plugin did today is one of the two forms. Plugin code that must execute is
-extracted to the workspace (or another operator-named directory) and run as
-one of the two forms. The existing A7 runtime-install flow is superseded by
-this simplification.
+plugin did today is an MCP server or the `shell` built-in. Plugin code that
+must execute is extracted to the workspace (or another operator-named
+directory) and exposed as one of them. The existing A7 runtime-install flow
+is superseded by this simplification.
 
 ### 6 — Messages, boards and sessions are agent-owned; the daemon delivers
 
@@ -470,7 +471,7 @@ operator's grants, and running an imported agent is an explicit operator act.
   database carries its own schema version alongside the registry's.
 - Removing plugins deletes a whole lifecycle — process discovery, health,
   restart, live tool registration — in exchange for configuration-only MCP
-  servers and capability-gated CLI tools.
+  servers (§5) and the existing `shell` built-in.
 - A rejected workspace grant is the isolation story: an agent with no
   workspace and no messages is bounded by exactly one file.
 - Agent-owned schedules fire only while the agent's store is open: the daemon
