@@ -398,6 +398,7 @@ export interface CapabilityGrantInfo {
   capability: string;
   params?: string;
   request_id?: string;
+  agent_id?: string;
   created_at: string;
 }
 

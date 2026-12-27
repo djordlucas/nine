@@ -45,6 +45,10 @@ nine grants approve <id>         Settle a requested capability — recorded only
                                  confers nothing (no sandbox tier exists any more)
 nine grants deny <id>            Refuse it; nothing is granted
 nine grants revoke <grant-id>    Withdraw a recorded grant
+nine grants workspace grant <id> Give one agent access to the workspace
+nine grants workspace deny <id>  Isolate one agent from the workspace
+nine grants workspace revoke <id>Undo your workspace grant or deny — the baseline
+                                 (shared by default) applies again
 
 nine workflows                   List workflows (active and recent)
 nine workflow stop <id>          Cancel an ongoing workflow
@@ -201,6 +205,17 @@ When a plugin needs a capability it does not hold, the agent can call
 ./nine grants approve <id>        # confer it
 ./nine grants deny <id>
 ./nine grants revoke <grant-id>   # withdraw one you approved earlier
+```
+
+Workspace access is a per-agent capability ([agent-db-consolidation.md](../adr/agent-db-consolidation.md)
+§4): shared by default for agents created on this daemon, nothing for an
+imported one until you grant it, and a denied agent's sessions are built
+without the workspace entirely — their file system is their database.
+
+```bash
+./nine grants workspace deny agent_…    # isolate one agent from the workspace
+./nine grants workspace grant agent_…  # grant it (an import starts without)
+./nine grants workspace revoke agent_…  # undo your decision; the baseline applies
 ```
 
 The listing names each grant's source — `config` (from `nine.toml`) or `approved`

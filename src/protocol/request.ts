@@ -82,7 +82,7 @@ export interface WorkflowFailReq extends Request { id: string; all: boolean }
 export interface ListNotificationsReq extends Request { all: boolean }
 export interface PluginCallReq extends Request { tool: string; args: unknown }
 export interface HumanAnswerReq extends Request { agentID: string; requestID: string; answer: string }
-export interface GrantsDecideReq extends Request { id: string; action: string }
+export interface GrantsDecideReq extends Request { id: string; action: string; agentID?: string }
 export interface GoalCreateReq extends Request { description: string; parentID: string; schedule: string }
 export interface GoalDeleteReq extends Request { id: string }
 export interface BackupReq extends Request { workspace: boolean }
@@ -229,7 +229,7 @@ export function decodeRequest(m: Msg): Request {
     case TypeHumanInputAnswer:
       return req<HumanAnswerReq>(m.type, { agentID: m.agent_id ?? "", requestID: m.request_id ?? "", answer: m.answer ?? "" });
     case TypeGrantsDecide:
-      return req<GrantsDecideReq>(m.type, { id: m.request_id ?? "", action: m.text ?? "" });
+      return req<GrantsDecideReq>(m.type, { id: m.request_id ?? "", action: m.text ?? "", agentID: m.agent_id ?? "" });
     case TypeGoalCreate:
       return req<GoalCreateReq>(m.type, { description: m.text ?? "", parentID: m.id ?? "", schedule: m.schedule ?? "" });
     case TypeGoalDelete:

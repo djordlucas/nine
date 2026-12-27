@@ -3,8 +3,9 @@ import path from "node:path";
 import { DBEntry, type DBFile } from "../backup/backup.js";
 import { log } from "../util/logger.js";
 import { provisionNewAgentDatabase, recordAgentVersionBestEffort } from "./agent_identity.js";
+import { writeWorkspaceBaseline } from "./agent_workspace.js";
 import { AgentStores, DefaultAgentID, type SessionIndexEntry } from "../memory/agent_stores.js";
-import type { Agent as MemoryAgent, AgentPatch, AgentVersion } from "../memory/agents.js";
+import { AgentActive, type Agent as MemoryAgent, AgentPatch, AgentVersion } from "../memory/agents.js";
 import type { BoardTask, BoardTaskPatch } from "../memory/board.js";
 import type { Store as MemoryStore } from "../memory/db.js";
 import type { SessionEvent } from "../memory/events.js";
@@ -258,11 +259,19 @@ export class agentStoreRouter {
   agentCreate(n: string, ro: string, sk: string, sm: string, re: string, ctx: string): MemoryAgent {
     const a = this.mgr.registry().agentCreate(n, ro, sk, sm, re, ctx);
     provisionNewAgentDatabase(this.mgr, a.id, a.version);
+    // A native agent's workspace baseline (§4: shared by default); a staged
+    // import gets none (§8: the operator grants what they choose).
+    if (a.status === AgentActive) {
+      writeWorkspaceBaseline(this.mgr.registry(), a.id);
+    }
     return a;
   }
   agentCreateWithStatus(n: string, ro: string, sk: string, sm: string, re: string, ctx: string, st: string): MemoryAgent {
     const a = this.mgr.registry().agentCreateWithStatus(n, ro, sk, sm, re, ctx, st);
     provisionNewAgentDatabase(this.mgr, a.id, a.version);
+    if (a.status === AgentActive) {
+      writeWorkspaceBaseline(this.mgr.registry(), a.id);
+    }
     return a;
   }
   agentUpdate(id: string, p: AgentPatch): [MemoryAgent | null, boolean] {

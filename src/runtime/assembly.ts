@@ -49,6 +49,7 @@ import { modelProcesses } from "./process_control.js";
 import { seedSkills, seedUserSkills } from "./skills_seed.js";
 import { migrateSkillsToAgentStores } from "./skills_agent_migration.js";
 import { migrateBoardsToAgentStores } from "./board_agent_migration.js";
+import { migrateWorkspaceBaselines, workspaceAccessFor } from "./agent_workspace.js";
 import { migrateAgentVersionsToAgentStores, reconcileAgentIdentities } from "./agent_identity.js";
 import { newStandingRunner, type StandingRunner } from "./standing_tools.js";
 import { newStores, SQLCheckpointStore } from "./store.js";
@@ -520,6 +521,13 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
     } catch (err) {
       log.warn("migrate boards to agent stores failed", "err", err);
     }
+    // Pre-existing recognized agents get the workspace baseline (§4: shared
+    // by default); imports keep nothing until the operator grants (§8).
+    try {
+      await migrateWorkspaceBaselines(c.agentStores);
+    } catch (err) {
+      log.warn("migrate workspace baselines failed", "err", err);
+    }
     // The default agent's database is the home of the operator's daemon-wide
     // skill surface (the Builder's create/modify and the registry's legacy
     // fallback): open it eagerly so those reads and writes resolve
@@ -578,6 +586,9 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
         return c.store;
       }
     });
+    // Workspace access is a per-agent capability (§4): a denied agent's loop
+    // is built without the workspace, so its file system is its database.
+    builder.setWorkspaceAccess((sessionID: string): boolean => workspaceAccessFor(c.agentStores!, sessionID));
   } else {
     daemon.configureMemory(c.store);
     builder.setAgentMemory(() => c.store);
