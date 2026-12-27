@@ -3,7 +3,7 @@
 **Status:** **Proposed** (revised 2026-12-26: custom-loop rules §2, modes as
 loop code §2b, Builder loop step §2c, JS/Javy build path; grants as registry
 state §7a with Builder grants surface §2d; loop-management skills and
-context §2e) · **Date:**
+context §2e; sub-agents contained in the parent's database §6b) · **Date:**
 2026-11-17 ·
 **Related:** `adr/agents-concept.md` (A3, A4, A8 — its Builder UI is extended
 by §2c's loop step and §2d's grants surface, and its question table
@@ -380,6 +380,31 @@ the daemon registry. This amends the single daemon-wide `session_events`/
 through the registry which agent database holds the events it wants, and the
 daemon routes wake paths (`Daemon.WakeAgent`) per agent.
 
+### 6b — Sub-agents are contained in the parent's database
+
+A sub-agent — a delegation under a leaf role per `adr/coded-sub-agents.md`,
+or a spawned worker — is **not** an agent in the §1 sense: it gets no
+database file of its own, no roster entry in the registry, and no loop
+blob of its own. Everything a sub-agent produces is stored in its **parent
+agent's database**: its child session in the parent's session journal, its
+task and board events among the parent's events (§6a), and its board
+claims on the parent's board tables (§6). The registry's `worker_tokens`
+remain what they are — coordination state for wake paths, never content.
+Exporting the parent therefore exports its sub-agents' history with it,
+and deleting the parent deletes them; a sub-agent has no export identity
+of its own.
+
+The loop question answers itself under this rule: a sub-agent runs **under
+the parent's runtime** — the delegation is driven by the parent's loop blob
+and the wasmrunner host it already runs on, with its leaf role deciding
+which capabilities it may reach (`adr/roles-design.md`). A sub-agent
+therefore has no loop of its own to author, adopt or share: §2's
+custom-loop rules apply to agents, not to delegations. If a delegation ever
+needs a different loop, it becomes an agent — a new database, a roster
+entry, its own blob under §2's probation — and coordinates with its
+origin through messages or the workspace (§6, §4), not through the
+parent's board.
+
 ### 7 — The daemon registry stays minimal
 
 A small registry database remains, always open, holding: the agent roster
@@ -453,6 +478,9 @@ operator's grants, and running an imported agent is an explicit operator act.
   missed fires per its own catch-up rule, not lose them.
 - Delivery is at-least-once by construction: receivers dedupe, senders do not
   need to confirm.
+- Sub-agents are contained in the parent's database (§6b): no file, roster
+  entry or loop of their own — they run under the parent's runtime and its
+  roles, and travel inside the parent's export.
 - The agent-facing modes lose their daemon vocabulary: `pursue` and
   `reflect` collapse from daemon built-ins into loop variants (§2b), and
   `[[process]]` shrinks to daemon resource caps and `authoritative`, with
