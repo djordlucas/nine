@@ -27,6 +27,8 @@ import path from "node:path";
 
 import type { Dispatcher } from "../agent/dispatcher.js";
 import { BoardQueued, BoardRunning, type BoardTaskPatch } from "../memory/board.js";
+import type { AgentStores } from "../memory/agent_stores.js";
+import type { Store as MemoryStore } from "../memory/db.js";
 import type { SessionEvent } from "../memory/events.js";
 import * as protocol from "../protocol/index.js";
 import { socketSafe, StopGrace } from "../proc/proc.js";
@@ -267,37 +269,65 @@ async function pidLooksLikeWorker(pid: number): Promise<boolean> {
 // queued, clearing the claim (adr/agent-processes.md §5: a crashed worker never
 // strands a task as running forever). Tasks claimed by anyone else are
 // untouched. daemon.ts calls `await requeueOrphanClaims(this, await sweepWorkerPids(this))`.
+// boardStoresForRequeue collects every board a boot requeue must sweep: the
+// registry's legacy rows plus every agent database on disk (§6: boards are
+// agent-owned, so orphaned claims sit in whichever agent's board claimed
+// them). Opening them all is a boot-time cost the requeue already pays in
+// pid sweeps.
+async function boardStoresForRequeue(d: Daemon): Promise<MemoryStore[]> {
+  const out: MemoryStore[] = [];
+  if (d.registry != null) {
+    out.push(d.registry);
+  }
+  const backend = d.store as unknown as { agentStores?: () => AgentStores } | null;
+  if (backend != null && typeof backend.agentStores === "function") {
+    const mgr = backend.agentStores();
+    const ids = (await mgr.agentIDs()) ?? [];
+    for (const id of ids) {
+      try {
+        out.push(await mgr.agentStore(id));
+      } catch (err) {
+        log.warn("requeue orphan claims: open agent board", "agent", id, "err", errMsg(err));
+      }
+    }
+  }
+  return out;
+}
+
 export async function requeueOrphanClaims(d: Daemon, orphanIDs: string[] | null): Promise<void> {
   const registry = d.registry;
   if (registry == null || orphanIDs == null || orphanIDs.length === 0) {
     return;
   }
   const dead = new Set(orphanIDs);
+  const stores = await boardStoresForRequeue(d);
   // Page through all running tasks; a single capped list could miss claims.
-  for (let offset = 0; ; offset += 1000) {
-    let tasks;
-    try {
-      tasks = registry.boardTaskList(BoardRunning, 1000, offset) ?? [];
-    } catch (err) {
-      log.warn("requeue orphan claims: list running tasks", "err", errMsg(err));
-      return;
-    }
-    for (const t of tasks) {
-      if (t.claimed_by == null || t.claimed_by === "" || !dead.has(t.claimed_by)) {
-        continue;
-      }
-      const queued = BoardQueued;
-      const clear = "";
+  for (const store of stores) {
+    for (let offset = 0; ; offset += 1000) {
+      let tasks;
       try {
-        registry.boardTaskUpdate(t.id, { status: queued, claimed: clear } satisfies BoardTaskPatch);
+        tasks = store.boardTaskList(BoardRunning, 1000, offset) ?? [];
       } catch (err) {
-        log.warn("requeue orphan claim", "task", t.id, "err", errMsg(err));
-        continue;
+        log.warn("requeue orphan claims: list running tasks", "err", errMsg(err));
+        break;
       }
-      log.info("requeued board task claimed by dead agent-worker", "task", t.id, "claimed_by", t.claimed_by);
-    }
-    if (tasks.length < 1000) {
-      return;
+      for (const t of tasks) {
+        if (t.claimed_by == null || t.claimed_by === "" || !dead.has(t.claimed_by)) {
+          continue;
+        }
+        const queued = BoardQueued;
+        const clear = "";
+        try {
+          store.boardTaskUpdate(t.id, { status: queued, claimed: clear } satisfies BoardTaskPatch);
+        } catch (err) {
+          log.warn("requeue orphan claim", "task", t.id, "err", errMsg(err));
+          continue;
+        }
+        log.info("requeued board task claimed by dead agent-worker", "task", t.id, "claimed_by", t.claimed_by);
+      }
+      if (tasks.length < 1000) {
+        break;
+      }
     }
   }
 }

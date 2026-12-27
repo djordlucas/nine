@@ -180,6 +180,10 @@ export class StandingRunner {
   // so with the per-agent layout the runner must not read them from the
   // registry.
   goalLookup: ((id: string) => Goal | null) | null = null;
+  // boardStoreFor resolves the board one session claims from: the database of
+  // the agent the session runs from (adr/agent-db-consolidation.md §6). Null
+  // claims from this.store (the single-store layout).
+  boardStoreFor: ((sessionID: string) => Store | null) | null = null;
 
   constructor(store: Store, minDelayMs: number, workers: number) {
     this.store = store;
@@ -215,6 +219,15 @@ export class StandingRunner {
   setBoard(b: boardControl | null): void {
     if (this != null) {
       this.board = b;
+    }
+  }
+
+  // setBoardStoreResolver routes boardworker claims to the per-agent layout:
+  // a worker claims only from its own agent's board (§6). Null keeps the
+  // single-store behavior.
+  setBoardStoreResolver(f: (sessionID: string) => Store | null): void {
+    if (this != null) {
+      this.boardStoreFor = f;
     }
   }
 
@@ -506,6 +519,9 @@ export class StandingRunner {
 // type is complete inside this file too; the sibling files merge the same
 // signatures via `declare module "./standing_tools.js"`.
 export interface StandingRunner {
+  // boardStoreFor resolves a boardworker's claim to its agent's board (§6);
+  // null is the single-store layout.
+  boardStoreFor: ((sessionID: string) => Store | null) | null;
   // process_live.ts
   setSessions(s: ProcessSessions | null): void;
   tickLive(signal: AbortSignal | undefined): Promise<void>;

@@ -1,6 +1,6 @@
 # The board
 
-The board is Nine's shared work queue: one **orchestrator** session plans and posts **tasks**, and **worker** sessions claim them, do the tool calls under their role, and write results back. It lives in the store (`board_tasks` table), so it survives restarts and every session can read it. Design record: [adr/orchestrator-board.md](../adr/orchestrator-board.md).
+Boards are per agent: a board and its tasks live in the owning agent's database (`board_tasks` table), one **orchestrator** session plans and posts **tasks**, and that agent's own **worker** sessions claim them, do the tool calls under their role, and write results back ([agent-db-consolidation.md](../adr/agent-db-consolidation.md) §6). There is no daemon-wide board; cross-agent work goes through messages or the workspace, and an operator post names the agent whose board it targets. Design record: [adr/orchestrator-board.md](../adr/orchestrator-board.md).
 
 ## The pieces
 
@@ -34,6 +34,6 @@ REST under the same auth as everything else: `GET/POST /api/v1/board`, `GET/PATC
 
 ## Limits
 
-- One board per store; results are text. Queued tasks are claimed highest-`priority` first (0–10, set on `board_post` or operator edit), FIFO within a priority.
+- One board per agent; results are text. Queued tasks are claimed highest-`priority` first (0–10, set on `board_post` or operator edit), FIFO within a priority. The operator's list merges every agent's board; a store not currently open is picked up once it opens.
 - Delivery to a mid-turn poster is retried at its next `turn_end`; a gone poster gets the human feed. The board is the durable record.
 - `[board] max_queued` (default 100) caps one poster's open tasks ([configuration.md](configuration.md)).

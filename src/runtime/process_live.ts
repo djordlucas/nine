@@ -490,17 +490,23 @@ export class liveHandler implements ProcessHandler {
         // runs its spec; with nothing queued the tick is skipped
         // (adr/orchestrator-board.md §5 P3).
         if (t.kind === "clock" && lp.row.tool === "boardworker") {
+          // A boardworker claims from its own agent's board (§6): the session
+          // the worker runs from resolves the database; the single store is
+          // the pre-agents layout.
+          const sessionID = lp.row.session_id ?? "";
+          const bst = this.r.boardStoreFor != null ? this.r.boardStoreFor(sessionID) : null;
+          const claimStore = (bst ?? this.r.store) as typeof this.r.store;
           let task: BoardTask | null = null;
           let ok = false;
           try {
-            [task, ok] = this.r.store.boardTaskNextQueued();
+            [task, ok] = claimStore.boardTaskNextQueued();
           } catch {
             ok = false;
           }
           if (task == null || !ok) continue;
           let claimed: BoardTask | null = null;
           try {
-            [claimed, ok] = this.r.store.boardTaskClaim(task.id, lp.row.session_id ?? "");
+            [claimed, ok] = claimStore.boardTaskClaim(task.id, sessionID);
           } catch {
             ok = false;
           }

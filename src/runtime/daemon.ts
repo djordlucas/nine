@@ -264,6 +264,10 @@ export interface queryBackend {
   // Board operator CRUD backs the board_* wire verbs
   // (adr/orchestrator-board.md §2.6).
   boardTaskCreate(title: string, spec: string, postedBy: string, source: string, role: string, priority: number, depth: number): BoardTask;
+  // boardTaskCreateFor posts to a named agent's board (§6: boards are
+  // agent-owned), opening its database; optional because a single-store layout
+  // has only the one board. The unnamed create posts to the default agent's.
+  boardTaskCreateFor?(agentID: string, title: string, spec: string, postedBy: string, source: string, role: string, priority: number, depth: number): Promise<BoardTask>;
   boardTaskList(status: string, limit: number, offset: number): BoardTask[] | null;
   boardTaskGet(id: string): [BoardTask, boolean];
   boardTaskUpdate(id: string, p: BoardTaskPatch): [BoardTask, boolean];
@@ -939,7 +943,7 @@ export class Daemon {
       }
       case protocol.TypeBoardCreate: {
         const r = req as protocol.BoardCreateReq;
-        handleBoardCreate(this, enc, r.title, r.spec, r.role, r.priority, r.postedBy);
+        await handleBoardCreate(this, enc, r.title, r.spec, r.role, r.priority, r.postedBy, r.agentID ?? "");
         return;
       }
       case protocol.TypeBoardUpdate: {
