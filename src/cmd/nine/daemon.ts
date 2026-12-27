@@ -294,6 +294,7 @@ export async function runDaemon(): Promise<void> {
       database: processDB,
       jobMinDelayMs: cfg.plugins.job_min_delay_ms,
       jobWorkers: cfg.plugins.job_workers,
+      skillsUserDir: cfg.skills.user_dir,
     });
     const daemon = asm.daemon;
     const identity = llmIdentity(cfg);

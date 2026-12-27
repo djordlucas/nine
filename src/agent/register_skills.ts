@@ -60,7 +60,9 @@ export const skillToolDefs: llm.ToolDef[] = [
  *
  * allow, when non-null, scopes the read side (list/search/read) to those skill
  * names — a session run from a stored agent sees only the agent's skills
- * (adr/agents-concept.md A3). Writes stay daemon-wide: one store, two scopes.
+ * (adr/agents-concept.md A3). Writes are agent-scoped
+ * (adr/agent-db-consolidation.md §3): the store is the session's agent
+ * database, so a skill_write lands in that agent's database and no other's.
  */
 export function registerSkillTools(d: Dispatcher, store: Store, embedder: Embedder | null, allow: string[] | null): void {
   let allowSet: Set<string> | null = null;

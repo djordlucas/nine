@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { DBEntry, type DBFile } from "../backup/backup.js";
-import { AgentStores, type SessionIndexEntry } from "../memory/agent_stores.js";
+import { AgentStores, DefaultAgentID, type SessionIndexEntry } from "../memory/agent_stores.js";
 import type { Agent as MemoryAgent, AgentPatch, AgentVersion } from "../memory/agents.js";
 import type { BoardTask, BoardTaskPatch } from "../memory/board.js";
 import type { Store as MemoryStore } from "../memory/db.js";
@@ -16,9 +16,10 @@ import type { UserNotification } from "../memory/user_notifications.js";
 import type { Workflow } from "../workflow/workflow.js";
 
 // agentStoreRouter routes the daemon's store surface over the per-agent layout
-// (adr/agents-concept.md A4, Q31): cross-agent state (processes, board, agent
-// definitions, skills catalog, session index) lives in the registry db; each
-// agent's own state lives in its own db, opened lazily by the manager
+// (adr/agents-concept.md A4, adr/agent-db-consolidation.md §1/§3): cross-agent
+// coordination state (processes, board, agent definitions, session index)
+// lives in the registry db; each agent's own state — including its skills —
+// lives in its own db, opened lazily by the manager
 // (LRU-capped, Q35). The router implements queryBackend (plus the kv and
 // conversation interfaces the handlers type-assert) by delegating to the right
 // store per call: session-scoped calls route through the session index,
@@ -108,19 +109,58 @@ export class agentStoreRouter {
     }
   }
 
-  // --- registry-scoped: delegate ---
+  // --- skills: agent-scoped (adr/agent-db-consolidation.md §3) ---
+  //
+  // Each agent database holds its own skills: provisioned (built-ins, the
+  // operator's [skills].user_dir files) on first open, owned (skill_write) by
+  // the agent afterwards. The registry's rows are the pre-agents legacy copy
+  // — still seeded at boot as the operator catalog's fallback, but no longer
+  // the home of anything a session reads or writes.
 
   skillList(): Skill[] {
-    return this.mgr.registry().skillList();
+    const seen = new Set<string>();
+    const out: Skill[] = [];
+    for (const st of this.eachOpenStore()) {
+      for (const sk of st.skillList() ?? []) {
+        if (!seen.has(sk.name)) {
+          seen.add(sk.name);
+          out.push(sk);
+        }
+      }
+    }
+    for (const sk of this.mgr.registry().skillList() ?? []) {
+      if (!seen.has(sk.name)) {
+        seen.add(sk.name);
+        out.push(sk);
+      }
+    }
+    out.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    return out;
   }
   skillGet(n: string): [Skill, boolean] {
+    for (const st of this.eachOpenStore()) {
+      const [sk, found] = st.skillGet(n);
+      if (found) {
+        return [sk, true];
+      }
+    }
     return this.mgr.registry().skillGet(n);
   }
+  // Operator writes (the Builder's skill_create/skill_modify verbs) provision
+  // the default agent's database — the home of root sessions and of the
+  // daemon-wide operator surface. Per-agent assignment is the Builder grants
+  // view's surface (§2d) and lands with it.
   skillUpsert(sk: Skill): void {
-    this.mgr.registry().skillUpsert(sk);
+    this.operatorSkillStore().skillUpsert(sk);
   }
   skillDelete(n: string): void {
-    this.mgr.registry().skillDelete(n);
+    this.operatorSkillStore().skillDelete(n);
+  }
+  // operatorSkillStore is the default agent's store when open (assemble opens
+  // it at boot), else the registry — the pre-agents home of operator writes.
+  private operatorSkillStore(): MemoryStore {
+    const st = this.openStores.get(DefaultAgentID) ?? this.mgr.openStoreMap().get(DefaultAgentID);
+    return st ?? this.mgr.registry();
   }
 
   // kvWriter is the store's key-value write; operator memory_set/memory_delete

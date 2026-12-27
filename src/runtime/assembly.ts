@@ -19,7 +19,7 @@ import type { WorkspaceBackend } from "../agent/workspace.js";
 import type { CapabilityRequester } from "../agent/register_subagents.js";
 import type { SQLReader } from "../agent/register_sql.js";
 import type { Store as MemoryStore } from "../memory/db.js";
-import { type AgentStores } from "../memory/agent_stores.js";
+import { DefaultAgentID, type AgentStores } from "../memory/agent_stores.js";
 import { migrateToAgentStores } from "../memory/migrate_agents.js";
 import { newID } from "../memory/workflows.js";
 import { type BoardConfig, type BudgetConfig, budgetOrDefault, maxQueuedOrDefault, type NotificationSinkConfig } from "../config/config.js";
@@ -46,7 +46,8 @@ import type { HITL } from "./hitl.js";
 import type { JobWaiters } from "./job_waiters.js";
 import { type ProcessToolCaller } from "./liveprog.js";
 import { modelProcesses } from "./process_control.js";
-import { seedSkills } from "./skills_seed.js";
+import { seedSkills, seedUserSkills } from "./skills_seed.js";
+import { migrateSkillsToAgentStores } from "./skills_agent_migration.js";
 import { newStandingRunner, type StandingRunner } from "./standing_tools.js";
 import { newStores, SQLCheckpointStore } from "./store.js";
 import { newSupervisor, type Reactions, type Supervisor, type SupervisorStore } from "./supervisor.js";
@@ -230,6 +231,10 @@ export interface AssemblyConfig {
   // the eval harness passes a wrapper that forces a case's declared role. The
   // argument is the builder's own buildForRole.
   roleFactory?: ((f: LoopFactory) => LoopFactory) | null;
+  // SkillsUserDir is [skills].user_dir: the operator's skill files, provisioned
+  // into every agent database as they open (adr/agent-db-consolidation.md §3).
+  // "" (the eval harness's zero value) provisions no user skills.
+  skillsUserDir?: string;
 }
 
 // processToolCaller runs a standing tool's tick: Go builtins through the core
@@ -467,16 +472,40 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
   let router: agentStoreRouter | null = null;
   if (c.agentStores !== null) {
     router = newAgentStoreRouter(c.agentStores);
-    // Fresh agent dbs get the skills seed.
+    // Skills are agent-scoped (adr/agent-db-consolidation.md §3): every agent
+    // database is provisioned with the built-in skills and the operator's
+    // [skills].user_dir files on first open — provisioning, then ownership:
+    // what a session writes through skill_write lands in its agent's database
+    // and no other.
     c.agentStores.setOnOpen((st: MemoryStore) => {
       void seedSkills(st, c.embedder).catch((err) => {
         log.warn("seed skills into agent store", "err", err);
+      });
+      void seedUserSkills(st, c.embedder, c.skillsUserDir ?? "").catch((err) => {
+        log.warn("seed user skills into agent store", "err", err);
       });
     });
     try {
       await migrateToAgentStores(c.agentStores);
     } catch (err) {
       log.warn("migrate to per-agent stores failed", "err", err);
+    }
+    // The pre-agents skills rows move into every agent database, once — the
+    // registry copy stops being written afterwards.
+    try {
+      await migrateSkillsToAgentStores(c.agentStores);
+    } catch (err) {
+      log.warn("migrate skills to agent stores failed", "err", err);
+    }
+    // The default agent's database is the home of the operator's daemon-wide
+    // skill surface (the Builder's create/modify and the registry's legacy
+    // fallback): open it eagerly so those reads and writes resolve
+    // synchronously from the first request on.
+    try {
+      const def = await c.agentStores.agentStore(DefaultAgentID);
+      router.noteOpen(DefaultAgentID, def);
+    } catch (err) {
+      log.warn("open default agent store", "err", err);
     }
     // Session-scoped rows (checkpoints, names, notifications) route to
     // the session's agent db; the registry stays the fallback for ids the

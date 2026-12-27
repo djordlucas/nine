@@ -41,9 +41,17 @@ under `skills/roles/` and are embedded/seeded like any other built-in (R-SKILL.2
 
 | Source | Where it lives | Mutable at runtime? |
 |--------|----------------|---------------------|
-| **Built-in defaults** | embedded in the binary (`//go:embed *.md`); seeded into the store on **every** boot | **No** — read-only |
-| **User (operator-authored)** | `[skills].user_dir` on disk; seeded into the store on **every** boot | **No** — read-only to the agent |
-| **Agent-authored** | the `skills` table only | Yes — via `skill_write`/`skill_modify` |
+| **Built-in defaults** | embedded in the binary (`//go:embed *.md`); provisioned into each agent database on open, seeded into the registry catalog on **every** boot | **No** — read-only |
+| **User (operator-authored)** | `[skills].user_dir` on disk; provisioned into each agent database on open, seeded into the registry catalog on **every** boot | **No** — read-only to the agent |
+| **Agent-authored** | the `skills` table of the agent's own database | Yes — via `skill_write`/`skill_modify` |
+
+Skills are **agent-scoped** (adr/agent-db-consolidation.md §3): each agent database
+holds its own `skills` table — provisioned with the built-in and user skills when it
+opens, owned by the agent afterwards. The registry's copy is the operator catalog's
+fallback, not the home of anything a session reads or writes: a session's
+`skill_write` lands in its agent's database and no other's, and the operator's
+daemon-wide surface (the Builder's create/modify verbs) provisions the default
+agent's database. Same-named skills in two agents cannot collide.
 
 Both file-backed sources are immutable to the agent: `skill_write` **MUST** refuse to
 overwrite one and `skill_modify` **MUST** refuse to modify one. A runtime write would be
