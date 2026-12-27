@@ -2,7 +2,8 @@
 
 **Status:** **Proposed** (revised 2026-12-26: custom-loop rules §2, modes as
 loop code §2b, Builder loop step §2c, JS/Javy build path; grants as registry
-state §7a with Builder grants surface §2d) · **Date:**
+state §7a with Builder grants surface §2d; loop-management skills and
+context §2e) · **Date:**
 2026-11-17 ·
 **Related:** `adr/agents-concept.md` (A3, A4, A8 — its Builder UI is extended
 by §2c's loop step and §2d's grants surface, and its question table
@@ -265,6 +266,42 @@ file. The Builder gains a **grants view** per agent:
 The grants view reads the registry, never the agent database — it renders
 the operator's decisions about this daemon, not the agent's opinion of
 itself (declarations come from the agent file, and are labeled as such).
+
+### 2e — Skills and context for loop management
+
+A custom-loop feature is only as good as the model's ability to use it, so
+loop management ships with the two things that ability needs: skills that
+teach it, and context that keeps it current.
+
+**Loop-management skills, provisioned per agent.** The daemon provisions a
+small set of stock skills into every agent database (§3's
+provisioning-then-ownership): the **authoring rule** — free code, declare
+capabilities, never grant yourself; the **adoption path** — probation, what
+a failed run means, automatic rollback; the **request path** — the existing
+`capability_request` tool, when to use it instead of editing a declaration;
+the **scheduling declarations** of §2b — `wake_at`, `yield`, run-until-
+stopped; and **sharing** — how a loop travels with provenance and why the
+receiver's operator gates it. These skills are markdown like any other:
+the agent can read them, and its loop code is written against the same SDK
+the skills describe, so the documentation and the surface cannot drift.
+
+**A loop-state context block, every turn.** The host interface exposes the
+agent's loop state, and the SDK renders it into the turn's context: active
+loop version and provenance, probation state (in probation, passed, rolled
+back — with the failure reason), held grants beside current declarations,
+and ABI/tool availability. The model therefore knows what it is running on,
+what it may reach, and what is pending — without probing tools to find out.
+Context assembly is loop code (§2b), so the stock loop ships the reference
+rendering and a custom loop may restructure it, but the underlying state
+comes from the host: an agent's self-report of its own runtime is
+observable, not self-authored.
+
+**Failures as actionable observations.** Probation results, ABI mismatches
+and refused capability requests arrive as observations that say what to do
+next — rewrite the loop and re-enter probation, roll back, or file a
+request — not as silent errors. The §2 rules stay honest only if the model
+can see their verdicts; a rollback the model never learned about is a
+rerun of the same failure.
 
 ### 3 — Skills and generated tools are agent-scoped, shared through tooling
 
