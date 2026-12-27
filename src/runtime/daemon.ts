@@ -989,12 +989,12 @@ export class Daemon {
       }
       case protocol.TypeAgentImport: {
         const r = req as protocol.AgentImportReq;
-        handleAgentImport(this, enc, r.bundle);
+        await handleAgentImport(this, enc, r.bundle);
         return;
       }
       case protocol.TypeAgentApprove: {
         const r = req as protocol.AgentApproveReq;
-        handleAgentApprove(this, enc, r.id);
+        await handleAgentApprove(this, enc, r.id);
         return;
       }
 

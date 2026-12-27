@@ -10,13 +10,20 @@
 // unknown format rounds ModTime to the second and picks USTAR (no PAX), so
 // every entry is one 512-byte USTAR header + data padded to 512, and the
 // archive ends with two zero blocks.
+import { createHash } from "node:crypto";
+
 import { errorMessage } from "./db.js";
 import { nowText } from "./time.js";
 import type { Agent } from "./agents.js";
 
 export const AgentBundleFormat = "nine-agent";
-// AgentBundleVersion is the manifest schema version.
-export const AgentBundleVersion = 1;
+// AgentBundleVersion is the manifest schema version. Version 2 adds
+// db_sha256/db_size: the recorded hash and size of the agent.db entry,
+// validated at import (adr/agent-db-consolidation.md §8). Version 1 bundles
+// (no recorded hash) still parse.
+export const AgentBundleVersion = 2;
+// AgentBundleMaxVersion is the highest manifest version this build reads.
+const AgentBundleMaxVersion = 2;
 // AgentManifestFile is the manifest's name inside the tar.
 export const AgentManifestFile = "agent.json";
 // AgentDBFile is the agent's database inside the tar (phase 3+, Q6).
@@ -38,6 +45,11 @@ export interface AgentManifest {
   reflection?: unknown;
   source_agent_id?: string;
   source_version?: number;
+  // db_sha256/db_size record the agent.db entry's content hash (hex sha256)
+  // and byte size, so import validates what it loads (§8). Omitted by version 1
+  // bundles and by manifest-only exports.
+  db_sha256?: string;
+  db_size?: number;
   exported_at: string;
 }
 
@@ -234,6 +246,10 @@ export function agentBundleTarWithDB(a: Agent, db: Uint8Array | null): Uint8Arra
     source_version: a.version === 0 ? undefined : a.version, // omitempty
     exported_at: nowText(),
   };
+  if (db !== null && db.length > 0) {
+    manifest.db_sha256 = createHash("sha256").update(db).digest("hex");
+    manifest.db_size = db.length;
+  }
   // Go: `if manifest.Skills == nil { manifest.Skills = json.RawMessage("[]") }`.
   // Converting the string a.Skills to a RawMessage is never nil (even for ""),
   // so the default never fires; an empty skills string is dropped by omitempty
@@ -259,17 +275,39 @@ export function agentBundleTarWithDB(a: Agent, db: Uint8Array | null): Uint8Arra
 }
 
 // ParseAgentBundleTar reads a bundle tar and validates its manifest. It returns
-// the manifest; the caller decides what to do with it (phase 2: import creates a
-// staged agent from it).
+// the manifest; the caller decides what to do with it. Use
+// parseAgentBundleTarWithDB when the database bytes are wanted too.
 export function parseAgentBundleTar(data: Uint8Array): AgentManifest {
+  return parseAgentBundleTarWithDB(data).manifest;
+}
+
+// AgentBundle holds a parsed bundle: the validated manifest and the agent's
+// database bytes, null when the bundle is manifest-only.
+export interface AgentBundle {
+  manifest: AgentManifest;
+  db: Uint8Array | null;
+}
+
+// ParseAgentBundleTarWithDB reads a bundle tar and validates both of its
+// entries: the manifest, and — when present — the agent.db blob against the
+// hash and size the manifest records (adr/agent-db-consolidation.md §8:
+// importing a database imports code, so what loads must be what was exported).
+// A version 2+ bundle that carries agent.db without a recorded hash is
+// refused: an unverified blob never loads.
+export function parseAgentBundleTarWithDB(data: Uint8Array): AgentBundle {
   let off = 0;
   let pendingPath: string | null = null; // from a PAX 'x' "path" record or GNU 'L' longname
+  let manifest: AgentManifest | null = null;
+  let db: Uint8Array | null = null;
   for (;;) {
     // Go's tr.Next(): a clean end of stream (or a zero block) is io.EOF, which
     // the caller turns into "no agent.json in tar"; a partial block is
     // ErrUnexpectedEOF, wrapped as "agent bundle: …".
     if (off >= data.length) {
-      throw new Error(`agent bundle: no ${AgentManifestFile} in tar`);
+      if (manifest === null) {
+        throw new Error(`agent bundle: no ${AgentManifestFile} in tar`);
+      }
+      break;
     }
     if (off + blockSize > data.length) {
       throw new Error("agent bundle: unexpected EOF");
@@ -284,7 +322,10 @@ export function parseAgentBundleTar(data: Uint8Array): AgentManifest {
       }
     }
     if (zero) {
-      throw new Error(`agent bundle: no ${AgentManifestFile} in tar`); // io.EOF at the trailer
+      if (manifest === null) {
+        throw new Error(`agent bundle: no ${AgentManifestFile} in tar`); // io.EOF at the trailer
+      }
+      break;
     }
     const stored = parseNumericField(blk, 148, 8);
     let sum = 0;
@@ -320,9 +361,16 @@ export function parseAgentBundleTar(data: Uint8Array): AgentManifest {
     }
     const fname = pendingPath ?? name;
     pendingPath = null;
+    if (fname === AgentDBFile) {
+      // The agent's database: capture its bytes; import validates them against
+      // the manifest's recorded hash and size (§8).
+      db = readContent(data, contentOff, size);
+      off += padded;
+      continue;
+    }
     if (fname !== AgentManifestFile) {
-      // agent.db and anything else is data for the importer, not the manifest;
-      // skip its content (Go's tr.Next() skips it the same way).
+      // Anything else is data for the importer, not the manifest; skip its
+      // content (Go's tr.Next() skips it the same way).
       off += padded;
       continue;
     }
@@ -338,12 +386,33 @@ export function parseAgentBundleTar(data: Uint8Array): AgentManifest {
         `agent bundle: format ${JSON.stringify(m.format ?? "")}, want ${JSON.stringify(AgentBundleFormat)}`,
       );
     }
-    if ((m.version ?? 0) !== AgentBundleVersion) {
-      throw new Error(`agent bundle: version ${m.version ?? 0}, want ${AgentBundleVersion}`);
+    if ((m.version ?? 0) < 1 || (m.version ?? 0) > AgentBundleMaxVersion) {
+      throw new Error(`agent bundle: version ${m.version ?? 0}, want 1 through ${AgentBundleMaxVersion}`);
     }
     if ((m.name ?? "") === "") {
       throw new Error("agent bundle: manifest has no name");
     }
-    return m;
+    manifest = m;
+    off += padded;
   }
+  // §8: a bundle that carries a database must record its hash and size (version
+  // 2+), and the bytes must match — import loads what executes as the agent's
+  // state, so an unverified or altered blob never loads.
+  if (db !== null) {
+    const hash = manifest.db_sha256 ?? "";
+    const size = manifest.db_size ?? 0;
+    if (manifest.version >= 2 && hash === "") {
+      throw new Error("agent bundle: agent.db has no recorded hash (§8: unverified blob)");
+    }
+    if (hash !== "") {
+      const got = createHash("sha256").update(db).digest("hex");
+      if (got !== hash) {
+        throw new Error("agent bundle: agent.db hash mismatch");
+      }
+    }
+    if (size !== 0 && db.length !== size) {
+      throw new Error(`agent bundle: agent.db size ${db.length}, want ${size}`);
+    }
+  }
+  return { manifest, db };
 }

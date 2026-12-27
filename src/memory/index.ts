@@ -1,4 +1,5 @@
 export * from "./agent_bundle.js";
+export * from "./agent_identity.js";
 export * from "./agent_stores.js";
 export * from "./agents.js";
 export { inspectSnapshot, schemaVersion as backupSchemaVersion } from "./backup.js";

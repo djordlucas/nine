@@ -1,6 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { DBEntry, type DBFile } from "../backup/backup.js";
+import { log } from "../util/logger.js";
+import { provisionNewAgentDatabase, recordAgentVersionBestEffort } from "./agent_identity.js";
 import { AgentStores, DefaultAgentID, type SessionIndexEntry } from "../memory/agent_stores.js";
 import type { Agent as MemoryAgent, AgentPatch, AgentVersion } from "../memory/agents.js";
 import type { BoardTask, BoardTaskPatch } from "../memory/board.js";
@@ -193,18 +195,50 @@ export class agentStoreRouter {
     return this.mgr.registry().agentGet(id);
   }
   agentCreate(n: string, ro: string, sk: string, sm: string, re: string, ctx: string): MemoryAgent {
-    return this.mgr.registry().agentCreate(n, ro, sk, sm, re, ctx);
+    const a = this.mgr.registry().agentCreate(n, ro, sk, sm, re, ctx);
+    provisionNewAgentDatabase(this.mgr, a.id, a.version);
+    return a;
   }
   agentCreateWithStatus(n: string, ro: string, sk: string, sm: string, re: string, ctx: string, st: string): MemoryAgent {
-    return this.mgr.registry().agentCreateWithStatus(n, ro, sk, sm, re, ctx, st);
+    const a = this.mgr.registry().agentCreateWithStatus(n, ro, sk, sm, re, ctx, st);
+    provisionNewAgentDatabase(this.mgr, a.id, a.version);
+    return a;
   }
   agentUpdate(id: string, p: AgentPatch): [MemoryAgent | null, boolean] {
-    return this.mgr.registry().agentUpdate(id, p);
+    const [a, ok] = this.mgr.registry().agentUpdate(id, p);
+    if (ok && a !== null) {
+      recordAgentVersionBestEffort(this.mgr, a.id, a.version);
+    }
+    return [a, ok];
   }
   agentDelete(id: string): boolean {
-    return this.mgr.registry().agentDelete(id);
+    const ok = this.mgr.registry().agentDelete(id);
+    if (ok) {
+      // Deleting an agent is deleting its file (§1) — unless sessions still
+      // run from it: their history stays until they are gone too.
+      const sessions = this.mgr.registry().sessionIndexList() ?? [];
+      const live = sessions.some((e) => e.agentID === id);
+      if (live) {
+        log.warn("agent database kept: sessions still reference it", "agent", id);
+      } else {
+        void this.mgr.removeAgentDB(id).catch((err: unknown) => {
+          log.warn("remove agent database", "agent", id, "err", err);
+        });
+      }
+    }
+    return ok;
   }
+  // An agent's version history lives in its own database (§1), so it travels
+  // with an export; the registry's copy is the transition fallback for a
+  // store that is not open.
   agentVersions(id: string): AgentVersion[] | null {
+    const st = this.openStores.get(id) ?? this.mgr.openStoreMap().get(id);
+    if (st !== undefined) {
+      const vs = (st as MemoryStore).agentVersions(id);
+      if (vs !== null && vs.length > 0) {
+        return vs;
+      }
+    }
     return this.mgr.registry().agentVersions(id);
   }
   agentApprove(id: string): [MemoryAgent | null, boolean] {

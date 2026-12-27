@@ -1,19 +1,22 @@
 // Ported from internal/runtime/handlers_agents.go.
 //
-// Stored agent definitions over the wire (adr/agents-concept.md A5, phase 1):
+// Stored agent definitions over the wire (adr/agents-concept.md A5):
 // the agent_* verbs compose, read, change and remove an agent definition in the
-// daemon's store, and agent_run starts a conversation from one. Per-agent
-// scoping of the definition's parts lands in phase 2 (A3); phase 3 (A4) moves
-// the rows into per-agent databases.
+// daemon's store, and agent_run starts a conversation from one. The agent's
+// database is the agent (adr/agent-db-consolidation.md §1): agent_export
+// snapshots it into the bundle, agent_import loads it staged and hash-verified
+// (§8), and agent_approve adopts it (§7a).
 //
 // Go methods on *Daemon are ported as exported functions taking the daemon as
 // their first argument — the shape daemon.ts's dispatch calls them in:
 // handleAgentList(d, enc), await handleAgentRun(d, enc, id, interactive), etc.
 
 import { Buffer } from "node:buffer";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 
-import { agentBundleTarWithDB, parseAgentBundleTar, type AgentManifest } from "../memory/agent_bundle.js";
+import { agentBundleTarWithDB, parseAgentBundleTarWithDB, type AgentManifest } from "../memory/agent_bundle.js";
 import { AgentStaged, type Agent, type AgentPatch } from "../memory/agents.js";
 import type { AgentStores } from "../memory/agent_stores.js";
 import type { SessionEvent } from "../memory/events.js";
@@ -22,6 +25,7 @@ import type { AgentWorker } from "./agent_worker.js";
 import { Daemon, type MsgEncoder } from "./daemon.js";
 import { errMsg } from "./handlers_operator.js";
 import { knownRole, newConversationFromAgent } from "./handlers.js";
+import { adoptImportedAgentDatabase } from "./agent_identity.js";
 import { patchClass } from "../util/patch.js";
 
 // The agent_* verbs are also attached to the Daemon class (augmentation +
@@ -36,8 +40,8 @@ declare module "./daemon.js" {
     handleAgentDelete(enc: MsgEncoder, id: string): void;
     handleAgentRun(enc: MsgEncoder, id: string, interactive: boolean): Promise<void>;
     handleAgentExport(enc: MsgEncoder, id: string): Promise<void>;
-    handleAgentImport(enc: MsgEncoder, payload: unknown): void;
-    handleAgentApprove(enc: MsgEncoder, id: string): void;
+    handleAgentImport(enc: MsgEncoder, payload: unknown): Promise<void>;
+    handleAgentApprove(enc: MsgEncoder, id: string): Promise<void>;
   }
 }
 
@@ -329,16 +333,22 @@ export async function handleAgentExport(d: Daemon, enc: MsgEncoder, id: string):
     enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} not found`));
     return;
   }
-  // Phase 3+ bundles carry the agent's db too (Q6): checkpoint its WAL and
-  // read the file, so the bundle is self-contained.
+  // The bundle carries the agent's whole database (§1): snapshot it with the
+  // online backup (VACUUM INTO), never a naive copy of a hot file. The
+  // manifest records the snapshot's hash and size, validated at import (§8).
   let dbBytes: Uint8Array | null = null;
   const mgrs = store as unknown as { agentStores?: () => AgentStores } | null;
   if (mgrs != null && typeof mgrs.agentStores === "function") {
     const stores = mgrs.agentStores();
     try {
       const st = await stores.agentStore(id);
-      st.checkpointWAL();
-      dbBytes = new Uint8Array(await readFile(stores.agentDBPath(id)));
+      const tmp = path.join(os.tmpdir(), `nine-export-${id}-${process.pid}-${Date.now()}.db`);
+      try {
+        await st.backupTo(tmp);
+        dbBytes = new Uint8Array(await readFile(tmp));
+      } finally {
+        await rm(tmp, { force: true });
+      }
     } catch {
       // Go: the chain is `if err == nil` at each step, so any failure leaves
       // dbBytes nil and the bundle is manifest-only.
@@ -381,10 +391,14 @@ function decodeBase64Strict(s: string): Uint8Array {
   return new Uint8Array(Buffer.from(s, "base64"));
 }
 
-// handleAgentImport imports a bundle tar: the manifest is validated and the
-// agent is created staged (Q30) — it cannot run until agent_approve. The import
-// is journaled so the audit trail shows what entered the daemon.
-export function handleAgentImport(d: Daemon, enc: MsgEncoder, payload: unknown): void {
+// handleAgentImport imports a bundle tar: the manifest is validated, the agent
+// is created staged (Q30) — it cannot run until agent_approve — and, when the
+// bundle carries the agent's database, the validated snapshot (§8: hash and
+// size) is written as the staged agent's file. Nothing in it executes on
+// import; the file keeps its source daemon's recorded ID, so it arrives
+// unrecognized (§7a) and agent_approve adopts it. The import is journaled so
+// the audit trail shows what entered the daemon.
+export async function handleAgentImport(d: Daemon, enc: MsgEncoder, payload: unknown): Promise<void> {
   const store = d.store;
   if (store == null) {
     agentStoreErr(enc);
@@ -407,8 +421,9 @@ export function handleAgentImport(d: Daemon, enc: MsgEncoder, payload: unknown):
     return;
   }
   let manifest: AgentManifest;
+  let db: Uint8Array | null;
   try {
-    manifest = parseAgentBundleTar(tarBytes);
+    ({ manifest, db } = parseAgentBundleTarWithDB(tarBytes));
   } catch (err) {
     replyErr(enc, err);
     return;
@@ -433,6 +448,23 @@ export function handleAgentImport(d: Daemon, enc: MsgEncoder, payload: unknown):
     replyErr(enc, err);
     return;
   }
+  // The agent's database is the agent (§1): write the validated snapshot as the
+  // staged agent's file, so what the bundle carried — conversations, skills,
+  // version history — is what agent_approve adopts. Nothing executes on import
+  // (§8): a staged agent cannot run, and the file keeps its source daemon's
+  // recorded ID (§7a) until approve.
+  if (db !== null && db.length > 0) {
+    const mgrs = store as unknown as { agentStores?: () => AgentStores } | null;
+    if (mgrs != null && typeof mgrs.agentStores === "function") {
+      try {
+        const stores = mgrs.agentStores();
+        await stores.writeAgentDB(a.id, db);
+      } catch (err) {
+        replyErr(enc, new Error(`agent import: write agent.db: ${errMsg(err)}`));
+        return;
+      }
+    }
+  }
   if (d.sink != null) {
     d.sink.append({
       agent_id: "operator",
@@ -444,8 +476,12 @@ export function handleAgentImport(d: Daemon, enc: MsgEncoder, payload: unknown):
   enc.encode(protocol.newTextMsg(protocol.TypeAgentImport, JSON.stringify(toWireAgent(a))));
 }
 
-// handleAgentApprove moves a staged (imported) agent to active (Q30) and journals it.
-export function handleAgentApprove(d: Daemon, enc: MsgEncoder, id: string): void {
+// handleAgentApprove moves a staged (imported) agent to active (Q30), journals
+// it, and — when the bundle carried a database — adopts that database as this
+// daemon's own (§7a): the roster ID is written into the file and its internal
+// keys re-keyed, so the agent is recognized from here on. Approving an import
+// is the operator's explicit act (§8); it is what makes the file ours.
+export async function handleAgentApprove(d: Daemon, enc: MsgEncoder, id: string): Promise<void> {
   const store = d.store;
   if (store == null) {
     agentStoreErr(enc);
@@ -461,6 +497,18 @@ export function handleAgentApprove(d: Daemon, enc: MsgEncoder, id: string): void
   if (!ok) {
     enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} not found`));
     return;
+  }
+  // Adopt the imported database, when there is one: write the roster ID into
+  // the file, re-key its history to it, and teach the session index which
+  // sessions it holds (§7a, §1).
+  const mgrs = store as unknown as { agentStores?: () => AgentStores } | null;
+  if (mgrs != null && typeof mgrs.agentStores === "function") {
+    try {
+      await adoptImportedAgentDatabase(mgrs.agentStores(), id);
+    } catch (err) {
+      replyErr(enc, new Error(`agent approve: adopt database: ${errMsg(err)}`));
+      return;
+    }
   }
   if (d.sink != null) {
     d.sink.append({
@@ -499,9 +547,9 @@ patchClass(() => Daemon, "handleAgentRun", function (this: Daemon,
 patchClass(() => Daemon, "handleAgentExport", function (this: Daemon, enc: MsgEncoder, id: string): Promise<void> {
   return handleAgentExport(this, enc, id);
 });
-patchClass(() => Daemon, "handleAgentImport", function (this: Daemon, enc: MsgEncoder, payload: unknown): void {
-  handleAgentImport(this, enc, payload);
+patchClass(() => Daemon, "handleAgentImport", function (this: Daemon, enc: MsgEncoder, payload: unknown): Promise<void> {
+  return handleAgentImport(this, enc, payload);
 });
-patchClass(() => Daemon, "handleAgentApprove", function (this: Daemon, enc: MsgEncoder, id: string): void {
-  handleAgentApprove(this, enc, id);
+patchClass(() => Daemon, "handleAgentApprove", function (this: Daemon, enc: MsgEncoder, id: string): Promise<void> {
+  return handleAgentApprove(this, enc, id);
 });
