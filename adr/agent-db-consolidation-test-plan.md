@@ -1,0 +1,159 @@
+# Test plan — agent-db-consolidation implementation on hardware
+
+**Status:** Active · **Date:** 2026-12-27 · **Related:**
+`adr/agent-db-consolidation.md` (the design under test) · **Covers:** the
+phased implementation of that design — phase 1 (skills agent-scoped, §3),
+phase 2 (the agent database as the unit: export/import, identity, version
+history, §1/§7a/§8), phase 3 (boards agent-owned, §6) — and the phases still
+ahead (processes, events, grants, plugins, loops).
+
+This plan verifies, on real hardware with real data, that each phase behaves
+as the design specifies. Sections T1–T3 cover merged or in-flight phases; T4+
+covers what is still ahead so the same plan carries forward.
+
+## 0. Setup and safety (before every phase)
+
+| # | Step | Why |
+|---|------|-----|
+| 0.1 | Back up the whole data dir (`nine.db` plus `agents/` including `-wal`/`-shm`) before booting a new build | Phase migrations are one-shot, kv-flagged; they cannot be re-run against a modified tree |
+| 0.2 | Keep a second, scratch instance (separate `nine.toml`, socket path, `NINE_DB_PATH`, workspace root) for import/export tests | §7a recognition requires a *different* daemon to prove "unrecognized until approved" |
+| 0.3 | Build the branch under test (`npm ci && npm run build`) and run the daemon against the restored data dir | The tests assume the built binary |
+| 0.4 | Capture daemon logs per run | Each phase is observable in its log lines (listed per section) |
+| 0.5 | Run `npm test` once on the hardware per phase | Catches platform-specific SQLite/better-sqlite3 differences (ARM vs x86, filesystem ordering) |
+
+Log lines that matter: `migrated skills into agent databases`, `migrated
+agent version history into agent databases`, `migrated board tasks into agent
+databases`, `agent database not recognized (imported; agent_approve adopts
+it)`, `adopted imported agent database`, `agent database kept: sessions
+still reference it`.
+
+## T1 — Skills are agent-scoped (§3, phase 1)
+
+Prerequisite: a data dir with at least two stored agents and agent-authored
+skills from before the upgrade.
+
+| # | Test | Expected |
+|---|------|----------|
+| 1.1 | Boot once on the restored pre-upgrade data dir | `migrated skills into agent databases` logged exactly once (first boot only) |
+| 1.2 | Start a session under agent A; `skill_list` | A sees built-in **and** user (`[skills].user_dir`) skills |
+| 1.3 | From A's session `skill_write` a skill; from B's session `skill_read` it | B gets "not found" — the skill lives only in A's database |
+| 1.4 | Inspect files: the skill exists in `agents/<A>.db`, not in the registry's skills table | Ownership moved |
+| 1.5 | Restart twice more | The skill is neither resurrected nor duplicated |
+| 1.6 | Create a new agent, run its first session | Provisioned with built-ins and user skills on first open |
+| 1.7 | Edit a `[skills].user_dir` file, restart | All agents see the update |
+| 1.8 | Operator skill list, then a Builder skill create | Catalog complete (fan-out + fallback); the created skill lands in the default agent's database |
+| 1.9 | Delete it via the operator surface | Gone from the default agent's store |
+| 1.10 | `skill_search` from A and B (embedder configured) | Each ranks its own namespace only |
+
+## T2 — The agent database is the unit (§1, §7a, §8, phase 2)
+
+Prerequisite: the source daemon (real data) plus the scratch daemon (0.2).
+
+### Export
+
+| # | Test | Expected |
+|---|------|----------|
+| 2.1 | `agent_export` an agent with history | Bundle holds `agent.json` (version 2, `db_sha256`, `db_size`) and `agent.db` |
+| 2.2 | Export the same agent twice | Hashes differ (fresh `VACUUM INTO` snapshot) but both import cleanly |
+| 2.3 | Export mid-turn on a live session | Succeeds; the snapshot imports as a consistent database |
+| 2.4 | `sha256sum` the extracted `agent.db` against the manifest | Match |
+
+### Import and trust
+
+| # | Test | Expected |
+|---|------|----------|
+| 2.5 | Import the bundle on the scratch daemon | Agent staged; `agent_run` refuses until approve |
+| 2.6 | Inspect the scratch daemon's files | The staged agent's `agents/<id>.db` holds the imported state; nothing from it executed |
+| 2.7 | Scratch daemon boot log | `agent database not recognized (imported; ...)` — the file keeps its source daemon's ID |
+| 2.8 | `agent_approve` | `adopted imported agent database`; the bundle's sessions are listed, routable and intact; `agent_versions` re-keyed to the new ID |
+| 2.9 | Flip one byte in the tar's `agent.db` payload; import | Refused: `agent.db hash mismatch`, nothing loads |
+| 2.10 | Import a truncated tar | Refused with a parse error; no staged agent |
+
+### Identity and deletion
+
+| # | Test | Expected |
+|---|------|----------|
+| 2.11 | Restart the source daemon | No unrecognized warnings for natively created agents |
+| 2.12 | Boot a pre-upgrade data dir once, then again | First boot adopts identities; the second is quiet |
+| 2.13 | `agent_delete` an agent with no sessions | Its `agents/<id>.db` (and sidecars) is gone |
+| 2.14 | `agent_delete` an agent with a live session | File kept with the `agent database kept` warning; the session keeps working |
+| 2.15 | Delete then re-create an agent with the same name | Fresh database, no resurrected history |
+| 2.16 | Export → import+approve → re-export → import again | State survives two hops: skills, conversations, version history |
+
+## T3 — Boards are agent-owned (§6, phase 3)
+
+Prerequisite: at least two stored agents with running sessions; a
+`boardworker` process configured (`tool = "boardworker"`, a short `every`).
+
+| # | Test | Expected |
+|---|------|----------|
+| 3.1 | Operator post naming agent A (`agent_id` in `board_create`) | The task lands in A's database only |
+| 3.2 | Unnamed operator post | Lands on the default agent's board |
+| 3.3 | A's session `board_post`; B's session `board_list` | B's list is empty — no cross-agent pool |
+| 3.4 | B's worker tries `board_claim` on A's task id | Refused: not queued (not on B's board) |
+| 3.5 | A's boardworker claims on its clock | Claims A's oldest queued task only, never B's |
+| 3.6 | Complete a task | `task_done` journals to the global journal (`nine trace`, web UI see it live) |
+| 3.7 | Boot on pre-upgrade data with legacy `board_tasks` | `migrated board tasks into agent databases` once; claims attributed by claimant/poster survive (status, timestamps intact); unattributable rows land on the default agent's board |
+| 3.8 | Delete a task from an agent's board; restart | Not resurrected by the one-time migration |
+| 3.9 | Kill an agent-worker mid-claim (SIGKILL), restart the daemon | The orphaned `running` task is requeued on **its own agent's** board only; other agents' boards untouched |
+| 3.10 | Operator `nine board list` / web UI Board section | Merged view across agents, newest first |
+
+## T4 — Processes and schedules are agent-owned (§1/§2b, ahead)
+
+| # | Test | Expected |
+|---|------|----------|
+| 4.1 | Cron/every process under agent A | Fires while A's store is open; the daemon wakes A for due schedules |
+| 4.2 | Stop the daemon across a schedule boundary; restart | Missed fires run per catch-up — not lost, not double-run |
+| 4.3 | Two agents with identical schedule configs | Each fires independently from its own database |
+| 4.4 | `[[process]]` after the change | Only resource caps and `authoritative` remain in `nine.toml`; per-process tool and schedule settings live in the agent database |
+
+## T5 — Grants: registry state, fail-closed (§7a/§4, ahead)
+
+| # | Test | Expected |
+|---|------|----------|
+| 5.1 | Agent with no grants (fresh, or an unrecognized import) | Only safe built-ins; no workspace, no shell reach |
+| 5.2 | Grant workspace to agent A at runtime | A's next turn reads and writes the workspace — no restart |
+| 5.3 | Revoke A's workspace grant | Refused at A's next capability check — effective at once |
+| 5.4 | Corrupt the identity row in an agent's database | The agent loses its grants, never the boundary |
+| 5.5 | Approve an import, grant workspace, export, import elsewhere | The new import starts with no grants — grants never travel |
+
+## T6 — Plugins removed, MCP only (§5, ahead)
+
+| # | Test | Expected |
+|---|------|----------|
+| 6.1 | Boot with a legacy `[plugins] user_dir` | No plugin discovery; logged as removed |
+| 6.2 | An `[[mcp.server]]` stdio server | Spawns, supervised, tools registered |
+| 6.3 | The `shell` builtin under its tool grant | Unchanged |
+| 6.4 | Plugin install/reload/health surfaces | Gone or refuse cleanly |
+
+## T7 — Loop blobs in the agent database (§2*, last)
+
+| # | Test | Expected |
+|---|------|----------|
+| 7.1 | A new agent gets the stock loop blob | Runs normally; provenance "daemon build" |
+| 7.2 | Modify a loop (templated path) | Probation first; a failing loop rolls back automatically; the rollback is an observation the model sees |
+| 7.3 | A loop declaring capabilities the agent does not hold | Refuses to run without operator approval |
+| 7.4 | Host-ABI mismatch (simulate a daemon upgrade) | Hard error naming the mismatch; no silent adaptation |
+| 7.5 | Share a custom loop agent-to-agent | Receiver gates it behind import-style review; provenance (author, source hash, Javy version) travels |
+| 7.6 | Long-run soak (the design's own gate for the JS toolchain) | A multi-hour live-mode run holds memory flat — QuickJS reference counting leaks cycles if it fails |
+
+## Cross-cutting regressions (after every phase)
+
+| # | Check |
+|---|------|
+| R.1 | `npm test` green on hardware |
+| R.2 | `nine trace` and journal follow still stream — the journal stays registry-global until the §6a phase |
+| R.3 | Backup/restore round-trip: the `VACUUM INTO` snapshot set opens cleanly |
+| R.4 | Web UI Builder: agents list, compose, run unchanged |
+| R.5 | An older CLI still talks to the new daemon — added fields are optional; refusals are new `error` replies, not protocol breaks |
+| R.6 | Boot reconcile opens every agent database once — note boot time with a large roster (100+ agents) and LRU behavior after |
+
+## Limits
+
+- T3's boardworker claim resolves through the session index; a worker whose
+  agent store is not yet open falls back to the registry's legacy board until
+  the store opens (the session's creation opens it in practice).
+- T3's operator list merges open agent stores plus the registry's legacy rows;
+  a store closed by the LRU cap drops out of the merged view until reopened.
+- The journal split (§6a) is not covered here: until it lands, board and
+  process transitions journal to the registry's global journal by design.

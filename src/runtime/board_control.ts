@@ -21,12 +21,23 @@ export const EvTaskCancelled = "task_cancelled";
 export const EvTaskUpdated = "task_updated";
 export const EvTaskDeleted = "task_deleted";
 
+// boardStoreResolver resolves the board one session interacts with: the board
+// of the agent the session runs from (adr/agent-db-consolidation.md §6). A
+// board and its tasks live in the owning agent's database, and only that
+// agent's sessions and sub-agents see them — there is no daemon-wide board.
+export type boardStoreResolver = (sessionID: string) => Store | null;
+
 // boardControl is the daemon's implementation of agent.BoardControl: the store
 // owns the rows and the atomic transitions; this type owns admission (the §2.4
 // guards), the journal events, and result delivery to the poster. Wired by
-// Assemble, granted per role by the builder's filterByRole.
+// Assemble, granted per role by the builder's filterByRole. The board store is
+// either one store (tests, single-store layouts) or a resolver over the
+// per-agent layout; journaling goes to the journal store when one is wired —
+// the registry, until the journal itself splits per agent (§6a) — else to the
+// resolved board store.
 export class boardControl implements BoardControl {
-  store: Store | null;
+  store: Store | boardStoreResolver | null;
+  journal: Store | null = null;
   maxDepth = 0; // [processes] max_depth, defaulted
   maxQueued = 0; // [board] max_queued, defaulted
   // roles validates a task-named role (adr/agents-concept.md A6, Q16/Q18):
@@ -40,12 +51,13 @@ export class boardControl implements BoardControl {
   feed: ((text: string) => void) | null = null;
 
   constructor(
-    store: Store | null = null,
+    store: Store | boardStoreResolver | null = null,
     maxDepth = 0,
     maxQueued = 0,
     roles: RoleRegistry | null = null,
     wake: ((agentID: string, text: string, depth: number) => boolean) | null = null,
     feed: ((text: string) => void) | null = null,
+    journal: Store | null = null,
   ) {
     this.store = store;
     this.maxDepth = maxDepth;
@@ -53,6 +65,23 @@ export class boardControl implements BoardControl {
     this.roles = roles;
     this.wake = wake;
     this.feed = feed;
+    this.journal = journal;
+  }
+
+  // resolveBoard returns the board store for one session: the database of the
+  // agent it runs from, when a resolver is wired; the single store otherwise.
+  resolveBoard(sessionID: string): Store | null {
+    if (typeof this.store === "function") {
+      return (this.store as boardStoreResolver)(sessionID);
+    }
+    return this.store;
+  }
+
+  // journalFor returns the store board transitions journal to: the wired
+  // journal (the registry's global journal, until §6a splits it per agent), or
+  // the resolved board store in single-store layouts.
+  private journalFor(sessionID: string): Store | null {
+    return this.journal ?? this.resolveBoard(sessionID);
   }
 
   // depthLimit mirrors the runner's bound for the posting guard.
@@ -68,7 +97,8 @@ export class boardControl implements BoardControl {
   // the same ones delegation posts under. Conversations post at depth 0; a
   // process poster's depth is recorded on its process row (phase 3).
   post(agentID: string, title: string, spec: string, role: string, priority: number): BoardTask {
-    if (this.store == null) throw new Error("board is not enabled here");
+    const st = this.resolveBoard(agentID);
+    if (st == null) throw new Error("board is not enabled here");
     if (this.depthLimit() <= 0) {
       throw new Error("board_post: posting is disabled (max_depth 0)");
     }
@@ -78,16 +108,16 @@ export class boardControl implements BoardControl {
       if (err != null) throw err;
     }
     // A duplicate is not a new task: the alike check runs before the queue cap.
-    const [dup, dupOk] = this.store.boardTaskFindAlike(agentID, title, spec);
+    const [dup, dupOk] = st.boardTaskFindAlike(agentID, title, spec);
     if (dupOk) {
       throw new Error(`board_post: ${title} is already open as ${dup.id} — read its result with board_get instead of posting it again`);
     }
-    const n = this.store.boardTaskCountOpen(agentID);
+    const n = st.boardTaskCountOpen(agentID);
     if (n >= this.maxQueued) {
       throw new Error(`board_post: ${n} open tasks is at your max_queued ${this.maxQueued}; finish or cancel some first`);
     }
-    const t = this.store.boardTaskCreate(title, spec, agentID, BoardSourcePost, role, priority, 0);
-    journalTransition(this.store, agentID, EvTaskPosted, {
+    const t = st.boardTaskCreate(title, spec, agentID, BoardSourcePost, role, priority, 0);
+    journalTransition(this.journalFor(agentID), agentID, EvTaskPosted, {
       id: t.id,
       title: t.title,
       spec: clipDetail(t.spec ?? "", 2000),
@@ -109,16 +139,18 @@ export class boardControl implements BoardControl {
   }
 
   // list reads the board; reads are open to every session (§2.1).
-  list(_agentID: string, status: string, limit: number, offset: number): BoardTask[] | null {
-    if (this.store == null) throw new Error("board is not enabled here");
+  list(agentID: string, status: string, limit: number, offset: number): BoardTask[] | null {
+    const st = this.resolveBoard(agentID);
+    if (st == null) throw new Error("board is not enabled here");
     if (limit <= 0 || limit > 200) limit = 200;
-    return this.store.boardTaskList(status, limit, offset);
+    return st.boardTaskList(status, limit, offset);
   }
 
   // get reads one task.
-  get(_agentID: string, id: string): BoardTask {
-    if (this.store == null) throw new Error("board is not enabled here");
-    const [t, ok] = this.store.boardTaskGet(id);
+  get(agentID: string, id: string): BoardTask {
+    const st = this.resolveBoard(agentID);
+    if (st == null) throw new Error("board is not enabled here");
+    const [t, ok] = st.boardTaskGet(id);
     if (!ok) {
       throw new Error(`board task ${JSON.stringify(id)} not found (board_list shows the ids)`);
     }
@@ -127,12 +159,13 @@ export class boardControl implements BoardControl {
 
   // claim takes a queued task atomically and journals it.
   claim(agentID: string, id: string): BoardTask {
-    if (this.store == null) throw new Error("board is not enabled here");
-    const [t, ok] = this.store.boardTaskClaim(id, agentID);
+    const st = this.resolveBoard(agentID);
+    if (st == null) throw new Error("board is not enabled here");
+    const [t, ok] = st.boardTaskClaim(id, agentID);
     if (!ok) {
       throw new Error(`board_claim: ${id} is not queued (another worker may have taken it)`);
     }
-    journalTransition(this.store, agentID, EvTaskClaimed, { id: t.id, title: t.title });
+    journalTransition(this.journalFor(agentID), agentID, EvTaskClaimed, { id: t.id, title: t.title });
     return t;
   }
 
@@ -147,12 +180,13 @@ export class boardControl implements BoardControl {
   }
 
   finish(agentID: string, id: string, status: string, text: string, evType: string): BoardTask {
-    if (this.store == null) throw new Error("board is not enabled here");
-    const [t, ok] = this.store.boardTaskFinish(id, agentID, status, text);
+    const st = this.resolveBoard(agentID);
+    if (st == null) throw new Error("board is not enabled here");
+    const [t, ok] = st.boardTaskFinish(id, agentID, status, text);
     if (!ok) {
       throw new Error(`board task ${id} is not running under you — claim it first, or it is already finished`);
     }
-    journalTransition(this.store, agentID, evType, { id: t.id, title: t.title, result: clipDetail(text, 2000) });
+    journalTransition(this.journalFor(agentID), agentID, evType, { id: t.id, title: t.title, result: clipDetail(text, 2000) });
     // Result delivery (§2.3): a posted or detached task's result goes to its
     // poster as a restricted condition turn, framed as data (the pipe label);
     // a waited run_agent's result is the tool's return value already, so it is
@@ -174,9 +208,10 @@ export class boardControl implements BoardControl {
   // and returns it; the child claims it and finishes it. source is
   // "run_agent" for a waited call, "detached" for run_agent wait:false.
   recordRun(parentID: string, title: string, spec: string, source: string): BoardTask {
-    if (this.store == null) throw new Error("board is not enabled here");
-    const t = this.store.boardTaskCreate(title, spec, parentID, source, "", 0, 0);
-    journalTransition(this.store, parentID, EvTaskPosted, {
+    const st = this.resolveBoard(parentID);
+    if (st == null) throw new Error("board is not enabled here");
+    const t = st.boardTaskCreate(title, spec, parentID, source, "", 0, 0);
+    journalTransition(this.journalFor(parentID), parentID, EvTaskPosted, {
       id: t.id,
       title: t.title,
       source,
@@ -188,19 +223,20 @@ export class boardControl implements BoardControl {
   // cancel moves a task to cancelled; the poster (or, in phase 3, the operator)
   // may cancel.
   cancel(agentID: string, id: string): BoardTask {
-    if (this.store == null) throw new Error("board is not enabled here");
-    const [t, ok] = this.store.boardTaskGet(id);
+    const st = this.resolveBoard(agentID);
+    if (st == null) throw new Error("board is not enabled here");
+    const [t, ok] = st.boardTaskGet(id);
     if (!ok) {
       throw new Error(`board task ${JSON.stringify(id)} not found (board_list shows the ids)`);
     }
     if (t.posted_by !== agentID) {
       throw new Error(`board_cancel: ${id} was posted by ${t.posted_by}; only the poster can cancel it`);
     }
-    const [ct, ctOk] = this.store.boardTaskCancel(id);
+    const [ct, ctOk] = st.boardTaskCancel(id);
     if (!ctOk) {
       throw new Error(`board_cancel: ${id} is already in a terminal state (${t.status})`);
     }
-    journalTransition(this.store, agentID, EvTaskCancelled, { id: ct.id, title: ct.title });
+    journalTransition(this.journalFor(agentID), agentID, EvTaskCancelled, { id: ct.id, title: ct.title });
     return ct;
   }
 }

@@ -48,6 +48,7 @@ import { type ProcessToolCaller } from "./liveprog.js";
 import { modelProcesses } from "./process_control.js";
 import { seedSkills, seedUserSkills } from "./skills_seed.js";
 import { migrateSkillsToAgentStores } from "./skills_agent_migration.js";
+import { migrateBoardsToAgentStores } from "./board_agent_migration.js";
 import { migrateAgentVersionsToAgentStores, reconcileAgentIdentities } from "./agent_identity.js";
 import { newStandingRunner, type StandingRunner } from "./standing_tools.js";
 import { newStores, SQLCheckpointStore } from "./store.js";
@@ -512,6 +513,13 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
     } catch (err) {
       log.warn("migrate agent versions to agent stores failed", "err", err);
     }
+    // The registry's legacy board rows move to the owning agents' databases,
+    // once (§6): a board and its tasks are the agent's own from here on.
+    try {
+      await migrateBoardsToAgentStores(c.agentStores);
+    } catch (err) {
+      log.warn("migrate boards to agent stores failed", "err", err);
+    }
     // The default agent's database is the home of the operator's daemon-wide
     // skill surface (the Builder's create/modify and the registry's legacy
     // fallback): open it eagerly so those reads and writes resolve
@@ -632,16 +640,24 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
   // tasks wake their poster (restricted condition turn, §2.3); a gone poster
   // gets the human feed via the runner's notification path.
   if (c.store !== null) {
+    // Boards are agent-owned (§6): every board interaction resolves through
+    // the interacting session to its agent's database; there is no daemon-wide
+    // board. Transitions still journal to the registry's global journal
+    // until the journal itself splits per agent (§6a).
     const bc = new boardControl(
-      c.store,
+      router !== null ? (sessionID: string) => router.storeFor(sessionID) : c.store,
       c.maxDepth,
       maxQueuedOrDefault(c.board),
       builder.Roles(),
       (agentID, text, depth) => daemon.wakeAgent(agentID, text, depth),
       runner !== null ? (msg: string) => runner.notifyHuman(msg) : null,
+      c.store,
     );
     if (runner !== null) {
       runner.setBoard(bc);
+      if (router !== null) {
+        runner.setBoardStoreResolver((sessionID: string) => router.storeFor(sessionID));
+      }
     }
     builder.setBoardControl(bc);
   }

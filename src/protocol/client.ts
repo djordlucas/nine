@@ -883,11 +883,17 @@ export class Client {
   }
 
   /** BoardCreate posts a task as the operator. */
-  async boardCreate(title: string, spec: string, role: string, priority: number, postedBy: string): Promise<BoardTask> {
-    await this.send(newBoardCreateMsg(title, spec, role, priority, postedBy));
+  async boardCreate(title: string, spec: string, role: string, priority: number, postedBy: string, agentID = ""): Promise<BoardTask> {
+    await this.send(newBoardCreateMsg(title, spec, role, priority, postedBy, agentID));
     const reply = await this.recv();
     await expectReply(reply, TypeBoardCreate);
     return JSON.parse(reply.text ?? "null") as BoardTask;
+  }
+
+  // boardCreateFor posts to a named agent's board (adr/agent-db-consolidation.md
+  // §6); boardCreate posts to the default agent's board.
+  async boardCreateFor(agentID: string, title: string, spec: string, role: string, priority: number, postedBy: string): Promise<BoardTask> {
+    return this.boardCreate(title, spec, role, priority, postedBy, agentID);
   }
 
   /** BoardUpdate patches one task as the operator. */

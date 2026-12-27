@@ -173,19 +173,80 @@ export class agentStoreRouter {
   delete(key: string): void {
     this.mgr.registry().delete(key);
   }
-  boardTaskCreate(t: string, s: string, p: string, src: string, role: string, pri: number, d: number): BoardTask {
-    return this.mgr.registry().boardTaskCreate(t, s, p, src, role, pri, d);
+  // --- boards: agent-owned (adr/agent-db-consolidation.md §6) ---
+  //
+  // A board and its tasks live in the owning agent's database; there is no
+  // daemon-wide board. The operator surface addresses a board by agent id
+  // (the default agent's when unnamed); id-based reads and mutations resolve
+  // across the open agent stores, with the registry's pre-agents rows as the
+  // legacy fallback.
+
+  // boardTaskCreate posts to the default agent's board — the operator surface's
+  // unnamed target. Its database is opened at boot, so this stays synchronous.
+  boardTaskCreate(title: string, spec: string, postedBy: string, source: string, role: string, priority: number, depth: number): BoardTask {
+    return this.operatorBoardStore().boardTaskCreate(title, spec, postedBy, source, role, priority, depth);
+  }
+  // boardTaskCreateFor posts to a named agent's board, opening its database if
+  // it is not open yet (§6: the operator posts to a named agent's board).
+  async boardTaskCreateFor(
+    agentID: string,
+    title: string,
+    spec: string,
+    postedBy: string,
+    source: string,
+    role: string,
+    priority: number,
+    depth: number,
+  ): Promise<BoardTask> {
+    const st = await this.mgr.agentStore(agentID);
+    this.noteOpen(agentID, st);
+    return st.boardTaskCreate(title, spec, postedBy, source, role, priority, depth);
+  }
+  // operatorBoardStore is the default agent's board when its database is open
+  // (assemble opens it at boot), else the registry's legacy rows.
+  private operatorBoardStore(): MemoryStore {
+    const st = this.openStores.get(DefaultAgentID) ?? this.mgr.openStoreMap().get(DefaultAgentID);
+    return st ?? this.mgr.registry();
   }
   boardTaskList(s: string, l: number, o: number): BoardTask[] | null {
-    return this.mgr.registry().boardTaskList(s, l, o);
+    const out: BoardTask[] = [];
+    for (const st of this.eachOpenStore()) {
+      out.push(...(st.boardTaskList(s, l, o) ?? []));
+    }
+    out.push(...(this.mgr.registry().boardTaskList(s, l, o) ?? []));
+    // Newest first, like the store's own rowid DESC — created_at is the
+    // comparable key across databases.
+    out.sort((a, b) => (a.created_at > b.created_at ? -1 : a.created_at < b.created_at ? 1 : 0));
+    if (l > 0) {
+      return out.slice(o, o + l);
+    }
+    return out;
   }
   boardTaskGet(id: string): [BoardTask, boolean] {
+    for (const st of this.eachOpenStore()) {
+      const [t, ok] = st.boardTaskGet(id);
+      if (ok) {
+        return [t, true];
+      }
+    }
     return this.mgr.registry().boardTaskGet(id);
   }
   boardTaskUpdate(id: string, p: BoardTaskPatch): [BoardTask, boolean] {
+    for (const st of this.eachOpenStore()) {
+      const [t, ok] = st.boardTaskGet(id);
+      if (ok) {
+        return st.boardTaskUpdate(id, p);
+      }
+    }
     return this.mgr.registry().boardTaskUpdate(id, p);
   }
   boardTaskDelete(id: string): boolean {
+    for (const st of this.eachOpenStore()) {
+      const [, ok] = st.boardTaskGet(id);
+      if (ok) {
+        return st.boardTaskDelete(id);
+      }
+    }
     return this.mgr.registry().boardTaskDelete(id);
   }
   agentList(): MemoryAgent[] | null {

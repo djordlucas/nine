@@ -51,7 +51,7 @@ export interface ProcessSendReq extends Request { id: string; text: string }
 export interface RolesListReq extends Request {}
 export interface BoardListReq extends Request { status: string }
 export interface BoardGetReq extends Request { id: string }
-export interface BoardCreateReq extends Request { title: string; spec: string; role: string; priority: number; postedBy: string }
+export interface BoardCreateReq extends Request { title: string; spec: string; role: string; priority: number; postedBy: string; agentID?: string }
 export interface BoardUpdateReq extends Request { id: string; patch: Record<string, unknown> }
 export interface BoardDeleteReq extends Request { id: string }
 export interface PluginInstallReq extends Request { files: Record<string, string> }
@@ -151,8 +151,8 @@ export function decodeRequest(m: Msg): Request {
     case TypeBoardGet:
       return req<BoardGetReq>(m.type, { id: m.id ?? "" });
     case TypeBoardCreate: {
-      const cs = JSON.parse(m.text ?? "{}") as { title?: string; spec?: string; role?: string; priority?: number; posted_by?: string };
-      return req<BoardCreateReq>(m.type, { title: cs.title ?? "", spec: cs.spec ?? "", role: cs.role ?? "", priority: cs.priority ?? 0, postedBy: cs.posted_by ?? "" });
+      const cs = JSON.parse(m.text ?? "{}") as { title?: string; spec?: string; role?: string; priority?: number; posted_by?: string; agent_id?: string };
+      return req<BoardCreateReq>(m.type, { title: cs.title ?? "", spec: cs.spec ?? "", role: cs.role ?? "", priority: cs.priority ?? 0, postedBy: cs.posted_by ?? "", agentID: cs.agent_id ?? "" });
     }
     case TypeBoardUpdate:
       return req<BoardUpdateReq>(m.type, { id: m.id ?? "", patch: JSON.parse(m.text ?? "{}") });

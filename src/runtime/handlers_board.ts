@@ -24,7 +24,7 @@ declare module "./daemon.js" {
   interface Daemon {
     handleBoardList(enc: MsgEncoder, status: string): void;
     handleBoardGet(enc: MsgEncoder, id: string): void;
-    handleBoardCreate(enc: MsgEncoder, title: string, spec: string, role: string, priority: number, postedBy: string): void;
+    handleBoardCreate(enc: MsgEncoder, title: string, spec: string, role: string, priority: number, postedBy: string, agentID?: string): Promise<void>;
     handleBoardUpdate(enc: MsgEncoder, id: string, payload: Record<string, unknown>): void;
     handleBoardDelete(enc: MsgEncoder, id: string): void;
   }
@@ -93,7 +93,7 @@ export function handleBoardGet(d: Daemon, enc: MsgEncoder, id: string): void {
   enc.encode(protocol.newTextMsg(protocol.TypeBoardGet, JSON.stringify(toWireTask(t as BoardTask))));
 }
 
-export function handleBoardCreate(
+export async function handleBoardCreate(
   d: Daemon,
   enc: MsgEncoder,
   title: string,
@@ -101,7 +101,8 @@ export function handleBoardCreate(
   role: string,
   priority: number,
   postedBy: string,
-): void {
+  agentID = "",
+): Promise<void> {
   const store = d.store;
   if (store == null) {
     enc.encode(protocol.newErrorMsg("board is not enabled here"));
@@ -121,7 +122,14 @@ export function handleBoardCreate(
   }
   let t: BoardTask;
   try {
-    t = store.boardTaskCreate(title, spec, postedBy, BoardSourcePost, role, priority, 0);
+    // §6: the operator posts to a named agent's board — the default agent's
+    // when the request does not name one. A layout without per-agent boards
+    // (no boardTaskCreateFor) has only the one board.
+    if (agentID !== "" && store.boardTaskCreateFor != null) {
+      t = await store.boardTaskCreateFor(agentID, title, spec, postedBy, BoardSourcePost, role, priority, 0);
+    } else {
+      t = store.boardTaskCreate(title, spec, postedBy, BoardSourcePost, role, priority, 0);
+    }
   } catch (err) {
     replyErr(enc, err);
     return;
@@ -272,15 +280,16 @@ patchClass(() => Daemon, "handleBoardList", function (this: Daemon, enc: MsgEnco
 patchClass(() => Daemon, "handleBoardGet", function (this: Daemon, enc: MsgEncoder, id: string): void {
   handleBoardGet(this, enc, id);
 });
-patchClass(() => Daemon, "handleBoardCreate", function (this: Daemon,
+patchClass(() => Daemon, "handleBoardCreate", async function (this: Daemon,
   enc: MsgEncoder,
   title: string,
   spec: string,
   role: string,
   priority: number,
   postedBy: string,
-): void {
-  handleBoardCreate(this, enc, title, spec, role, priority, postedBy);
+  agentID = "",
+): Promise<void> {
+  return handleBoardCreate(this, enc, title, spec, role, priority, postedBy, agentID);
 });
 patchClass(() => Daemon, "handleBoardUpdate", function (this: Daemon,
   enc: MsgEncoder,

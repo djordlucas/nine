@@ -113,8 +113,14 @@ export function newBoardListMsg(status: string): Msg {
 export function newBoardGetMsg(id: string): Msg {
   return { type: TypeBoardGet, id };
 }
-export function newBoardCreateMsg(title: string, spec: string, role: string, priority: number, postedBy: string): Msg {
-  return { type: TypeBoardCreate, text: JSON.stringify({ title, spec, role, priority, posted_by: postedBy }) };
+export function newBoardCreateMsg(title: string, spec: string, role: string, priority: number, postedBy: string, agentID = ""): Msg {
+  // agent_id names the agent's board the task is posted to (§6: boards are
+  // agent-owned); "" posts to the default agent's board.
+  const payload: Record<string, unknown> = { title, spec, role, priority, posted_by: postedBy };
+  if (agentID !== "") {
+    payload["agent_id"] = agentID;
+  }
+  return { type: TypeBoardCreate, text: JSON.stringify(payload) };
 }
 export function newBoardUpdateMsg(id: string, patch: Record<string, unknown>): Msg {
   return { type: TypeBoardUpdate, id, text: JSON.stringify(patch) };
