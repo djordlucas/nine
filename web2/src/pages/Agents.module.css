@@ -253,12 +253,6 @@
   }
 }
 
-/* The counts ("N of M running", "N agents") shown in the shell's header row. */
-.counts {
-  display: inline-flex;
-  gap: var(--space-3);
-}
-
 /* The New agent pop-up: a native dialog over a dimmed page, like Confirm's. */
 .dialog {
   width: min(440px, calc(100vw - 2 * var(--space-4)));

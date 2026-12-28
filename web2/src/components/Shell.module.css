@@ -86,7 +86,8 @@
   color: var(--text);
 }
 
-/* The section under the top bar, centered with 10% padding on each side. */
+/* The section under the top bar, centered with 10% padding on each side. Every
+   section shares one width: the header must not grow or shrink with the tab. */
 .main {
   display: flex;
   flex-direction: column;
@@ -96,11 +97,6 @@
   margin-inline: auto;
   padding: 0 var(--space-4);
   overflow-y: auto;
-}
-
-/* List-plus-pane pages (Agents, Builder, Data, System's lists) get more room. */
-.main:has(> .content > [data-split]) {
-  max-width: 1440px;
 }
 
 .header {
@@ -135,28 +131,6 @@
 
 .live[data-state='connecting']::before {
   background: var(--warn);
-}
-
-.header h1 {
-  font-size: var(--text-2xl);
-  letter-spacing: -0.03em;
-}
-
-/* The page's own extras on the label row (the Agents counts). */
-.headerSlot {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  white-space: nowrap;
-}
-
-/* On a desktop they sit at the right end of the label row. */
-@media (min-width: 768px) {
-  .headerSlot {
-    margin-left: auto;
-  }
 }
 
 .content {
@@ -205,32 +179,11 @@
     padding: var(--space-4) 0 var(--space-2);
   }
 
-  /* The phone header wraps instead of overflowing: title + live/theme stay on
-     the first row, the page's own extras (the Agents counts) wrap below, and
-     the title truncates rather than pushing the controls off the right edge. */
+  /* The phone header wraps instead of overflowing: the live/theme controls
+     stay on the first row and wrap below when the links crowd them. */
   .header {
     flex-wrap: wrap;
     row-gap: var(--space-1);
-  }
-
-  .header h1 {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .headerSlot {
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  /* The per-page extras (e.g. the Agents counts) wrap to a second row on a
-     phone, making the header taller on some sections than others. The counts
-     also live in the list's own filter row, so drop them here: one uniform
-     header height on every section. */
-  .headerSlot {
-    display: none;
   }
 
   .headerFoot {

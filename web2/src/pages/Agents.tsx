@@ -5,7 +5,6 @@ import { api, errorMessage, get, type Schemas } from '../api/client';
 import { ago } from '../format';
 import { shortId } from '../journal';
 import { recentEvents } from '../api/events';
-import { headerSlot } from '../headerSlot';
 import { useLive, useRecent } from '../live';
 import { actionsFor, byAttention, processState, type Process } from '../processes';
 import { attentionEvents, loadAttention, scopeOf, type CapabilityRequest } from '../inbox';
@@ -430,7 +429,6 @@ function Roster({
         : [...m.values()].map((s) => subRow(s, parent, true)),
     ),
   ];
-  const running = procs.data?.list.filter((p) => p.state !== 'stopped').length ?? 0;
   const f = filter.trim().toLowerCase();
   const textOk = (r: Row) => !f || r.name.toLowerCase().includes(f) || r.meta.toLowerCase().includes(f) || r.id.toLowerCase().includes(f);
   const chipOk = (r: Row) =>
@@ -473,31 +471,6 @@ function Roster({
     setRenaming(null);
     setCreated((n) => n + 1);
   };
-
-  // The counts ride at the right of the shell's "Agents" label row — or, on a
-  // process page (/processes/:id renders in this section), what it is.
-  useEffect(() => {
-    headerSlot.value = (
-      <span class={styles.counts}>
-        {currentIsProcess && current ? (
-          <span>Process · {shortId(current)}</span>
-        ) : (
-          procs.data && (
-            <>
-              <span>{procs.data.max ? `${running} of ${procs.data.max} running` : `${running} running`}</span>
-              <span>
-                {(data ?? []).length} conversation{(data ?? []).length === 1 ? '' : 's'} · {procs.data.list.length} process
-                {procs.data.list.length === 1 ? '' : 'es'}
-              </span>
-            </>
-          )
-        )}
-      </span>
-    );
-    return () => {
-      headerSlot.value = null;
-    };
-  });
 
   const chipCounts = rows.reduce((m, r) => {
     m.set('all', (m.get('all') ?? 0) + 1);
