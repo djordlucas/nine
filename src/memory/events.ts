@@ -11,7 +11,9 @@ import { patchClass } from "../util/patch.js";
 // (adr/event-log.md §6). It captures a single step of a session's execution —
 // a turn boundary, an LLM request/response, a tool call, a context update, or a
 // sub-agent lifecycle event — as a durable, causally-ordered record. Seq and TS
-// are assigned by the database on insert.
+// are assigned by the database on insert — seq by the daemon-wide allocator
+// when one is installed (see eventSeqAllocator), else by the store's own
+// AUTOINCREMENT.
 //
 // Wire type: property names are the json tag names. ts is a Date in memory and
 // JSON-marshals to an RFC3339 string, as Go's time.Time does; payload is a
@@ -59,6 +61,52 @@ function payloadText(payload: unknown): string {
   return typeof payload === "string" ? payload : JSON.stringify(payload);
 }
 
+// eventSeqAllocator, when installed, hands out daemon-wide journal seqs for
+// events that do not carry one. Under the per-agent layout (adr/
+// agent-db-consolidation.md §6a) the journal's rows are stored in each
+// agent's own database, so a per-file AUTOINCREMENT would order events only
+// within one file; the daemon therefore assigns seqs from one registry
+// counter, and the merged journal — the wire's journal_follow, the
+// subscribers, trace and replay — keeps a single seq order across files. A
+// store opened outside the daemon (the CLI) leaves it unset and keeps
+// per-file seqs, which is what a single-file read always had.
+export type eventSeqAllocator = (n: number) => number;
+
+let seqAllocator: eventSeqAllocator | null = null;
+
+// installEventSeqAllocator wires the daemon-wide seq source; the daemon sets
+// it at boot, before any store is opened.
+export function installEventSeqAllocator(fn: eventSeqAllocator | null): void {
+  seqAllocator = fn;
+}
+
+// allocSeqs fills in seqs for the events of one batch that lack one: n
+// consecutive values from the installed allocator. Returns null when there is
+// no allocator (per-file AUTOINCREMENT stays in charge) or nothing to assign.
+function allocSeqs(evs: SessionEvent[]): boolean {
+  if (seqAllocator === null) {
+    return false;
+  }
+  let missing = 0;
+  for (const e of evs) {
+    if (!e.seq) {
+      missing++;
+    }
+  }
+  if (missing === 0) {
+    return false;
+  }
+  const first = seqAllocator(missing);
+  let i = 0;
+  for (const e of evs) {
+    if (!e.seq) {
+      e.seq = first + i;
+      i++;
+    }
+  }
+  return true;
+}
+
 // parsePayload reads a stored payload back: the parsed JSON value, or the raw
 // text if it does not parse.
 function parsePayload(raw: string): unknown {
@@ -74,18 +122,23 @@ function parsePayload(raw: string): unknown {
 // are ignored. An empty batch is a no-op.
 patchClass(() => Store, "sessionEventsAppend", function (this: Store, evs: SessionEvent[]): void {
   if (evs.length === 0) return;
-  let b = `INSERT INTO session_events(agent_id, turn, span_id, parent_span_id, type, payload, ts) VALUES `;
+  allocSeqs(evs);
+  let b = `INSERT INTO session_events(${evs.some((e) => e.seq) ? "seq, " : ""}agent_id, turn, span_id, parent_span_id, type, payload, ts) VALUES `;
   const args: unknown[] = [];
   // One timestamp for the whole batch rather than one per event: the previous
   // backend's now() was transaction time and constant across the multi-row
   // INSERT, and preserving that keeps within-batch ordering carried purely by
   // seq, which is what replay already assumes.
   const ts = nowText();
+  const withSeq = evs.some((e) => e.seq);
   for (let i = 0; i < evs.length; i++) {
     if (i > 0) b += ",";
-    b += "(?,?,?,?,?,?,?)";
+    b += withSeq ? "(?,?,?,?,?,?,?,?)" : "(?,?,?,?,?,?,?)";
     const e = evs[i]!;
     const parent = e.parent_span_id ? e.parent_span_id : null; // sql.NullString: NULL when ""
+    if (withSeq) {
+      args.push(e.seq ?? 0);
+    }
     args.push(e.agent_id, e.turn ?? 0, e.span_id, parent, e.type, payloadText(e.payload), ts);
   }
   this.db.exec(b, ...args);

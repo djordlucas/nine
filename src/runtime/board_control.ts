@@ -32,9 +32,10 @@ export type boardStoreResolver = (sessionID: string) => Store | null;
 // guards), the journal events, and result delivery to the poster. Wired by
 // Assemble, granted per role by the builder's filterByRole. The board store is
 // either one store (tests, single-store layouts) or a resolver over the
-// per-agent layout; journaling goes to the journal store when one is wired —
-// the registry, until the journal itself splits per agent (§6a) — else to the
-// resolved board store.
+// per-agent layout; journaling follows it — a transition journals into the
+// acting agent's own database, where its board events belong (§6a) — with the
+// wired journal store (the registry; the single store otherwise) as the
+// fallback.
 export class boardControl implements BoardControl {
   store: Store | boardStoreResolver | null;
   journal: Store | null = null;
@@ -77,11 +78,12 @@ export class boardControl implements BoardControl {
     return this.store;
   }
 
-  // journalFor returns the store board transitions journal to: the wired
-  // journal (the registry's global journal, until §6a splits it per agent), or
-  // the resolved board store in single-store layouts.
+  // journalFor returns the store board transitions journal to: the board store
+  // the session resolves to — the acting agent's own database, where its board
+  // events belong (§6a) — with the wired journal (the registry, or the single
+  // store of a non-per-agent layout) as the fallback.
   private journalFor(sessionID: string): Store | null {
-    return this.journal ?? this.resolveBoard(sessionID);
+    return this.resolveBoard(sessionID) ?? this.journal;
   }
 
   // depthLimit mirrors the runner's bound for the posting guard.

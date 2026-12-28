@@ -21,6 +21,8 @@ import type { SQLReader } from "../agent/register_sql.js";
 import type { Store as MemoryStore } from "../memory/db.js";
 import { DefaultAgentID, type AgentStores } from "../memory/agent_stores.js";
 import { migrateToAgentStores } from "../memory/migrate_agents.js";
+import { installEventSeqAllocator } from "../memory/events.js";
+import type { SessionEvent } from "../memory/events.js";
 import { newID } from "../memory/workflows.js";
 import { type BoardConfig, type BudgetConfig, budgetOrDefault, maxQueuedOrDefault, type NotificationSinkConfig } from "../config/config.js";
 import type { Embedder } from "../embed/embedder.js";
@@ -50,6 +52,7 @@ import { seedSkills, seedUserSkills } from "./skills_seed.js";
 import { migrateSkillsToAgentStores } from "./skills_agent_migration.js";
 import { migrateBoardsToAgentStores } from "./board_agent_migration.js";
 import { migrateProcessesToAgentStores } from "./processes_agent_migration.js";
+import { migrateJournalToAgentStores } from "./journal_agent_migration.js";
 import { migrateWorkspaceBaselines, workspaceAccessFor } from "./agent_workspace.js";
 import { migrateAgentVersionsToAgentStores, reconcileAgentIdentities } from "./agent_identity.js";
 import { newStandingRunner, type StandingRunner } from "./standing_tools.js";
@@ -303,13 +306,17 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
   };
 
   const supervisor = newSupervisor(64);
-  // Adapt the memory store to SupervisorStore: its journal reads return null
-  // for an empty result where subscribe.Store wants an array.
+  // Adapt the journal store to SupervisorStore: its journal reads return null
+  // for an empty result where subscribe.Store wants an array. journalBackend
+  // starts as the registry and becomes the per-agent router once assemble has
+  // built it (§6a): the supervisor's reads and writes must see and reach the
+  // agents' own databases, not the registry's copy.
+  let journalBackend: MemoryStore | agentStoreRouter = c.store;
   const supStore: SupervisorStore = {
     sessionEventsAppend: (evs) => {
-      c.store.sessionEventsAppend(evs);
+      journalBackend.sessionEventsAppend(evs);
     },
-    sessionEventsAfter: (afterSeq, limit) => c.store.sessionEventsAfter(afterSeq, limit) ?? [],
+    sessionEventsAfter: (afterSeq, limit) => journalBackend.sessionEventsAfter(afterSeq, limit) ?? [],
     eventCursorGet: (subscriberID) => c.store.eventCursorGet(subscriberID),
     eventCursorSet: (subscriberID, seq) => {
       c.store.eventCursorSet(subscriberID, seq);
@@ -473,22 +480,48 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
   supervisor.setReactions(reactions);
 
   // Durable session-event journal (adr/event-log.md): every new session worker
-  // writes its full execution trajectory through this async batched sink. The
-  // journal stays in the registry db even with the per-agent layout: the wire's
-  // journal follow carries a single `after` seq cursor (R-PROTO.15), which
-  // per-db sequences cannot honour — fan-out reads merge on a seq that only
-  // exists per store. Agent dbs hold conversations/kv/goals; the event log is
-  // daemon-wide like processes and board_tasks.
-  const journalStore: sessionEventStore = c.store;
+  // writes its full execution trajectory through this async batched sink.
+  // Under the per-agent layout the journal is split by origin (§6a): agent
+  // events are stored in each agent's own database, daemon events in the
+  // registry. The wire's journal follow still carries a single `after` seq
+  // cursor (R-PROTO.15), so the daemon assigns seqs daemon-wide from one
+  // registry counter (memory/events.ts) and the merged reads order every
+  // store's rows on that shared seq.
   let router: agentStoreRouter | null = null;
+  let journalStore: sessionEventStore = c.store;
   if (c.agentStores !== null) {
     router = newAgentStoreRouter(c.agentStores);
+    journalBackend = router;
+    // The daemon-wide journal seq source: one registry counter, primed above
+    // the seqs the registry's legacy rows already hold, so the merged journal
+    // never reuses a seq (§6a; memory/events.ts). Installed before any agent
+    // store opens, because a store's first open seeds skills, which journal.
+    {
+      const [, latest] = c.store.sessionEventsBounds();
+      const [cur, ok] = c.store.get("journal/seq");
+      if (!ok || Number(cur) < latest) {
+        c.store.set("journal/seq", String(latest));
+      }
+    }
+    installEventSeqAllocator((n: number): number => {
+      const [v] = c.store.get("journal/seq");
+      const cur = Number(v || "0");
+      c.store.set("journal/seq", String(cur + n));
+      return cur + 1;
+    });
+    journalStore = {
+      sessionEventsAppend: (evs: SessionEvent[]) => {
+        router!.sessionEventsAppend(evs);
+      },
+    };
     // Skills are agent-scoped (adr/agent-db-consolidation.md §3): every agent
     // database is provisioned with the built-in skills and the operator's
     // [skills].user_dir files on first open — provisioning, then ownership:
     // what a session writes through skill_write lands in its agent's database
-    // and no other.
+    // and no other. A journal write into an agent database rings the daemon's
+    // journal bell too, so followers wake on agent events as on registry ones.
     c.agentStores.setOnOpen((st: MemoryStore) => {
+      st.onJournal(() => daemon.journalWritten());
       void seedSkills(st, c.embedder).catch((err) => {
         log.warn("seed skills into agent store", "err", err);
       });
@@ -538,6 +571,14 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
     } catch (err) {
       log.warn("migrate processes to agent stores failed", "err", err);
     }
+    // The registry's legacy journal rows move to their agents' databases,
+    // once (§6a), after the processes and goals they may name. Seqs are
+    // copied verbatim; the seq counter is already primed above them.
+    try {
+      await migrateJournalToAgentStores(c.agentStores);
+    } catch (err) {
+      log.warn("migrate journal to agent stores failed", "err", err);
+    }
     // Pre-existing recognized agents get the workspace baseline (§4: shared
     // by default); imports keep nothing until the operator grants (§8).
     try {
@@ -568,8 +609,8 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
     if (ckpt instanceof SQLCheckpointStore) {
       ckpt.resolve = resolve;
     }
-    // Notifications stay on the registry: their writes journal state
-    // events, and the journal is registry-global.
+    // Notifications stay on the registry: they are daemon events — about the
+    // operator, not any agent (§6a) — and their writes journal there.
   }
   const sink = newSQLEventSink(journalStore, () => daemon.notifySubscribers());
   // Every journal write, the sink's and the store's own state changes, wakes
