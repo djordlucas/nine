@@ -5,7 +5,8 @@
 // (the memory/db.ts Store pattern); commands.ts's merged CLI interface already
 // declares trace/replay, so no declare-module block is needed here.
 import { type Config, databasePath } from "../config/index.js";
-import { errorMessage, openReadOnly, type Store } from "../memory/db.js";
+import { errorMessage, type Store } from "../memory/db.js";
+import { closeStores, openJournalStores, readJournalEvents } from "./journal_files.js";
 import "../memory/events.js"; // installs Store.prototype.sessionEventsByAgent
 import type { SessionEvent } from "../memory/events.js";
 import { CLI } from "./commands.js";
@@ -30,27 +31,27 @@ patchClass(() => CLI, "trace", async function (this: CLI,
   subAgents: boolean,
 ): Promise<Error | null> {
   const dbPath = await databasePath(cfg);
-  let store: Store;
+  let stores: Store[];
   try {
-    store = await openReadOnly(dbPath);
+    stores = await openJournalStores(dbPath);
   } catch (err) {
     return new Error(`open memory store: ${errorMessage(err)}`, { cause: err });
   }
   try {
     let events: SessionEvent[] | null;
     try {
-      events = store.sessionEventsByAgent(agentID);
+      events = readJournalEvents(stores, agentID);
     } catch (err) {
       return new Error(`read session events: ${errorMessage(err)}`, { cause: err });
     }
     if (subAgents) {
-      formatTraceTree(this.out, agentID, events, turn, (id) => store.sessionEventsByAgent(id));
+      formatTraceTree(this.out, agentID, events, turn, (id) => readJournalEvents(stores, id));
     } else {
       formatTrace(this.out, agentID, events, turn);
     }
     return null;
   } finally {
-    store.close();
+    closeStores(stores);
   }
 });
 
@@ -71,24 +72,24 @@ patchClass(() => CLI, "replay", async function (this: CLI,
   return null;
 });
 
-// readEvents opens the memory store read-only (see Trace) and returns agentID's
-// journal.
+// readEvents opens the registry and every per-agent database read-only (see
+// Trace) and returns agentID's journal, merged on the shared seq order.
 async function readEvents(cfg: Config, agentID: string): Promise<SessionEvent[] | null | Error> {
   const dbPath = await databasePath(cfg);
-  let store: Store;
+  let stores: Store[];
   try {
-    store = await openReadOnly(dbPath);
+    stores = await openJournalStores(dbPath);
   } catch (err) {
     return new Error(`open memory store: ${errorMessage(err)}`, { cause: err });
   }
   try {
     try {
-      return store.sessionEventsByAgent(agentID);
+      return readJournalEvents(stores, agentID);
     } catch (err) {
       return new Error(`read session events: ${errorMessage(err)}`, { cause: err });
     }
   } finally {
-    store.close();
+    closeStores(stores);
   }
 }
 

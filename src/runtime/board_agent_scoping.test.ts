@@ -50,17 +50,17 @@ describe("boards agent scoping", () => {
       expect(bc.list("conv_b", "", 0, 0)).toBe(null);
       expect(() => bc.claim("conv_b", t.id)).toThrow(/not queued/);
 
-      // A's own session claims and completes; the transition journals to the
-      // wired journal (the registry), not the board store.
+      // A's own session claims and completes; the transition journals into A's
+      // own database (§6a) — the registry holds no agent board events.
       const claimed = bc.claim("conv_a", t.id);
       expect(claimed.claimed_by).toBe("conv_a");
       const done = bc.complete("conv_a", t.id, "done text");
       expect(done.status).toBe(BoardDone);
-      const evs = reg.sessionEventsByAgent("conv_a") ?? [];
-      expect(evs.some((e) => e.type === "task_claimed")).toBe(true);
-      expect(evs.some((e) => e.type === "task_done")).toBe(true);
       const aevs = a.sessionEventsByAgent("conv_a") ?? [];
-      expect(aevs.some((e) => e.type === "task_done")).toBe(false);
+      expect(aevs.some((e) => e.type === "task_claimed")).toBe(true);
+      expect(aevs.some((e) => e.type === "task_done")).toBe(true);
+      const revs = reg.sessionEventsByAgent("conv_a") ?? [];
+      expect(revs.some((e) => e.type === "task_done")).toBe(false);
     } finally {
       m.close();
       rmSync(dir, { recursive: true, force: true });

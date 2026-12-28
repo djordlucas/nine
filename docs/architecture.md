@@ -684,8 +684,9 @@ fast if the file cannot be opened.
    │                     triggers; each agent holds and fires its own schedules
    ├─ human_requests     HITL question/answer state
    ├─ interactive_sessions  which sessions are HITL-eligible
-   ├─ session_events     append-only execution journal (seq, span, JSONB payload)
-   ├─ event_cursors      per-subscriber durable journal position
+   ├─ session_events     per-agent: execution journal (seq is daemon-wide, so the
+   │                     merged journal keeps one order; registry holds daemon events)
+   ├─ event_cursors      per-subscriber durable journal position (registry)
    └─ related_sessions   derived cross-session links (pull-surfaced in context)
 ```
 

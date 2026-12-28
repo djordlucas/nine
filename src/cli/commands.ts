@@ -16,6 +16,7 @@ import path from "node:path";
 import { type Config, databasePath, socketPath } from "../config/index.js";
 import type { Report } from "../context/index.js";
 import { errorMessage, open, openReadOnly, type Store } from "../memory/db.js";
+import { closeStores, journalAgents, openJournalStores, readJournalEvents } from "./journal_files.js";
 import "../memory/events.js"; // installs Store.prototype.sessionEventsByAgent / sessionAgents
 import type { SessionEvent } from "../memory/events.js";
 import "../memory/user_notifications.js"; // installs userNotificationList / userNotificationMarkSeen
@@ -578,23 +579,23 @@ export class CLI {
       return this.allReflections(cfg);
     }
     const dbPath = await databasePath(cfg);
-    let store: Store;
+    let stores: Store[];
     try {
-      store = await openReadOnly(dbPath);
+      stores = await openJournalStores(dbPath);
     } catch (err) {
       return new Error(`open memory store: ${errorMessage(err)}`, { cause: err });
     }
     try {
       let events: SessionEvent[] | null;
       try {
-        events = store.sessionEventsByAgent(agentID);
+        events = readJournalEvents(stores, agentID);
       } catch (err) {
         return new Error(`read session events: ${errorMessage(err)}`, { cause: err });
       }
       printReflections(this.out, agentID, events);
       return null;
     } finally {
-      store.close();
+      closeStores(stores);
     }
   }
 
@@ -602,26 +603,26 @@ export class CLI {
   // in the journal (per-session reflection, internal/runtime/reflect_agent.go).
   async allReflections(cfg: Config): Promise<Error | null> {
     const dbPath = await databasePath(cfg);
-    let store: Store;
+    let stores: Store[];
     try {
-      store = await openReadOnly(dbPath);
+      stores = await openJournalStores(dbPath);
     } catch (err) {
       return new Error(`open memory store: ${errorMessage(err)}`, { cause: err });
     }
     try {
-      let agents: string[] | null;
+      let agents: string[];
       try {
-        agents = store.sessionAgents();
+        agents = journalAgents(stores);
       } catch (err) {
         return new Error(`list journal agents: ${errorMessage(err)}`, { cause: err });
       }
       let found = false;
-      for (const a of agents ?? []) {
+      for (const a of agents) {
         if (!a.startsWith(reflectionAgentPrefix)) continue;
         found = true;
         let events: SessionEvent[] | null;
         try {
-          events = store.sessionEventsByAgent(a);
+          events = readJournalEvents(stores, a);
         } catch (err) {
           return new Error(`read session events: ${errorMessage(err)}`, { cause: err });
         }
@@ -632,7 +633,7 @@ export class CLI {
       }
       return null;
     } finally {
-      store.close();
+      closeStores(stores);
     }
   }
 

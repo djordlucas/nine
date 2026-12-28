@@ -20,6 +20,13 @@ is DB-assigned and monotonic; reads for one `agent_id` are returned in `seq` ord
 conforming implementation **MUST NOT** expose journal mutation to agents (it is
 daemon-private, R-MEM.4).
 
+Under the per-agent layout (`adr/agent-db-consolidation.md` §6a) the journal is **split
+by origin**: agent events — session journals, process and board transitions, goal events —
+are stored in the agent's own database, daemon events (operator notifications, daemon
+lifecycle) in the registry. `seq` is then **assigned daemon-wide from one registry
+counter**, not per file, so the merged journal — `journal_follow` (R-PROTO.15), the
+subscribers, trace and replay — keeps a single total order across databases.
+
 ---
 
 ## R-EVT.2 — producer: the async batched sink

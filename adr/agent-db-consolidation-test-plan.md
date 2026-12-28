@@ -5,7 +5,7 @@
 phased implementation of that design — phase 1 (skills agent-scoped, §3),
 phase 2 (the agent database as the unit: export/import, identity, version
 history, §1/§7a/§8), phase 3 (boards agent-owned, §6) — and the phases still
-ahead (processes, events, grants, plugins, loops).
+ahead (loops, the Builder grants view, the JS toolchain).
 
 This plan verifies, on real hardware with real data, that each phase behaves
 as the design specifies. Sections T1–T3 cover merged or in-flight phases; T4+
@@ -92,7 +92,7 @@ Prerequisite: at least two stored agents with running sessions; a
 | 3.3 | A's session `board_post`; B's session `board_list` | B's list is empty — no cross-agent pool |
 | 3.4 | B's worker tries `board_claim` on A's task id | Refused: not queued (not on B's board) |
 | 3.5 | A's boardworker claims on its clock | Claims A's oldest queued task only, never B's |
-| 3.6 | Complete a task | `task_done` journals to the global journal (`nine trace`, web UI see it live) |
+| 3.6 | Complete a task | `task_done` journals to the acting agent's own journal (§6a) and surfaces on the merged feed (`nine trace`, web UI) |
 | 3.7 | Boot on pre-upgrade data with legacy `board_tasks` | `migrated board tasks into agent databases` once; claims attributed by claimant/poster survive (status, timestamps intact); unattributable rows land on the default agent's board |
 | 3.8 | Delete a task from an agent's board; restart | Not resurrected by the one-time migration |
 | 3.9 | Kill an agent-worker mid-claim (SIGKILL), restart the daemon | The orphaned `running` task is requeued on **its own agent's** board only; other agents' boards untouched |
@@ -147,12 +147,29 @@ The wire surface is `nine grants workspace grant|deny|revoke <agent-id>` (or
 | 7.5 | Share a custom loop agent-to-agent | Receiver gates it behind import-style review; provenance (author, source hash, Javy version) travels |
 | 7.6 | Long-run soak (the design's own gate for the JS toolchain) | A multi-hour live-mode run holds memory flat — QuickJS reference counting leaks cycles if it fails |
 
+## T8 — The journal splits by origin (§6a, phase 7)
+
+Agent events are stored in the agent's own database; daemon events (operator
+notifications, daemon lifecycle) in the registry. Seqs are assigned
+daemon-wide from one registry counter, so the merged journal — the wire's
+`journal_follow` and its single `after` cursor (R-PROTO.15), the
+subscribers, trace and replay — keeps one total order across files.
+
+| # | Test | Expected |
+|---|------|----------|
+| 8.1 | Run a turn in agent A's session | The session's events are in A's own database (`agents/<id>.db`), not the registry's journal |
+| 8.2 | `journal_follow` / web UI `/events` while two agents run | Both agents' events stream in one seq order, no duplicates, no gaps reused |
+| 8.3 | A board or process transition | Journals into the acting agent's database; `nine trace` and the merged reads still surface it |
+| 8.4 | `nine trace <session>` / `nine replay` with the daemon down | Resolves the session's agent database and prints the full journal (the CLI opens the registry plus every agent db read-only) |
+| 8.5 | Boot on pre-§6a data | The migration moves the registry's legacy journal rows to their agents, keeps daemon rows in place, and primes the seq counter above the highest moved seq; a re-boot moves nothing again |
+| 8.6 | Operator notification, instance naming | Journaled in the registry (daemon events), still visible on the merged feed |
+
 ## Cross-cutting regressions (after every phase)
 
 | # | Check |
 |---|------|
 | R.1 | `npm test` green on hardware |
-| R.2 | `nine trace` and journal follow still stream — the journal stays registry-global until the §6a phase |
+| R.2 | `nine trace` and journal follow still stream — the journal is split by origin since phase 7, merged on the daemon-wide seq |
 | R.3 | Backup/restore round-trip: the `VACUUM INTO` snapshot set opens cleanly |
 | R.4 | Web UI Builder: agents list, compose, run unchanged |
 | R.5 | An older CLI still talks to the new daemon — added fields are optional; refusals are new `error` replies, not protocol breaks |
@@ -170,5 +187,8 @@ The wire surface is `nine grants workspace grant|deny|revoke <agent-id>` (or
   the default agent's database until the store reopens (the creating session
   keeps it open in practice). The boot migration carries the registry's legacy
   rows to their owners once and clears the copies, so no row fires twice.
-- The journal split (§6a) is not covered here: until it lands, board, process
-  and goal transitions journal to the registry's global journal by design.
+- The journal split (§6a, phase 7): a journal write whose agent id resolves to
+  an agent store that is not open lands in the registry for that write (still
+  visible to every merged read) and its store is opened for the next one.
+  Sub-agent trajectories journal under their own ids; until §6b's containment
+  lands, ids the router cannot resolve stay in the registry.

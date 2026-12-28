@@ -301,6 +301,20 @@ export async function runDaemon(): Promise<void> {
       skillsUserDir: cfg.skills.user_dir,
     });
     const daemon = asm.daemon;
+    // The journal is split by origin (§6a): the pre-assemble scrub covered the
+    // registry's rows; the agents' own journals are scrubbed through the
+    // store router once it exists.
+    if (asm.storeRouter !== null && (eventRetention(cfg).keepTurns > 0 || eventRetention(cfg).maxAgeMs > 0)) {
+      try {
+        const { keepTurns: turns, maxAgeMs: age } = eventRetention(cfg);
+        const n = (asm.storeRouter as unknown as { sessionEventsScrub(t: number, a: number): number }).sessionEventsScrub(turns, age);
+        if (n > 0) {
+          log.info("scrubbed session events in agent databases", "deleted", n, "keep_turns", turns);
+        }
+      } catch (err) {
+        log.warn("session events scrub (agent stores)", "err", err);
+      }
+    }
     const identity = llmIdentity(cfg);
     daemon.configureModel(identity.provider, identity.model);
     try {

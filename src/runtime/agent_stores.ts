@@ -438,9 +438,162 @@ export class agentStoreRouter {
   userNotificationCreate(id: string, agentID: string, message: string): void {
     this.mgr.registry().userNotificationCreate(id, agentID, message);
   }
-  // The journal stays registry-global until it splits per agent (§6a).
+  // --- journal: split by origin (adr/agent-db-consolidation.md §6a) ---
+  //
+  // Agent events — session journals, process and board transitions — are
+  // stored in the agent's own database; daemon events (operator
+  // notifications, daemon lifecycle) stay in the registry. Seqs are
+  // assigned daemon-wide from the registry (memory/events.ts), so the
+  // merged journal — journal_follow, the subscribers, trace and replay —
+  // keeps the single seq order the wire's cursor requires (R-PROTO.15).
+
+  // journalStoreOf resolves the store one id's events belong in: a process
+  // id to the store holding its row, a session to its agent's database, a
+  // goal to the store that holds it — else the registry, the home of daemon
+  // events. A session whose agent store is not open lands in the registry
+  // this write (visible to every merged read) and its store is opened for
+  // the next one.
+  private journalStoreOf(id: string): MemoryStore {
+    const proc = this.storeOfProcess(id);
+    if (proc !== null) {
+      return proc[0];
+    }
+    const [agentID, ok] = this.mgr.registry().sessionIndexGet(id);
+    if (ok && agentID !== "") {
+      const st = this.openStores.get(agentID) ?? this.mgr.openStoreMap().get(agentID);
+      if (st !== undefined) {
+        return st;
+      }
+      void this.mgr.agentStore(agentID).then(
+        (opened) => this.noteOpen(agentID, opened),
+        () => {},
+      );
+      return this.mgr.registry();
+    }
+    for (const st of this.eachOpenStore()) {
+      if (st.goalGet(id) !== null) {
+        return st;
+      }
+    }
+    return this.mgr.registry();
+  }
+
+  // journalStores is where one id's events may be read from: its home store
+  // and the registry (the transition-period fallback), home store first.
+  private journalStores(id: string): MemoryStore[] {
+    const home = this.journalStoreOf(id);
+    const reg = this.mgr.registry();
+    if (home === reg) {
+      return [reg];
+    }
+    return [home, reg];
+  }
+
+  // allJournalStores is every store journal rows may live in: the open agent
+  // stores and the registry.
+  private allJournalStores(): MemoryStore[] {
+    return this.processStores();
+  }
+
   sessionEventsAppend(evs: SessionEvent[]): void {
-    this.mgr.registry().sessionEventsAppend(evs);
+    if (evs.length === 0) {
+      return;
+    }
+    const groups = new Map<MemoryStore, SessionEvent[]>();
+    for (const ev of evs) {
+      const st = this.journalStoreOf(ev.agent_id);
+      const batch = groups.get(st);
+      if (batch === undefined) {
+        groups.set(st, [ev]);
+      } else {
+        batch.push(ev);
+      }
+    }
+    for (const [st, batch] of groups) {
+      st.sessionEventsAppend(batch);
+    }
+  }
+  // A daemon-wide read merges every store's rows on the shared seq order.
+  sessionEventsAfter(afterSeq: number, limit: number): SessionEvent[] | null {
+    let out: SessionEvent[] | null = null;
+    for (const st of this.allJournalStores()) {
+      for (const e of st.sessionEventsAfter(afterSeq, limit) ?? []) {
+        (out ??= []).push(e);
+      }
+    }
+    if (out === null) {
+      return null;
+    }
+    out.sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
+    const seen = new Set<number>();
+    out = out.filter((e) => {
+      const k = e.seq ?? 0;
+      if (seen.has(k)) {
+        return false;
+      }
+      seen.add(k);
+      return true;
+    });
+    if (limit > 0 && out.length > limit) {
+      out = out.slice(0, limit);
+    }
+    return out;
+  }
+  sessionEventsBounds(): [number, number] {
+    let oldest = 0;
+    let latest = 0;
+    for (const st of this.allJournalStores()) {
+      const [o, l] = st.sessionEventsBounds();
+      if (o > 0 && (oldest === 0 || o < oldest)) {
+        oldest = o;
+      }
+      if (l > latest) {
+        latest = l;
+      }
+    }
+    return [oldest, latest];
+  }
+  sessionEventsScrub(keepTurns: number, maxAgeMs: number): number {
+    let n = 0;
+    for (const st of this.allJournalStores()) {
+      n += st.sessionEventsScrub(keepTurns, maxAgeMs);
+    }
+    return n;
+  }
+  lastEventSeq(agentID: string): number {
+    let seq = 0;
+    for (const st of this.journalStores(agentID)) {
+      const s = st.lastEventSeq(agentID);
+      if (s > seq) {
+        seq = s;
+      }
+    }
+    return seq;
+  }
+  latestTurnResult(agentID: string): string {
+    for (const st of this.journalStores(agentID)) {
+      const r = st.latestTurnResult(agentID);
+      if (r !== "") {
+        return r;
+      }
+    }
+    return "";
+  }
+  sessionAgents(): string[] | null {
+    const seen = new Set<string>();
+    let out: string[] | null = null;
+    for (const st of this.allJournalStores()) {
+      for (const a of st.sessionAgents() ?? []) {
+        if (!seen.has(a)) {
+          seen.add(a);
+          (out ??= []).push(a);
+        }
+      }
+    }
+    if (out !== null) {
+      out.sort();
+    }
+    return out;
   }
 
   agentList(): MemoryAgent[] | null {
@@ -528,10 +681,24 @@ export class agentStoreRouter {
     return this.mgr.registry().workflowFail(id, all);
   }
 
-  // SessionEventsByAgent reads the registry journal: session_events stay
-  // daemon-wide there (single seq cursor, R-PROTO.15), not in agent dbs.
+  // SessionEventsByAgent reads the agent's own journal (§6a): the events of
+  // the agent the session runs from, plus whatever rows a transition-period
+  // write left in the registry — merged by seq, the one order that exists.
   sessionEventsByAgent(agentID: string): SessionEvent[] | null {
-    return this.mgr.registry().sessionEventsByAgent(agentID);
+    const seen = new Set<number>();
+    let out: SessionEvent[] | null = null;
+    for (const st of this.journalStores(agentID)) {
+      for (const e of st.sessionEventsByAgent(agentID) ?? []) {
+        if (!seen.has(e.seq ?? 0)) {
+          seen.add(e.seq ?? 0);
+          (out ??= []).push(e);
+        }
+      }
+    }
+    if (out !== null) {
+      out.sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
+    }
+    return out;
   }
   sessionGet(id: string): [SessionSummary | null, boolean] {
     return this.storeFor(id).sessionGet(id);
@@ -666,11 +833,10 @@ export class agentStoreRouter {
         // index entry's own fields so the roster still lists it.
         sum = { id: e.id, status: e.status, created_at: e.createdAt, updated_at: e.updatedAt, age_seconds: 0 };
       }
-      // The journal stays registry-global (§6a), so the event count comes
-      // from there; the goals/processes that guard a session are its agent's
-      // own (§1), so the protected flag resolves through this router.
-      const reg = this.mgr.registry();
-      const evs = reg.sessionEventsByAgent(e.id);
+      // The journal is split by origin (§6a): the session's events live in
+      // its agent's database, so the count resolves through this router; the
+      // goals/processes that guard it are its agent's own too (§1).
+      const evs = this.sessionEventsByAgent(e.id);
       if (evs !== null) {
         sum.events = evs.length;
       }
@@ -708,16 +874,6 @@ export class agentStoreRouter {
     }
     out.push(...(this.mgr.registry().sessionsReapable(maxAgeMs) ?? []));
     return out;
-  }
-
-  // SessionEventsAfter reads the registry journal only: the follow cursor is one
-  // daemon-wide seq, which per-db sequences cannot honour.
-  sessionEventsAfter(afterSeq: number, limit: number): SessionEvent[] | null {
-    return this.mgr.registry().sessionEventsAfter(afterSeq, limit);
-  }
-
-  sessionEventsBounds(): [number, number] {
-    return this.mgr.registry().sessionEventsBounds();
   }
 
   // UserNotificationList reads the registry: notification writes journal state
