@@ -378,8 +378,10 @@ export class Daemon {
   // tool test-runs (configureWasmTools); 0 = runner default.
   wasmToolMaxMemoryMB = 0;
 
-  // procs is the process store (see configureProcesses); procWake asks the
-  // process runner for a pass now. Both null on a daemon with no processes.
+  // procs is the process backend (see configureProcesses) — the per-agent
+  // store router under the per-agent layout, so a process's row resolves to
+  // its agent's database (§1); procWake asks the process runner for a pass
+  // now. Both null on a daemon with no processes.
   procs: ProcessBackend | null = null;
   procWake: (() => void) | null = null;
 

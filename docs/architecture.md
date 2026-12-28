@@ -674,13 +674,14 @@ fast if the file cannot be opened.
    ├─ files              spilled tool output + FTS5 (read_file, file_search_text)
    ├─ vectors            float32 blob embeddings   (skills, session-index, agent namespaces)
    ├─ conversations      message history, scratchpad, status
-   ├─ goals              open-ended intentions, parent link for sub-goals
+   ├─ goals              per-agent: open-ended intentions, parent link for sub-goals
    ├─ notifications      pending push messages → next active turn
    ├─ user_notifications human-facing feed (nine notifications)
    ├─ workflows          multi-step plans (steps as JSON array on the row)
    ├─ skills             per-agent: built-in + user (provisioned) + agent-authored, by source
    ├─ agent_versions     per-agent: the agent's version history, travels with its file
-   ├─ processes          what runs between turns: definition, run state, triggers
+   ├─ processes          per-agent: what runs between turns — definition, run state,
+   │                     triggers; each agent holds and fires its own schedules
    ├─ human_requests     HITL question/answer state
    ├─ interactive_sessions  which sessions are HITL-eligible
    ├─ session_events     append-only execution journal (seq, span, JSONB payload)

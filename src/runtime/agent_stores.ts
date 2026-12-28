@@ -8,8 +8,10 @@ import { AgentStores, DefaultAgentID, type SessionIndexEntry } from "../memory/a
 import { AgentActive, type Agent as MemoryAgent, AgentPatch, AgentVersion } from "../memory/agents.js";
 import type { BoardTask, BoardTaskPatch } from "../memory/board.js";
 import type { Store as MemoryStore } from "../memory/db.js";
+import type { Process } from "../memory/processes.js";
 import type { SessionEvent } from "../memory/events.js";
 import type { Goal } from "../memory/goals.js";
+import type { GeneratedTool } from "../memory/tools.js";
 import type { HumanRequest } from "../memory/hitl.js";
 import type { Job } from "../memory/jobs.js";
 import type { SessionDeleteCounts, SessionSummary } from "../memory/sessions.js";
@@ -19,14 +21,16 @@ import type { UserNotification } from "../memory/user_notifications.js";
 import type { Workflow } from "../workflow/workflow.js";
 
 // agentStoreRouter routes the daemon's store surface over the per-agent layout
-// (adr/agents-concept.md A4, adr/agent-db-consolidation.md §1/§3): cross-agent
-// coordination state (processes, board, agent definitions, session index)
-// lives in the registry db; each agent's own state — including its skills —
+// (adr/agents-concept.md A4, adr/agent-db-consolidation.md §1/§3): the registry
+// holds the agent definitions, the session index and the cross-agent journal;
+// each agent's own state — its skills, its board, its processes and goals —
 // lives in its own db, opened lazily by the manager
 // (LRU-capped, Q35). The router implements queryBackend (plus the kv and
 // conversation interfaces the handlers type-assert) by delegating to the right
 // store per call: session-scoped calls route through the session index,
-// daemon-wide reads fan out across every agent db and merge.
+// daemon-wide reads fan out across every agent db and merge. Processes and
+// goals are agent-owned too (§1): the registry holds the agent definitions,
+// the session index, the journal and the legacy pre-agents copy.
 export class agentStoreRouter {
   mgr: AgentStores;
   // openStores caches already-open agent stores so the synchronous queryBackend
@@ -250,6 +254,195 @@ export class agentStoreRouter {
     }
     return this.mgr.registry().boardTaskDelete(id);
   }
+  // --- processes: agent-owned (adr/agent-db-consolidation.md §1) ---
+  //
+  // Jobs, processes and cron schedules are agent-owned: each agent holds and
+  // fires its own schedules in its database when its store is open, and the
+  // daemon's role is to wake the agent when one is due. A process belongs to
+  // the agent its session runs from (the session index decides); a process
+  // bound to a goal belongs to the agent that holds the goal; a process with
+  // neither — a config-declared watcher, a self-reflection run — belongs to
+  // the default agent, the home of daemon-spawned sessions (Q28). The
+  // registry's rows are the pre-agents legacy copy: reads merge them in until
+  // the boot migration carries them off.
+
+  // processStores is every store process rows may live in: the open agent
+  // stores, then the registry (the legacy copy).
+  private processStores(): MemoryStore[] {
+    const out: MemoryStore[] = [];
+    for (const st of this.eachOpenStore()) {
+      out.push(st);
+    }
+    out.push(this.mgr.registry());
+    return out;
+  }
+
+  // processOwnerAgent names the agent whose database owns p.
+  processOwnerAgent(p: Process): string {
+    const sessionID = p.session_id ?? "";
+    if (sessionID !== "") {
+      const [agentID, ok] = this.mgr.registry().sessionIndexGet(sessionID);
+      if (ok && agentID !== "") {
+        return agentID;
+      }
+    }
+    const goalID = p.goal_id ?? "";
+    if (goalID !== "") {
+      for (const st of this.eachOpenStore()) {
+        if (st.goalGet(goalID) !== null) {
+          return this.agentIDOfStore(st);
+        }
+      }
+    }
+    return DefaultAgentID;
+  }
+
+  // agentIDOfStore is the roster id whose open store this is, or the default
+  // agent for one this router cannot attribute (the registry is never passed
+  // here; callers route it themselves).
+  private agentIDOfStore(st: MemoryStore): string {
+    for (const [id, open] of this.openStores) {
+      if (open === st) {
+        return id;
+      }
+    }
+    for (const [id, open] of this.mgr.openStoreMap()) {
+      if (open === st) {
+        return id;
+      }
+    }
+    return DefaultAgentID;
+  }
+
+  // ownerStore returns the store a process owned by agentID lives in, when it
+  // is open; the registry when it is not (the legacy fallback).
+  private ownerStore(agentID: string): MemoryStore {
+    const st = this.openStores.get(agentID) ?? this.mgr.openStoreMap().get(agentID);
+    return st ?? this.mgr.registry();
+  }
+
+  // storeOfProcess finds the store holding the row id, for an update routed by
+  // id; the registry is the last place looked.
+  private storeOfProcess(id: string): [MemoryStore, Process] | null {
+    for (const st of this.processStores()) {
+      const [p, ok] = st.processGet(id);
+      if (ok) {
+        return [st, p];
+      }
+    }
+    return null;
+  }
+
+  processGet(id: string): [Process, boolean] {
+    const hit = this.storeOfProcess(id);
+    if (hit !== null) {
+      return [hit[1], true];
+    }
+    return [{ id: "", tool: "", state: "", mode: "", owner: false }, false];
+  }
+
+  processUpsertDefinition(p: Process): void {
+    // A row that already exists keeps its database, wherever that is; a new
+    // row lands in its owner's.
+    const hit = this.storeOfProcess(p.id);
+    const st = hit !== null ? hit[0] : this.ownerStore(this.processOwnerAgent(p));
+    st.processUpsertDefinition(p);
+  }
+
+  private updateById<T>(id: string, op: (st: MemoryStore) => T, missing: T): T {
+    const hit = this.storeOfProcess(id);
+    if (hit === null) {
+      return missing;
+    }
+    return op(hit[0]);
+  }
+
+  processSetState(id: string, state: string): boolean {
+    return this.updateById(id, (st) => st.processSetState(id, state), false);
+  }
+  processStop(id: string, by: string): boolean {
+    return this.updateById(id, (st) => st.processStop(id, by), false);
+  }
+  processDelete(id: string): void {
+    this.updateById(id, (st) => st.processDelete(id), undefined);
+  }
+  processSetNextAt(id: string, nextAt: Date): void {
+    this.updateById(id, (st) => st.processSetNextAt(id, nextAt), undefined);
+  }
+  processRecovered(id: string): void {
+    this.updateById(id, (st) => st.processRecovered(id), undefined);
+  }
+  processAdvance(id: string, cursor: string, nextAt: Date): boolean {
+    return this.updateById(id, (st) => st.processAdvance(id, cursor, nextAt), false);
+  }
+  processCompleteCycle(id: string, nextAt: Date): boolean {
+    return this.updateById(id, (st) => st.processCompleteCycle(id, nextAt), false);
+  }
+  processFail(id: string, errMsg: string, nextAt: Date, state: string): boolean {
+    return this.updateById(id, (st) => st.processFail(id, errMsg, nextAt, state), false);
+  }
+  processUsageAdd(id: string, tokens: number): void {
+    this.updateById(id, (st) => st.processUsageAdd(id, tokens), undefined);
+  }
+  processUsageReset(id: string): void {
+    this.updateById(id, (st) => st.processUsageReset(id), undefined);
+  }
+
+  private mergeProcesses(read: (st: MemoryStore) => Process[] | null): Process[] | null {
+    let out: Process[] | null = null;
+    for (const st of this.processStores()) {
+      let rows: Process[] | null;
+      try {
+        rows = read(st);
+      } catch (err) {
+        log.warn("process read across agent stores", "err", err);
+        continue;
+      }
+      for (const p of rows ?? []) {
+        (out ??= []).push(p);
+      }
+    }
+    if (out !== null) {
+      out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    }
+    return out;
+  }
+
+  processList(): Process[] | null {
+    return this.mergeProcesses((st) => st.processList());
+  }
+  processesDue(): Process[] | null {
+    return this.mergeProcesses((st) => st.processesDue());
+  }
+  processesLive(): Process[] | null {
+    return this.mergeProcesses((st) => st.processesLive());
+  }
+  processesStoppedBy(by: string): Process[] | null {
+    return this.mergeProcesses((st) => st.processesStoppedBy(by));
+  }
+  processesOfSession(sessionID: string): Process[] | null {
+    return this.mergeProcesses((st) => st.processesOfSession(sessionID));
+  }
+  processesRunning(): number {
+    let n = 0;
+    for (const st of this.processStores()) {
+      n += st.processesRunning();
+    }
+    return n;
+  }
+  generatedToolGet(name: string): [GeneratedTool, boolean] {
+    return this.mgr.registry().generatedToolGet(name);
+  }
+  // Operator notifications stay in the registry (§6a): they are addressed to
+  // the operator, not the agent.
+  userNotificationCreate(id: string, agentID: string, message: string): void {
+    this.mgr.registry().userNotificationCreate(id, agentID, message);
+  }
+  // The journal stays registry-global until it splits per agent (§6a).
+  sessionEventsAppend(evs: SessionEvent[]): void {
+    this.mgr.registry().sessionEventsAppend(evs);
+  }
+
   agentList(): MemoryAgent[] | null {
     return this.mgr.registry().agentList();
   }
@@ -373,20 +566,57 @@ export class agentStoreRouter {
     const st = await this.storeForAsync(agentID);
     return st.drainQueuedMessage(agentID);
   }
-  // Goals are daemon-wide (registry), like processes and board_tasks: their
-  // writes journal state events (goal_created/…), and the wire journal follow
-  // carries a single seq cursor that only one db can honour.
+  // Goals are agent-owned like the processes bound to them (§1): a goal lives
+  // in the database of the agent that created it, and reads resolve wherever
+  // the goal is held. The operator surface's writes (goal_create from the
+  // daemon, config standing agents) seat in the default agent's database.
+  // Goal writes journal state events into the store that holds them; the wire
+  // journal follow keeps its single registry cursor until §6a splits it.
   goalGet(id: string): Goal | null {
+    for (const st of this.eachOpenStore()) {
+      const g = st.goalGet(id);
+      if (g !== null) {
+        return g;
+      }
+    }
     return this.mgr.registry().goalGet(id);
   }
   goalCreate(id: string, desc: string, parentID: string, parentType: string): void {
-    this.mgr.registry().goalCreate(id, desc, parentID, parentType);
+    this.operatorGoalStore().goalCreate(id, desc, parentID, parentType);
   }
   goalDelete(id: string): string[] | null {
+    for (const st of this.eachOpenStore()) {
+      const g = st.goalGet(id);
+      if (g !== null) {
+        return st.goalDelete(id);
+      }
+    }
     return this.mgr.registry().goalDelete(id);
   }
   goalUpdateStatus(id: string, status: string): void {
+    for (const st of this.eachOpenStore()) {
+      const g = st.goalGet(id);
+      if (g !== null) {
+        st.goalUpdateStatus(id, status);
+        return;
+      }
+    }
     this.mgr.registry().goalUpdateStatus(id, status);
+  }
+  goalUpdateDescription(id: string, description: string): void {
+    for (const st of this.eachOpenStore()) {
+      const g = st.goalGet(id);
+      if (g !== null) {
+        st.goalUpdateDescription(id, description);
+        return;
+      }
+    }
+    this.mgr.registry().goalUpdateDescription(id, description);
+  }
+  // operatorGoalStore is the default agent's store, the home of the
+  // operator's and config's goals; the registry is the legacy fallback.
+  private operatorGoalStore(): MemoryStore {
+    return this.ownerStore(DefaultAgentID);
   }
 
   userNotificationMarkSeen(id: string): void {
@@ -396,7 +626,26 @@ export class agentStoreRouter {
   // --- daemon-wide reads: fan out and merge ---
 
   goalList(): Goal[] | null {
-    return this.mgr.registry().goalList();
+    let out: Goal[] | null = null;
+    const seen = new Set<string>();
+    for (const st of this.eachOpenStore()) {
+      for (const g of st.goalList() ?? []) {
+        if (!seen.has(g.id)) {
+          seen.add(g.id);
+          (out ??= []).push(g);
+        }
+      }
+    }
+    for (const g of this.mgr.registry().goalList() ?? []) {
+      if (!seen.has(g.id)) {
+        seen.add(g.id);
+        (out ??= []).push(g);
+      }
+    }
+    if (out !== null) {
+      out.sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
+    }
+    return out;
   }
 
   sessionList(): SessionSummary[] | null {
@@ -417,19 +666,20 @@ export class agentStoreRouter {
         // index entry's own fields so the roster still lists it.
         sum = { id: e.id, status: e.status, created_at: e.createdAt, updated_at: e.updatedAt, age_seconds: 0 };
       }
-      // The journal and the goals/processes that guard a session live in the
-      // registry, so the event count and the protected flag come from there.
+      // The journal stays registry-global (§6a), so the event count comes
+      // from there; the goals/processes that guard a session are its agent's
+      // own (§1), so the protected flag resolves through this router.
       const reg = this.mgr.registry();
       const evs = reg.sessionEventsByAgent(e.id);
       if (evs !== null) {
         sum.events = evs.length;
       }
       let prot = false;
-      const g = reg.goalGet(e.id);
+      const g = this.goalGet(e.id);
       if (g !== null && g.status === "active") {
         prot = true;
       }
-      const procs = reg.processesOfSession(e.id);
+      const procs = this.processesOfSession(e.id);
       if (procs !== null && procs.length > 0) {
         prot = true;
       }

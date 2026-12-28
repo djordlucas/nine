@@ -98,14 +98,21 @@ Prerequisite: at least two stored agents with running sessions; a
 | 3.9 | Kill an agent-worker mid-claim (SIGKILL), restart the daemon | The orphaned `running` task is requeued on **its own agent's** board only; other agents' boards untouched |
 | 3.10 | Operator `nine board list` / web UI Board section | Merged view across agents, newest first |
 
-## T4 — Processes and schedules are agent-owned (§1/§2b, ahead)
+## T4 — Processes and schedules are agent-owned (§1/§2b, phase 6)
+
+Process and goal rows live in the owning agent's database: a process belongs to
+the agent its session runs from, a goal-bound one to the agent that holds the
+goal, and a sessionless one (config-declared watchers, self-reflection) to the
+default agent. The daemon's runner fans out across the open agent databases,
+so each agent's schedules fire from its own file; the registry keeps only the
+pre-agents copy until the boot migration carries it off.
 
 | # | Test | Expected |
 |---|------|----------|
 | 4.1 | Cron/every process under agent A | Fires while A's store is open; the daemon wakes A for due schedules |
 | 4.2 | Stop the daemon across a schedule boundary; restart | Missed fires run per catch-up — not lost, not double-run |
 | 4.3 | Two agents with identical schedule configs | Each fires independently from its own database |
-| 4.4 | `[[process]]` after the change | Only resource caps and `authoritative` remain in `nine.toml`; per-process tool and schedule settings live in the agent database |
+| 4.4 | `[[process]]` after the change | The block's row lands in the default agent's database, not the registry's; `[processes]` caps and `authoritative` stay in `nine.toml`. (The full shrink — per-process tool and schedule settings declared by the loop rather than the file — completes with §2b's loop phase.) |
 
 ## T5 — Grants: registry state, fail-closed (§7a/§4, phase 4)
 
@@ -158,5 +165,10 @@ The wire surface is `nine grants workspace grant|deny|revoke <agent-id>` (or
   the store opens (the session's creation opens it in practice).
 - T3's operator list merges open agent stores plus the registry's legacy rows;
   a store closed by the LRU cap drops out of the merged view until reopened.
-- The journal split (§6a) is not covered here: until it lands, board and
-  process transitions journal to the registry's global journal by design.
+- T4's process ownership resolves through the session index, then the goal's
+  location; a goal process whose agent store is closed by the LRU cap seats in
+  the default agent's database until the store reopens (the creating session
+  keeps it open in practice). The boot migration carries the registry's legacy
+  rows to their owners once and clears the copies, so no row fires twice.
+- The journal split (§6a) is not covered here: until it lands, board, process
+  and goal transitions journal to the registry's global journal by design.

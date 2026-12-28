@@ -336,8 +336,11 @@ export async function runDaemon(): Promise<void> {
     // Processes: standing tools run their tool on a cadence through the runner's
     // caller (Go builtins via the dispatcher, MCP plugin tools via the manager);
     // goal sessions, standing agents and self-reflection run the built-in live
-    // programs pursue/reflect (adr/process-sessions.md).
-    runtime.reconcileProcesses(store, cfg.process ?? []);
+    // programs pursue/reflect (adr/process-sessions.md). A declared block's row
+    // lands in the default agent's database under the per-agent layout (§1), so
+    // the reconcile runs through the store router.
+    const procStore = (asm.storeRouter ?? store) as unknown as Store;
+    runtime.reconcileProcesses(procStore, cfg.process ?? []);
     // The process runner, built by Assemble: standing tools, goal sessions,
     // standing agents and self-reflection all run through it
     // (adr/process-sessions.md).
@@ -363,7 +366,7 @@ export async function runDaemon(): Promise<void> {
         const roles = processRolesOrDefault(cfg.processes);
         void (async () => {
           try {
-            await runtime.runGenesis(signal, daemon, store, cfg.bootstrap.genesis, {
+            await runtime.runGenesis(signal, daemon, procStore as unknown as Store, cfg.bootstrap.genesis, {
               turns: cfg.bootstrap.genesis_turns,
               processRoles: roles,
               database: processDB != null,

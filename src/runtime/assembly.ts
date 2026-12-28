@@ -49,6 +49,7 @@ import { modelProcesses } from "./process_control.js";
 import { seedSkills, seedUserSkills } from "./skills_seed.js";
 import { migrateSkillsToAgentStores } from "./skills_agent_migration.js";
 import { migrateBoardsToAgentStores } from "./board_agent_migration.js";
+import { migrateProcessesToAgentStores } from "./processes_agent_migration.js";
 import { migrateWorkspaceBaselines, workspaceAccessFor } from "./agent_workspace.js";
 import { migrateAgentVersionsToAgentStores, reconcileAgentIdentities } from "./agent_identity.js";
 import { newStandingRunner, type StandingRunner } from "./standing_tools.js";
@@ -78,6 +79,11 @@ export class Assembly {
   core: Dispatcher;
   // Processes runs every process (null when there is no store).
   processes: StandingRunner | null;
+  // StoreRouter is the per-agent store router (null under the single-store
+  // layout). Callers that reconcile or read process and goal rows at boot
+  // (reconcileProcesses, standing agents, genesis) pass it in place of the
+  // registry store so rows land in the owning agent's database (§1).
+  storeRouter: agentStoreRouter | null;
 
   // P4 worker seam (adr/agent-processes.md P4): how the supervisor consumer
   // and the related-session indexer run — in-process or as children of
@@ -99,6 +105,7 @@ export class Assembly {
     eventSink: EventSink;
     core: Dispatcher;
     processes: StandingRunner | null;
+    storeRouter: agentStoreRouter | null;
     store: MemoryStore;
     embedder: Embedder | null;
     socketPath: string;
@@ -114,6 +121,7 @@ export class Assembly {
     this.eventSink = init.eventSink;
     this.core = init.core;
     this.processes = init.processes;
+    this.storeRouter = init.storeRouter;
     this.store = init.store;
     this.embedder = init.embedder;
     this.socketPath = init.socketPath;
@@ -521,6 +529,15 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
     } catch (err) {
       log.warn("migrate boards to agent stores failed", "err", err);
     }
+    // The registry's legacy processes and goals rows move to the owning
+    // agents' databases, once (§1) — before the process runner starts, and
+    // clearing the registry copies so no row fires twice under the runner's
+    // fan-out.
+    try {
+      await migrateProcessesToAgentStores(c.agentStores);
+    } catch (err) {
+      log.warn("migrate processes to agent stores failed", "err", err);
+    }
     // Pre-existing recognized agents get the workspace baseline (§4: shared
     // by default); imports keep nothing until the operator grants (§8).
     try {
@@ -605,11 +622,14 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
   // The process runner (adr/process-sessions.md): every process — goal
   // sessions, standing agents, self-reflection, standing tools — runs through
   // it, so production and the eval harness share it; the caller starts it with
-  // RunStandingTools.
-  const runner = newStandingRunner(c.store, c.jobMinDelayMs, c.jobWorkers);
+  // RunStandingTools. Its store is the router under the per-agent layout: a
+  // process's row lives in its agent's database (§1), and every read and write
+  // the runner makes resolves through it.
+  const processStore: MemoryStore = router !== null ? (router as unknown as MemoryStore) : c.store;
+  const runner = newStandingRunner(processStore, c.jobMinDelayMs, c.jobWorkers);
   if (router !== null && runner !== null) {
-    // Processes live in the registry, but goals live in per-agent dbs:
-    // the runner's goal binding must read through the router.
+    // A goal bound to a process lives in the same agent db the process does
+    // (§1): the runner's goal binding reads through the router.
     runner.setGoalLookup((id: string) => router!.goalGet(id));
   }
   if (runner !== null) {
@@ -675,7 +695,11 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
   // agent_stop (§2.4) runs over the daemon's session stop.
   builder.setSessionControl(new sessionControl(daemon));
   daemon.configureStandingTools(runner);
-  daemon.configureProcesses(c.store, runner !== null ? () => runner.wake() : null);
+  // The daemon's process backend is the router under the per-agent layout:
+  // processes are agent-owned (§1), so every spawn, stop and teardown resolves
+  // through the agent databases. The journal the runner writes stays
+  // registry-global until §6a splits it.
+  daemon.configureProcesses(router !== null ? (router as unknown as ProcessBackend) : c.store, runner !== null ? () => runner.wake() : null);
 
   // goal_create spawns a background pursue process for each new top-level goal
   // (docs/goal-sessions.md).
@@ -690,6 +714,7 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
     eventSink: sink,
     core,
     processes: runner,
+    storeRouter: router,
     store: c.store,
     embedder: c.embedder,
     socketPath: c.socketPath,
