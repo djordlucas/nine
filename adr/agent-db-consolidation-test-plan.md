@@ -4,8 +4,8 @@
 `adr/agent-db-consolidation.md` (the design under test) · **Covers:** the
 phased implementation of that design — phase 1 (skills agent-scoped, §3),
 phase 2 (the agent database as the unit: export/import, identity, version
-history, §1/§7a/§8), phase 3 (boards agent-owned, §6) — and the phase still
-ahead (the JS toolchain).
+history, §1/§7a/§8), phase 3 (boards agent-owned, §6), and the loop language
+(phase 10, T7b).
 
 This plan verifies, on real hardware with real data, that each phase behaves
 as the design specifies. Sections T1–T3 cover merged or in-flight phases; T4+
@@ -156,9 +156,26 @@ Builder's loop view. A sub-agent runs under its parent agent's loop (§6b).
 | 7.6 | Corrupt a blob in an agent database | The hash verification on extraction refuses it, naming the blob |
 | 7.7 | Long-run soak (the design's own gate for the JS toolchain, phase 10) | A multi-hour live-mode run holds memory flat — QuickJS reference counting leaks cycles if it fails |
 
-The loop-language half of §2 — the JS host-interface SDK, the Javy toolset MCP
-server, model-facing loop authoring, the Builder's templated/generated paths,
-and the `[[process]]` config shrink of §2b — is phase 10.
+## T7b — The loop language (§2, phase 10)
+
+The loop's language half: a loop is JavaScript against the host-interface
+SDK (`loops/stock-loop.js`), compiled with the one Javy toolchain — a
+daemon-side service, never client-side, never agent-run. The sources are agent
+state (`loop_sources`); the model faces `loop_get`/`loop_write`; the Builder
+gains the templated path; the toolchain is also an MCP server.
+
+| # | Test | Expected |
+|---|------|----------|
+| 7.8 | `loop_write` (model tool) with a declaration the agent holds | Compiles, records the source, adopts into probation; provenance author = the agent, toolchain = the javy version |
+| 7.9 | `loop_write` with a declaration the agent does not hold | Refused with the capability_request path; nothing written — no blob, no probation |
+| 7.10 | Authoring with the toolchain absent | A clear refusal naming NINE_JAVY_BIN; blob adoption (a pre-built wasm) still works |
+| 7.11 | `nine mcp javy` as an `[[mcp.server]]` | `loop_compile` returns `{wasm_base64, sha256, host_abi, toolchain}`; `loop_sdk` returns the stock loop source |
+| 7.12 | Builder "Edit source" | The textarea prefills with the current loop's source (or the stock loop); compile & adopt enters probation; the declarations ride beside it |
+| 7.13 | `agent_loop_get` after authoring | Carries `source_sha256` and `source_text` |
+
+What remains of §2 for the hardware pass: the §2b config shrink
+(`[[process]]` keeps only daemon caps and `authoritative`) and the
+long-run soak of 7.7 with a live Javy build.
 
 ## T8 — The journal splits by origin (§6a, phase 7)
 

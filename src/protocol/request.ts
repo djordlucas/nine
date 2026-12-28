@@ -12,7 +12,8 @@ import {
   TypeBoardCreate, TypeBoardUpdate, TypeBoardDelete,
   TypeAgentList, TypeAgentGet, TypeAgentCreate, TypeAgentUpdate,
   TypeAgentDelete, TypeAgentRun, TypeAgentExport, TypeAgentImport,
-  TypeAgentApprove, TypeAgentLoopGet, TypeAgentLoopAdopt, TypeAgentLoopRollback, TypeAgentWorkerRegister, TypeWorkerEvent, TypeWorkerResult,
+  TypeAgentApprove, TypeAgentLoopGet, TypeAgentLoopAdopt, TypeAgentLoopRollback,
+  TypeAgentLoopWrite, TypeAgentWorkerRegister, TypeWorkerEvent, TypeWorkerResult,
   TypeWorkerToken, TypeWorkerTokenValidate, TypeWorkerAsk, TypeIndexTurn,
   TypeSupervisorEvent, TypeRolesList, TypeToolCall, TypeToolDelete,
   TypeWasmTools, TypeToolVersions, TypeToolRestore, TypeWorkflowStop,
@@ -66,6 +67,7 @@ export interface AgentApproveReq extends Request { id: string }
 export interface AgentLoopGetReq extends Request { id: string }
 export interface AgentLoopAdoptReq extends Request { id: string; blob: unknown }
 export interface AgentLoopRollbackReq extends Request { id: string }
+export interface AgentLoopWriteReq extends Request { id: string; loop: unknown }
 export interface AgentWorkerRegisterReq extends Request { agentID: string; role: string; parentID: string; pid: number }
 export interface WorkerEventReq extends Request { event: unknown }
 export interface WorkerResultReq extends Request { agentID: string; taskID: string; result: string; status: string }
@@ -184,6 +186,8 @@ export function decodeRequest(m: Msg): Request {
       return req<AgentLoopAdoptReq>(m.type, { id: m.id ?? "", blob: m.text ? JSON.parse(m.text) : undefined });
     case TypeAgentLoopRollback:
       return req<AgentLoopRollbackReq>(m.type, { id: m.id ?? "" });
+    case TypeAgentLoopWrite:
+      return req<AgentLoopWriteReq>(m.type, { id: m.id ?? "", loop: m.text ? JSON.parse(m.text) : undefined });
     case TypeAgentWorkerRegister:
       return req<AgentWorkerRegisterReq>(m.type, { agentID: m.agent_id ?? "", role: m.role ?? "", parentID: m.parent_id ?? "", pid: m.pid ?? 0 });
     case TypeWorkerEvent:

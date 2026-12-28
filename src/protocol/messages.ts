@@ -17,7 +17,7 @@ import {
   TypeBoardUpdate, TypeBoardDelete, TypeRolesList, TypeAgentList,
   TypeAgentGet, TypeAgentCreate, TypeAgentUpdate, TypeAgentDelete,
   TypeAgentRun, TypeAgentExport, TypeAgentImport, TypeAgentApprove,
-  TypeAgentLoopGet, TypeAgentLoopAdopt, TypeAgentLoopRollback,
+  TypeAgentLoopGet, TypeAgentLoopAdopt, TypeAgentLoopRollback, TypeAgentLoopWrite,
   TypeAgentWorkerRegister, TypeWorkerEvent, TypeWorkerResult,
   TypeWorkerToken, TypeWorkerTokenValidate, TypeWorkerAsk, TypeIndexTurn,
   TypeSupervisorEvent, TypeWasmTools, TypeConversationID, TypeOK,
@@ -162,6 +162,9 @@ export function newAgentLoopAdoptMsg(id: string, blob: string): Msg {
 }
 export function newAgentLoopRollbackMsg(id: string): Msg {
   return { type: TypeAgentLoopRollback, id };
+}
+export function newAgentLoopWriteMsg(id: string, loop: string): Msg {
+  return { type: TypeAgentLoopWrite, id, text: loop };
 }
 
 export function newAgentWorkerRegisterMsg(agentID: string, role: string, parentID: string, pid: number): Msg {

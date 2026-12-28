@@ -26,9 +26,17 @@ import { Daemon, type MsgEncoder } from "./daemon.js";
 import { errMsg } from "./handlers_operator.js";
 import { knownRole, newConversationFromAgent } from "./handlers.js";
 import { adoptImportedAgentDatabase } from "./agent_identity.js";
+import { createHash } from "node:crypto";
+
 import { HostAbiVersion, adoptLoop, sha256Of } from "./loop_blob.js";
 import "../memory/loop_blobs.js";
+import { loopCompiler } from "../toolchain/javy.js";
 import { patchClass } from "../util/patch.js";
+
+// sha256OfText content-addresses an authored loop's source.
+function sha256OfText(s: string): string {
+  return createHash("sha256").update(s).digest("hex");
+}
 
 // The agent_* verbs are also attached to the Daemon class (augmentation +
 // prototype assignment) for daemon.ts's method-style dispatch; the standalone
@@ -47,6 +55,7 @@ declare module "./daemon.js" {
     handleAgentLoopGet(enc: MsgEncoder, id: string): Promise<void>;
     handleAgentLoopAdopt(enc: MsgEncoder, id: string, blob: unknown): Promise<void>;
     handleAgentLoopRollback(enc: MsgEncoder, id: string): Promise<void>;
+    handleAgentLoopWrite(enc: MsgEncoder, id: string, loop: unknown): Promise<void>;
   }
 }
 
@@ -612,6 +621,15 @@ export async function handleAgentLoopGet(d: Daemon, enc: MsgEncoder, id: string)
   } catch {
     capabilities = [];
   }
+  // The JS source the loop was authored from, when it was (§2): the Builder
+  // and the loop tools edit it the way a skill is edited.
+  let sourceText = "";
+  if (b.origin_hash !== "") {
+    const [src, okSrc] = st.loopSourceGet(b.origin_hash);
+    if (okSrc) {
+      sourceText = src.source;
+    }
+  }
   const out: protocol.AgentLoop = {
     sha256: b.sha256,
     size: b.size,
@@ -625,6 +643,8 @@ export async function handleAgentLoopGet(d: Daemon, enc: MsgEncoder, id: string)
     created_at: b.created_at,
     status: cur.status,
     rollback_to: cur.rollback_to,
+    source_sha256: b.origin_hash,
+    source_text: sourceText,
   };
   enc.encode(protocol.newTextMsg(protocol.TypeAgentLoopGet, JSON.stringify(out)));
 }
@@ -737,6 +757,74 @@ export async function handleAgentLoopRollback(d: Daemon, enc: MsgEncoder, id: st
   enc.encode(protocol.newTextMsg(protocol.TypeAgentLoopRollback, `rolled ${id} back to loop ${prev.sha256}`));
 }
 
+// handleAgentLoopWrite authors a loop from JS source (§2): the source is
+// recorded in the agent's database — it is agent state, edited the way a skill
+// is — and the daemon-side Javy toolchain compiles it (never client-side, and
+// never an agent-run compiler: the agent hands over source, the toolchain
+// hands back a blob). The blob is adopted into probation with the source's
+// hash as provenance. The wire is an operator surface, so this adoption is
+// the operator's review of the declarations; the model-facing loop_write tool
+// applies the §2 authoring rule (held capabilities) before it gets here.
+export async function handleAgentLoopWrite(d: Daemon, enc: MsgEncoder, id: string, loop: unknown): Promise<void> {
+  const loopStore = await agentLoopStore(d, id);
+  if (loopStore == null) {
+    enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} not found`));
+    return;
+  }
+  const req = loop as { source?: string; capabilities?: unknown; author?: string; format?: string };
+  const source = req?.source ?? "";
+  if (source === "") {
+    enc.encode(protocol.newErrorMsg("loop authoring requires source"));
+    return;
+  }
+  let capabilities: string[] = [];
+  if (Array.isArray(req.capabilities)) {
+    capabilities = req.capabilities.filter((c) => typeof c === "string");
+  }
+  const author = req.author === "agent" ? "agent" : "operator";
+  let compiled: { bytes: Uint8Array; toolchain: string };
+  try {
+    compiled = await loopCompiler(source);
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  const sourceHash = sha256OfText(source);
+  const sha = sha256Of(compiled.bytes);
+  const st = await loopStore.stores.agentStore(loopStore.agentID);
+  try {
+    st.loopSourcePut({
+      sha256: sourceHash,
+      source,
+      capabilities: JSON.stringify(capabilities),
+      toolchain: compiled.toolchain,
+      created_at: "",
+    });
+    adoptLoop(st, {
+      sha256: sha,
+      size: compiled.bytes.length,
+      format: req.format === "wasip2" ? "wasip2" : "wasip1",
+      host_abi: HostAbiVersion,
+      capabilities: JSON.stringify(capabilities),
+      source: author,
+      author: author === "agent" ? id : "",
+      origin_hash: sourceHash,
+      toolchain: compiled.toolchain,
+      blob: compiled.bytes,
+    });
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  st.journalState(id, "loop_authored", { sha256: sha, source_sha256: sourceHash, toolchain: compiled.toolchain, author });
+  enc.encode(
+    protocol.newTextMsg(
+      protocol.TypeAgentLoopWrite,
+      `authored loop ${sha} for ${id} (${compiled.toolchain}); it runs under probation first — a failing first run rolls the agent back`,
+    ),
+  );
+}
+
 patchClass(() => Daemon, "handleAgentLoopGet", function (this: Daemon, enc: MsgEncoder, id: string): Promise<void> {
   return handleAgentLoopGet(this, enc, id);
 });
@@ -745,4 +833,7 @@ patchClass(() => Daemon, "handleAgentLoopAdopt", function (this: Daemon, enc: Ms
 });
 patchClass(() => Daemon, "handleAgentLoopRollback", function (this: Daemon, enc: MsgEncoder, id: string): Promise<void> {
   return handleAgentLoopRollback(this, enc, id);
+});
+patchClass(() => Daemon, "handleAgentLoopWrite", function (this: Daemon, enc: MsgEncoder, id: string, loop: unknown): Promise<void> {
+  return handleAgentLoopWrite(this, enc, id, loop);
 });

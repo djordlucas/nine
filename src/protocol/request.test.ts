@@ -147,6 +147,7 @@ describe("decodeRequest", () => {
       agent_loop_get: { id: "agent_1" },
       agent_loop_adopt: { id: "agent_1", text: '{"blob_base64":"aGVsbG8=","host_abi":1}' },
       agent_loop_rollback: { id: "agent_1" },
+      agent_loop_write: { id: "agent_1", text: '{"source":"export const loop = {};"}' },
       agent_worker_register: { agent_id: "w1", role: "executor", pid: 4242 },
       worker_event: { event: { type: "tool_start" } },
       worker_result: { id: "task_1", text: "done", status: "done" },

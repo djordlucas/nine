@@ -13,6 +13,7 @@ import {
   TypeAgentLoopGet,
   TypeAgentLoopAdopt,
   TypeAgentLoopRollback,
+  TypeAgentLoopWrite,
   TypeGrantsDecide,
   type Msg,
 } from "../protocol/types.js";
@@ -132,6 +133,12 @@ describe("agent CRUD endpoints", () => {
         case TypeAgentLoopRollback:
           if (m.id === "agent_nope") return missing(m);
           return textReply(TypeAgentLoopRollback, "rolled agent_1 back to loop def456");
+        case TypeAgentLoopWrite: {
+          if (m.id === "agent_nope") return missing(m);
+          const body = JSON.parse(m.text ?? "{}") as { source?: string };
+          if ((body.source ?? "") === "") return errReply("loop authoring requires source");
+          return textReply(TypeAgentLoopWrite, "authored loop abc123 for agent_1 (javy 1.0); it runs under probation first");
+        }
         case TypeGrantsDecide:
           if (m.text === "teleport") {
             return errReply('workspace action "teleport" is not "grant", "deny" or "revoke"');
@@ -212,5 +219,13 @@ describe("agent CRUD endpoints", () => {
     expect((await doReq(base, "PUT", "/api/v1/agents/agent_1/loop", "")).status).toBe(400);
     expect((await doReq(base, "POST", "/api/v1/agents/agent_1/loop/rollback", "")).status).toBe(200);
     expect((await doReq(base, "POST", "/api/v1/agents/agent_nope/loop/rollback", "")).status).toBe(404);
+
+    // loop authoring (§2's language half): JS source in, a compiled blob adopted
+    const written = await doReq(base, "PUT", "/api/v1/agents/agent_1/loop/source", `{"source":"export const loop = {};","capabilities":["workspace"]}`);
+    expect(written.status).toBe(200);
+    expect(((written.json() as { message: string }).message)).toContain("probation");
+    expect((await doReq(base, "PUT", "/api/v1/agents/agent_1/loop/source", `{"source":""}`)).status).toBe(400);
+    expect((await doReq(base, "PUT", "/api/v1/agents/agent_1/loop/source", "")).status).toBe(400);
+    expect((await doReq(base, "PUT", "/api/v1/agents/agent_nope/loop/source", `{"source":"x"}`)).status).toBe(404);
   });
 });

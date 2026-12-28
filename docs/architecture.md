@@ -685,6 +685,8 @@ fast if the file cannot be opened.
    ├─ loop_blobs         per-agent: the agent's loop runtimes — content-addressed wasm
    │                     blobs with provenance, declared capabilities and host ABI
    ├─ loop_current       per-agent: which loop runs, its probation state, rollback target
+   ├─ loop_sources       per-agent: the JS sources loops were authored from (the
+   │                     loop language; the Builder edits them like a skill)
    ├─ human_requests     HITL question/answer state
    ├─ interactive_sessions  which sessions are HITL-eligible
    ├─ session_events     per-agent: execution journal (seq is daemon-wide, so the

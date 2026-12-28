@@ -31,7 +31,7 @@ import {
   TypeBoardCreate, TypeBoardUpdate, TypeBoardDelete, TypeAgentList,
   TypeAgentGet, TypeAgentCreate, TypeAgentUpdate, TypeAgentDelete,
   TypeAgentRun, TypeAgentExport, TypeAgentImport, TypeAgentApprove,
-  TypeAgentLoopGet, TypeAgentLoopAdopt, TypeAgentLoopRollback,
+  TypeAgentLoopGet, TypeAgentLoopAdopt, TypeAgentLoopRollback, TypeAgentLoopWrite,
   TypeRolesList, TypeSetPlanMode, TypeWorkerAnswer, StatusQueued,
   StatusTurnFailed, StatusJournalReset, BackupWorkspace, MaxLineBytes,
   TurnOutcome,
@@ -46,7 +46,7 @@ import {
   newBoardDeleteMsg, newAgentListMsg, newAgentGetMsg,
   newAgentCreateMsg, newAgentUpdateMsg, newAgentDeleteMsg, newAgentRunMsg,
   newAgentExportMsg, newAgentImportMsg, newAgentApproveMsg,
-  newAgentLoopGetMsg, newAgentLoopAdoptMsg, newAgentLoopRollbackMsg,
+  newAgentLoopGetMsg, newAgentLoopAdoptMsg, newAgentLoopRollbackMsg, newAgentLoopWriteMsg,
   newAgentWorkerRegisterMsg, newWorkerEventMsg, newWorkerResultMsg,
   newWorkerTokenMsg, newWorkerTokenValidateMsg, newWorkerAskMsg,
   newIndexTurnMsg, newSupervisorEventMsg, newRolesListMsg, newToolCallMsg,
@@ -995,6 +995,16 @@ export class Client {
     await this.send(newAgentLoopRollbackMsg(id));
     const reply = await this.recv();
     await expectReply(reply, TypeAgentLoopRollback);
+    return reply.text ?? "";
+  }
+
+  /** AgentLoopWrite authors a loop from JS source (§2): the daemon-side
+   * Javy toolchain compiles it — never client-side, never agent-run — and
+   * the blob is adopted into probation with the source recorded beside it. */
+  async agentLoopWrite(id: string, loop: unknown): Promise<string> {
+    await this.send(newAgentLoopWriteMsg(id, JSON.stringify(loop)));
+    const reply = await this.recv();
+    await expectReply(reply, TypeAgentLoopWrite);
     return reply.text ?? "";
   }
 

@@ -897,6 +897,18 @@ export function initSchema(d: db): void {
 			created_at  TEXT NOT NULL DEFAULT ${nowExpr},
 			blob        BLOB NOT NULL
 		)`,
+    // loop_sources are the JS sources a loop was authored from
+    // (adr/agent-db-consolidation.md §2): the loop language is JavaScript
+    // against a host-interface SDK, compiled with the one Javy toolchain —
+    // never client-side code execution, never an agent-run compiler. The
+    // source is agent state: the Builder edits it the way it edits a skill.
+    `CREATE TABLE IF NOT EXISTS loop_sources (
+			sha256      TEXT PRIMARY KEY,
+			source      TEXT NOT NULL,
+			capabilities TEXT NOT NULL DEFAULT '[]',
+			toolchain   TEXT NOT NULL DEFAULT '',
+			created_at  TEXT NOT NULL DEFAULT ${nowExpr}
+		)`,
     // loop_current points at the agent's active loop and its adoption state
     // (§2): a new or adopted loop runs under probation first, and a failed
     // probation rolls the agent back to rollback_to.

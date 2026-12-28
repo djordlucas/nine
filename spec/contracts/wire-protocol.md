@@ -128,6 +128,7 @@ Msg {
 | `agent_loop_get` | `id` = agent id (**required**) | the agent's current loop (§2 of adr/agent-db-consolidation.md): the content-addressed blob's provenance, capability declarations, host ABI and adoption state; the bytes stay in the agent's database |
 | `agent_loop_adopt` | `id` = agent id, `text` = JSON `{ blob_base64, host_abi, (format, capabilities, source, author, origin_hash, toolchain) }` (both **required**) | record a new loop and enter probation: the daemon hashes the content itself, refuses a host-ABI mismatch outright, and the previous loop becomes the rollback target; the first run settles probation (pass promotes, failure rolls back) |
 | `agent_loop_rollback` | `id` = agent id (**required**) | roll the agent back to the loop its adoption displaced; refused when there is none |
+| `agent_loop_write` | `id` = agent id, `text` = JSON `{ source, (capabilities, format) }` (both **required**) | author a loop from JavaScript source (§2's language half): the source is recorded in the agent's database, the daemon-side Javy toolchain compiles it — never client-side, never an agent-run compiler — and the blob is adopted into probation with the source's hash as provenance; this operator path is the review of the declarations |
 | `agent_worker_register` | `agent_id`, `pid` (both **required**), (`role`, `parent_id`) | an `nine agent-worker` child process announces itself on the daemon socket; the connection is bound to `agent_id`, the pid recorded for the boot sweep, and a per-child role-scoped dispatcher built; re-registering an agent id rebinds it cleanly (the previous connection loses the binding); `parent_id` (the spawning session) owns any approval gates the child raises (adr/agent-processes.md) |
 | `worker_event` | `event` = JSON `Msg` (**required**) | append one progress/journal event from an agent-worker child; `agent_id` is forced from the connection binding, never taken from the payload |
 | `worker_result` | `id` = board task id (**required**), `text` = result, `status` = `done` \| `failed` \| `timed_out` | an agent-worker child's final answer; the daemon completes the board task and notifies the spawner |
@@ -196,7 +197,8 @@ uses it for `nine workflow fail` when the daemon is up and for diagnostics.
 | `agent_import` | `text` = JSON `Agent` | the imported agent, staged (or `error` on a bad bundle / unknown role) |
 | `agent_approve` | `text` = JSON `Agent` | the approved agent, active (or `error` "… not found") |
 | `agent_loop_get` | `text` = JSON `AgentLoop` | `{ sha256, size, format, host_abi, capabilities, source, author, origin_hash, toolchain, created_at, status, rollback_to }` (or `error` "… holds no loop") |
-| `agent_loop_adopt` / `agent_loop_rollback` | `text` = plain outcome | what the action did, and the probation rule for an adoption |
+| `agent_loop_adopt` / `agent_loop_rollback` / `agent_loop_write` | `text` = plain outcome | what the action did, and the probation rule for an adoption |
+| `agent_loop_get` (source) | | `agent_loop_get` also carries `source_sha256` and `source_text` when the loop was authored from JavaScript — the Builder edits it the way it edits a skill |
 | `worker_task` | `agent_id`, `id` = board task id, `system` = assembled system prompt, `text` = task, `role` | one run delivered to a registered agent-worker child (adr/agent-processes.md); register/event/result are answered with `ok` |
 | `worker_answer` | `answer`, (`request_id`) | resolves a `worker_answer`'s ask: the human's answer text |
 
