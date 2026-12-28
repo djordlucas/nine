@@ -10,6 +10,9 @@ import {
   TypeAgentList,
   TypeAgentRun,
   TypeAgentUpdate,
+  TypeAgentLoopGet,
+  TypeAgentLoopAdopt,
+  TypeAgentLoopRollback,
   TypeGrantsDecide,
   type Msg,
 } from "../protocol/types.js";
@@ -106,6 +109,29 @@ describe("agent CRUD endpoints", () => {
           return textReply(TypeAgentImport, agent);
         case TypeAgentApprove:
           return m.id === "agent_nope" ? missing(m) : textReply(TypeAgentApprove, agent);
+        case TypeAgentLoopGet:
+          if (m.id === "agent_nope") return missing(m);
+          return textReply(TypeAgentLoopGet, {
+            sha256: "abc123",
+            size: 1024,
+            format: "wasip2",
+            host_abi: 1,
+            capabilities: ["workspace"],
+            source: "operator",
+            status: "probation",
+            rollback_to: "def456",
+          });
+        case TypeAgentLoopAdopt: {
+          if (m.id === "agent_nope") return missing(m);
+          const body = JSON.parse(m.text ?? "{}") as { host_abi?: number };
+          if (body.host_abi !== 1) {
+            return errReply("loop was built against host ABI 9, this daemon provides 1");
+          }
+          return textReply(TypeAgentLoopAdopt, "adopted loop abc123 for agent_1; it runs under probation first");
+        }
+        case TypeAgentLoopRollback:
+          if (m.id === "agent_nope") return missing(m);
+          return textReply(TypeAgentLoopRollback, "rolled agent_1 back to loop def456");
         case TypeGrantsDecide:
           if (m.text === "teleport") {
             return errReply('workspace action "teleport" is not "grant", "deny" or "revoke"');
@@ -171,5 +197,20 @@ describe("agent CRUD endpoints", () => {
     expect((grants.json() as { message: string }).message).toBe("grant workspace to agent_1");
     expect((await doReq(base, "POST", "/api/v1/agents/agent_1/grants", `{"action":"teleport"}`)).status).toBe(400);
     expect((await doReq(base, "POST", "/api/v1/agents/agent_1/grants", "")).status).toBe(400);
+
+    // the loop verbs (§2): read, adopt (probation first), rollback
+    const loop = await doReq(base, "GET", "/api/v1/agents/agent_1/loop");
+    expect(loop.status).toBe(200);
+    const loopBody = loop.json() as { sha256: string; status: string; host_abi: number };
+    expect(loopBody.sha256).toBe("abc123");
+    expect(loopBody.status).toBe("probation");
+    expect(loopBody.host_abi).toBe(1);
+    expect((await doReq(base, "GET", "/api/v1/agents/agent_nope/loop")).status).toBe(404);
+    const adopt = await doReq(base, "PUT", "/api/v1/agents/agent_1/loop", `{"blob_base64":"dGFy","host_abi":1,"source":"operator"}`);
+    expect(adopt.status).toBe(200);
+    expect((await doReq(base, "PUT", "/api/v1/agents/agent_1/loop", `{"blob_base64":"dGFy","host_abi":9}`)).status).toBe(400);
+    expect((await doReq(base, "PUT", "/api/v1/agents/agent_1/loop", "")).status).toBe(400);
+    expect((await doReq(base, "POST", "/api/v1/agents/agent_1/loop/rollback", "")).status).toBe(200);
+    expect((await doReq(base, "POST", "/api/v1/agents/agent_nope/loop/rollback", "")).status).toBe(404);
   });
 });

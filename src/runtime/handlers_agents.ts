@@ -26,6 +26,8 @@ import { Daemon, type MsgEncoder } from "./daemon.js";
 import { errMsg } from "./handlers_operator.js";
 import { knownRole, newConversationFromAgent } from "./handlers.js";
 import { adoptImportedAgentDatabase } from "./agent_identity.js";
+import { HostAbiVersion, adoptLoop, sha256Of } from "./loop_blob.js";
+import "../memory/loop_blobs.js";
 import { patchClass } from "../util/patch.js";
 
 // The agent_* verbs are also attached to the Daemon class (augmentation +
@@ -42,6 +44,9 @@ declare module "./daemon.js" {
     handleAgentExport(enc: MsgEncoder, id: string): Promise<void>;
     handleAgentImport(enc: MsgEncoder, payload: unknown): Promise<void>;
     handleAgentApprove(enc: MsgEncoder, id: string): Promise<void>;
+    handleAgentLoopGet(enc: MsgEncoder, id: string): Promise<void>;
+    handleAgentLoopAdopt(enc: MsgEncoder, id: string, blob: unknown): Promise<void>;
+    handleAgentLoopRollback(enc: MsgEncoder, id: string): Promise<void>;
   }
 }
 
@@ -552,4 +557,192 @@ patchClass(() => Daemon, "handleAgentImport", function (this: Daemon, enc: MsgEn
 });
 patchClass(() => Daemon, "handleAgentApprove", function (this: Daemon, enc: MsgEncoder, id: string): Promise<void> {
   return handleAgentApprove(this, enc, id);
+});
+
+// agentLoopStore resolves the agent's own database for the loop verbs: the
+// loop blobs live there (§2), so the verbs read and write them through the
+// store router's manager. Returns null when the store surface or the agent
+// is missing (the caller replies the error).
+async function agentLoopStore(d: Daemon, id: string): Promise<{ stores: AgentStores; agentID: string } | null> {
+  const store = d.store;
+  if (store == null) {
+    return null;
+  }
+  const mgrs = store as unknown as { agentStores?: () => AgentStores; agentGet?: (id: string) => [Agent | null, boolean] };
+  if (mgrs.agentStores == null || typeof mgrs.agentStores !== "function") {
+    return null;
+  }
+  const stores = mgrs.agentStores();
+  try {
+    const [a, ok] = stores.registry().agentGet(id);
+    if (!ok || a == null) {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+  const st = await stores.agentStore(id);
+  return { stores, agentID: id };
+}
+
+// handleAgentLoopGet returns the agent's current loop: the blob's content
+// address, provenance, capability declarations, host ABI and adoption state
+// (§2). The bytes stay in the agent's database; the wire carries the
+// description.
+export async function handleAgentLoopGet(d: Daemon, enc: MsgEncoder, id: string): Promise<void> {
+  const loopStore = await agentLoopStore(d, id);
+  if (loopStore == null) {
+    enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} not found`));
+    return;
+  }
+  const st = await loopStore.stores.agentStore(loopStore.agentID);
+  const cur = st.loopCurrentGet();
+  if (cur == null) {
+    enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} holds no loop`));
+    return;
+  }
+  const [b, ok] = st.loopBlobGet(cur.sha256);
+  if (!ok) {
+    enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} points at a loop its database does not hold`));
+    return;
+  }
+  let capabilities: string[] = [];
+  try {
+    capabilities = JSON.parse(b.capabilities || "[]") as string[];
+  } catch {
+    capabilities = [];
+  }
+  const out: protocol.AgentLoop = {
+    sha256: b.sha256,
+    size: b.size,
+    format: b.format,
+    host_abi: b.host_abi,
+    capabilities,
+    source: b.source,
+    author: b.author,
+    origin_hash: b.origin_hash,
+    toolchain: b.toolchain,
+    created_at: b.created_at,
+    status: cur.status,
+    rollback_to: cur.rollback_to,
+  };
+  enc.encode(protocol.newTextMsg(protocol.TypeAgentLoopGet, JSON.stringify(out)));
+}
+
+// handleAgentLoopAdopt records a new loop for the agent and enters probation
+// (§2). The blob arrives base64 with its provenance, capability declarations
+// and the host ABI it targeted; the daemon hashes the content itself — the
+// content address is computed, never taken on trust — and refuses a loop
+// built against a different host ABI rather than running it silently
+// adapted. Adoption is the operator's review: the declarations shown here
+// are what the loop may do.
+export async function handleAgentLoopAdopt(d: Daemon, enc: MsgEncoder, id: string, blob: unknown): Promise<void> {
+  const loopStore = await agentLoopStore(d, id);
+  if (loopStore == null) {
+    enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} not found`));
+    return;
+  }
+  const req = blob as {
+    blob_base64?: string;
+    format?: string;
+    host_abi?: number;
+    capabilities?: unknown;
+    source?: string;
+    author?: string;
+    origin_hash?: string;
+    toolchain?: string;
+  };
+  if ((req?.blob_base64 ?? "") === "") {
+    enc.encode(protocol.newErrorMsg("loop adoption requires blob_base64"));
+    return;
+  }
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(Buffer.from(req.blob_base64!, "base64"));
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  if (bytes.length === 0) {
+    enc.encode(protocol.newErrorMsg("loop adoption requires a non-empty blob"));
+    return;
+  }
+  if (req.host_abi !== HostAbiVersion) {
+    enc.encode(
+      protocol.newErrorMsg(
+        `loop was built against host ABI ${JSON.stringify(req.host_abi ?? 0)}, this daemon provides ${HostAbiVersion}; rebuild or re-approve the loop`,
+      ),
+    );
+    return;
+  }
+  let capabilities = "[]";
+  if (Array.isArray(req.capabilities)) {
+    capabilities = JSON.stringify(req.capabilities.filter((c) => typeof c === "string"));
+  }
+  const format = req.format === "wasip2" ? "wasip2" : "wasip1";
+  const sha = sha256Of(bytes);
+  const st = await loopStore.stores.agentStore(loopStore.agentID);
+  try {
+    adoptLoop(st, {
+      sha256: sha,
+      size: bytes.length,
+      format,
+      host_abi: req.host_abi!,
+      capabilities,
+      source: req.source === "" || req.source == null ? "operator" : req.source,
+      author: req.author ?? "",
+      origin_hash: req.origin_hash ?? "",
+      toolchain: req.toolchain ?? "",
+      blob: bytes,
+    });
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  st.journalState(id, "loop_adopted", { sha256: sha, source: req.source ?? "operator", format });
+  enc.encode(
+    protocol.newTextMsg(
+      protocol.TypeAgentLoopAdopt,
+      `adopted loop ${sha} for ${id}; it runs under probation first — a failing first run rolls the agent back`,
+    ),
+  );
+}
+
+// handleAgentLoopRollback rolls the agent back to the loop its adoption
+// displaced (§2): an explicit operator act, the same floor a failed probation
+// falls to.
+export async function handleAgentLoopRollback(d: Daemon, enc: MsgEncoder, id: string): Promise<void> {
+  const loopStore = await agentLoopStore(d, id);
+  if (loopStore == null) {
+    enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} not found`));
+    return;
+  }
+  const st = await loopStore.stores.agentStore(loopStore.agentID);
+  const cur = st.loopCurrentGet();
+  if (cur == null) {
+    enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} holds no loop`));
+    return;
+  }
+  if (cur.rollback_to === "") {
+    enc.encode(protocol.newErrorMsg(`agent ${JSON.stringify(id)} has no earlier loop to roll back to`));
+    return;
+  }
+  const [prev, ok] = st.loopBlobGet(cur.rollback_to);
+  if (!ok) {
+    enc.encode(protocol.newErrorMsg(`the rollback target ${cur.rollback_to} is not in the agent's database`));
+    return;
+  }
+  st.loopCurrentSet(prev.sha256, "active", "");
+  st.journalState(id, "loop_rolled_back", { from: cur.sha256, to: prev.sha256 });
+  enc.encode(protocol.newTextMsg(protocol.TypeAgentLoopRollback, `rolled ${id} back to loop ${prev.sha256}`));
+}
+
+patchClass(() => Daemon, "handleAgentLoopGet", function (this: Daemon, enc: MsgEncoder, id: string): Promise<void> {
+  return handleAgentLoopGet(this, enc, id);
+});
+patchClass(() => Daemon, "handleAgentLoopAdopt", function (this: Daemon, enc: MsgEncoder, id: string, blob: unknown): Promise<void> {
+  return handleAgentLoopAdopt(this, enc, id, blob);
+});
+patchClass(() => Daemon, "handleAgentLoopRollback", function (this: Daemon, enc: MsgEncoder, id: string): Promise<void> {
+  return handleAgentLoopRollback(this, enc, id);
 });

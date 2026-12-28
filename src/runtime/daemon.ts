@@ -97,6 +97,9 @@ import {
 } from "./handlers_operator.js";
 import {
   handleAgentApprove,
+  handleAgentLoopGet,
+  handleAgentLoopAdopt,
+  handleAgentLoopRollback,
   handleAgentCreate,
   handleAgentDelete,
   handleAgentExport,
@@ -994,6 +997,21 @@ export class Daemon {
       case protocol.TypeAgentApprove: {
         const r = req as protocol.AgentApproveReq;
         await handleAgentApprove(this, enc, r.id);
+        return;
+      }
+      case protocol.TypeAgentLoopGet: {
+        const r = req as protocol.AgentLoopGetReq;
+        await this.handleAgentLoopGet(enc, r.id);
+        return;
+      }
+      case protocol.TypeAgentLoopAdopt: {
+        const r = req as protocol.AgentLoopAdoptReq;
+        await this.handleAgentLoopAdopt(enc, r.id, r.blob);
+        return;
+      }
+      case protocol.TypeAgentLoopRollback: {
+        const r = req as protocol.AgentLoopRollbackReq;
+        await this.handleAgentLoopRollback(enc, r.id);
         return;
       }
 

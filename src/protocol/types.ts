@@ -77,6 +77,9 @@ export const TypeAgentRun: MsgType = "agent_run";
 export const TypeAgentExport: MsgType = "agent_export";
 export const TypeAgentImport: MsgType = "agent_import";
 export const TypeAgentApprove: MsgType = "agent_approve";
+export const TypeAgentLoopGet: MsgType = "agent_loop_get";
+export const TypeAgentLoopAdopt: MsgType = "agent_loop_adopt";
+export const TypeAgentLoopRollback: MsgType = "agent_loop_rollback";
 
 // Agent-worker channel
 export const TypeAgentWorkerRegister: MsgType = "agent_worker_register";
@@ -183,7 +186,8 @@ export const ClientMsgTypes: MsgType[] = [
   TypeToolsReload, TypeGrantsList, TypeListHumanRequests, TypeGrantsDecide,
   TypeAgentList, TypeAgentGet, TypeAgentCreate, TypeAgentUpdate,
   TypeAgentDelete, TypeAgentRun, TypeAgentExport, TypeAgentImport,
-  TypeAgentApprove, TypeAgentWorkerRegister, TypeWorkerEvent,
+  TypeAgentApprove, TypeAgentLoopGet, TypeAgentLoopAdopt, TypeAgentLoopRollback,
+  TypeAgentWorkerRegister, TypeWorkerEvent,
   TypeWorkerResult, TypeWorkerToken, TypeWorkerTokenValidate, TypeWorkerAsk,
   TypeIndexTurn, TypeSupervisorEvent, TypeHumanInputAnswer,
 ];
@@ -312,6 +316,25 @@ export interface AgentDefinition {
   self_model?: unknown;
   reflection?: unknown;
   context?: string;
+}
+
+// AgentLoop is an agent's current loop runtime (adr/agent-db-consolidation.md
+// §2): the blob's content address, provenance, capability declarations, the
+// host ABI it was built against, and its adoption state. The bytes stay in
+// the agent's database; the wire carries the description.
+export interface AgentLoop {
+  sha256: string;
+  size: number;
+  format: string;
+  host_abi: number;
+  capabilities: string[];
+  source: string;
+  author: string;
+  origin_hash: string;
+  toolchain: string;
+  created_at: string;
+  status: string;
+  rollback_to: string;
 }
 
 export interface Agent {

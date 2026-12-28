@@ -1084,6 +1084,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/{id}/loop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The agent's current loop runtime
+         * @description Returns the agent's current loop (adr/agent-db-consolidation.md §2): the content-addressed blob's provenance, capability declarations, the host ABI it was built against, and its adoption state. The bytes stay in the agent's database; this carries the description.
+         */
+        get: operations["getAgentLoop"];
+        /**
+         * Adopt a new loop for the agent
+         * @description Records a new loop runtime for the agent and enters probation (§2): the blob is written into the agent's own database — so it travels with an export — and the previous loop becomes the rollback target. The daemon hashes the content itself and refuses a loop built against a different host ABI. The first run settles probation: pass promotes the loop, failure rolls the agent back. Adoption is the operator's review — the declarations shown are what the loop may do.
+         */
+        put: operations["adoptAgentLoop"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{id}/loop/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roll the agent back to its previous loop
+         * @description An explicit rollback to the loop its adoption displaced (§2) — the same floor a failed probation falls to. Refused when there is no earlier loop.
+         */
+        post: operations["rollbackAgentLoop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/roles": {
         parameters: {
             query?: never;
@@ -2504,6 +2548,60 @@ export interface components {
         };
         /** @description What the grant action did. */
         AgentGrantsResponse: {
+            /** @description A human-readable description of the outcome. */
+            message: string;
+        };
+        /**
+         * @description The agent's current loop runtime (adr/agent-db-consolidation.md §2) — the description of the content-addressed blob; the bytes stay in the agent's database.
+         */
+        AgentLoop: {
+            /** @description The blob's content address, computed by the daemon. */
+            sha256: string;
+            /** @description The blob's size in bytes. */
+            size: number;
+            /** @description The wasm format — wasip1 or wasip2. */
+            format: string;
+            /** @description The wasmrunner host-interface version the loop was built against; a mismatch is refused, never adapted. */
+            host_abi: number;
+            /** @description The capabilities the loop declares — a declaration, never a grant (§2). */
+            capabilities: string[];
+            /** @description Where the blob came from — stock (the daemon's build), operator, agent, or import. */
+            source: string;
+            /** @description The author agent, for a loop an agent wrote or a copy of one. */
+            author?: string;
+            /** @description The source hash a copy was made from, for provenance. */
+            origin_hash?: string;
+            /** @description The toolchain record — a daemon build label, or the Javy version a JS loop was compiled with. */
+            toolchain?: string;
+            created_at?: string;
+            /** @description The adoption state — probation until the first run passes, then active. */
+            status: string;
+            /** @description The previous loop a failed probation or an explicit rollback returns to. */
+            rollback_to?: string;
+        };
+        /**
+         * @description A loop blob to adopt, with its provenance (adr/agent-db-consolidation.md §2).
+         */
+        AgentLoopAdoptRequest: {
+            /** @description The wasm module, base64. */
+            blob_base64: string;
+            /** @description wasip1 or wasip2; wasip1 when omitted. */
+            format?: string;
+            /** @description The host ABI the loop was built against. Required — a mismatch is refused. */
+            host_abi: number;
+            /** @description The capabilities the loop declares, for the operator's review. */
+            capabilities?: string[];
+            /** @description operator (the default), agent, or import. */
+            source?: string;
+            /** @description The author agent for an agent-authored or copied loop. */
+            author?: string;
+            /** @description The source hash a copy was made from. */
+            origin_hash?: string;
+            /** @description The toolchain record — a Javy version for a JS build. */
+            toolchain?: string;
+        };
+        /** @description What the loop action did. */
+        AgentLoopResponse: {
             /** @description A human-readable description of the outcome. */
             message: string;
         };
@@ -7005,6 +7103,184 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description daemon unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAgentLoop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description agent id, as the list shows it (agent_…) */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentLoop"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description daemon unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    adoptAgentLoop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description agent id, as the list shows it (agent_…) */
+                id: string;
+            };
+            cookie?: never;
+        };
+        readonly requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentLoopAdoptRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentLoopResponse"];
+                };
+            };
+            /** @description bad blob, or a host ABI this daemon does not provide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description daemon unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rollbackAgentLoop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description agent id, as the list shows it (agent_…) */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentLoopResponse"];
+                };
+            };
+            /** @description no earlier loop to roll back to */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
             /** @description internal error */
             500: {

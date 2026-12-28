@@ -3086,6 +3086,144 @@ paths:
       security:
       - bearerAuth: []
       - cookieAuth: []
+  /agents/{id}/loop:
+    get:
+      operationId: getAgentLoop
+      summary: The agent's current loop runtime
+      description: |
+        Returns the agent's current loop (adr/agent-db-consolidation.md §2): the
+        content-addressed blob's provenance, capability declarations, the host ABI
+        it was built against, and its adoption state. The bytes stay in the agent's
+        database; this carries the description.
+      tags:
+      - agents
+      parameters:
+      - name: id
+        in: path
+        description: agent id, as the list shows it (agent_…)
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentLoop'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: not found
+          content: *id001
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: internal error
+          content: *id001
+        '503':
+          description: daemon unavailable
+          content: *id001
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+    put:
+      operationId: adoptAgentLoop
+      summary: Adopt a new loop for the agent
+      description: |
+        Records a new loop runtime for the agent and enters probation
+        (adr/agent-db-consolidation.md §2): the blob is written into the agent's
+        own database — so it travels with an export — and the previous loop
+        becomes the rollback target. The daemon hashes the content itself and
+        refuses a loop built against a different host ABI. The first run
+        settles probation: pass promotes the loop, failure rolls the agent
+        back. Adoption is the operator's review — the declarations shown are
+        what the loop may do.
+      tags:
+      - agents
+      parameters:
+      - name: id
+        in: path
+        description: agent id, as the list shows it (agent_…)
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: the loop blob and its provenance
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentLoopAdoptRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentLoopResponse'
+        '400':
+          description: bad blob, or a host ABI this daemon does not provide
+          content: *id001
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: not found
+          content: *id001
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: internal error
+          content: *id001
+        '503':
+          description: daemon unavailable
+          content: *id001
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+  /agents/{id}/loop/rollback:
+    post:
+      operationId: rollbackAgentLoop
+      summary: Roll the agent back to its previous loop
+      description: |
+        An explicit rollback to the loop its adoption displaced
+        (adr/agent-db-consolidation.md §2) — the same floor a failed probation
+        falls to. Refused when there is no earlier loop.
+      tags:
+      - agents
+      parameters:
+      - name: id
+        in: path
+        description: agent id, as the list shows it (agent_…)
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentLoopResponse'
+        '400':
+          description: no earlier loop to roll back to
+          content: *id001
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: not found
+          content: *id001
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: internal error
+          content: *id001
+        '503':
+          description: daemon unavailable
+          content: *id001
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
   /roles:
     get:
       operationId: listRoles
@@ -5940,6 +6078,97 @@ components:
       - action
     AgentGrantsResponse:
       description: What the grant action did.
+      type: object
+      properties:
+        message:
+          description: A human-readable description of the outcome.
+          type: string
+      required:
+      - message
+    AgentLoop:
+      description: The agent's current loop runtime (adr/agent-db-consolidation.md §2) — the description of the content-addressed blob; the bytes stay in the agent's database.
+      type: object
+      properties:
+        sha256:
+          description: The blob's content address, computed by the daemon.
+          type: string
+        size:
+          description: The blob's size in bytes.
+          type: integer
+        format:
+          description: The wasm format — wasip1 or wasip2.
+          type: string
+        host_abi:
+          description: The wasmrunner host-interface version the loop was built against; a mismatch is refused, never adapted.
+          type: integer
+        capabilities:
+          description: The capabilities the loop declares — a declaration, never a grant (§2).
+          type: array
+          items:
+            type: string
+        source:
+          description: Where the blob came from — stock (the daemon's build), operator, agent, or import.
+          type: string
+        author:
+          description: The author agent, for a loop an agent wrote or a copy of one.
+          type: string
+        origin_hash:
+          description: The source hash a copy was made from, for provenance.
+          type: string
+        toolchain:
+          description: The toolchain record — a daemon build label, or the Javy version a JS loop was compiled with.
+          type: string
+        created_at:
+          type: string
+        status:
+          description: The adoption state — probation until the first run passes, then active.
+          type: string
+        rollback_to:
+          description: The previous loop a failed probation or an explicit rollback returns to.
+          type: string
+      required:
+      - sha256
+      - size
+      - format
+      - host_abi
+      - capabilities
+      - source
+      - status
+    AgentLoopAdoptRequest:
+      description: A loop blob to adopt, with its provenance (adr/agent-db-consolidation.md §2).
+      type: object
+      properties:
+        blob_base64:
+          description: The wasm module, base64.
+          type: string
+        format:
+          description: wasip1 or wasip2; wasip1 when omitted.
+          type: string
+        host_abi:
+          description: The host ABI the loop was built against. Required — a mismatch is refused.
+          type: integer
+        capabilities:
+          description: The capabilities the loop declares, for the operator's review.
+          type: array
+          items:
+            type: string
+        source:
+          description: operator (the default), agent, or import.
+          type: string
+        author:
+          description: The author agent for an agent-authored or copied loop.
+          type: string
+        origin_hash:
+          description: The source hash a copy was made from.
+          type: string
+        toolchain:
+          description: The toolchain record — a Javy version for a JS build.
+          type: string
+      required:
+      - blob_base64
+      - host_abi
+    AgentLoopResponse:
+      description: What the loop action did.
       type: object
       properties:
         message:

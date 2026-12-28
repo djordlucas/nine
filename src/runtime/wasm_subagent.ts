@@ -12,6 +12,9 @@ import type { SubAgentResult } from "../agent/types.js";
 import { newDispatcher, type Dispatcher } from "../agent/dispatcher.js";
 import { materializeRunner, checkRunnerPerms } from "../wasmassets/materialize.js";
 import { agentModule } from "../wasmassets/embed.js";
+import { loopForStore, loopProbationOutcome } from "./loop_blob.js";
+import type { Store } from "../memory/db.js";
+import "../memory/loop_blobs.js";
 import { StopGrace, watchProcess, socketSafe } from "../proc/proc.js";
 import type { WorkerResultReq } from "../protocol/request.js";
 import { Channel } from "../util/channel.js";
@@ -29,6 +32,10 @@ export async function fileExists(p: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+function asError(err: unknown): Error {
+  return err instanceof Error ? err : new Error(String(err));
 }
 
 // workerSpawnStartupTimeoutMs bounds how long the spawner waits for the wasm
@@ -232,9 +239,32 @@ patchClass(() => AgentBuilder, "runSubAgentWasm", async function (
     log.warn(w); //nolint:gosec // G706: the path in w went through logsafe.Value
   }
 
+  // The loop the sub-agent runs under is its parent agent's own (§2, §6b):
+  // the blob in the parent's database, hash-verified and extracted into the
+  // daemon's cache — a hard error surfaces an ABI mismatch or hash failure
+  // rather than adapting the agent's code. With no loop (no cache dir, an
+  // agent never provisioned, the default build) the daemon's configured
+  // module applies, exactly as before.
   let moduleBytes: Uint8Array | null = null;
   let format = "wasip1";
-  if (this.cfg.wasmAgentModule !== "") {
+  let probation: { st: Store; sha: string } | null = null;
+  if ((this.cfg.loopCacheDir ?? "") !== "" && this.agentMemory != null) {
+    const st = this.agentMemory(parentID);
+    if (st != null) {
+      let loop: Awaited<ReturnType<typeof loopForStore>>;
+      try {
+        loop = await loopForStore(st, this.cfg.loopCacheDir ?? "");
+      } catch (err) {
+        return [{ task, result: "", err: asError(err) }, true];
+      }
+      if (loop !== null) {
+        moduleBytes = loop.bytes;
+        format = loop.format;
+        probation = { st, sha: loop.sha256 };
+      }
+    }
+  }
+  if (moduleBytes == null && this.cfg.wasmAgentModule !== "") {
     try {
       moduleBytes = new Uint8Array(await readFile(this.cfg.wasmAgentModule)); // operator-configured path
     } catch (err) {
@@ -284,7 +314,24 @@ patchClass(() => AgentBuilder, "runSubAgentWasm", async function (
       return [{ task, result: "", err: err ?? new Error("runner acquire failed") }, true];
     }
     try {
-      return await this.driveWasmWorker(signal, sp, parentID, task, subID, taskID, leaf, prompt, () => {}, h.exitCh);
+      const res = await this.driveWasmWorker(signal, sp, parentID, task, subID, taskID, leaf, prompt, () => {}, h.exitCh);
+      // Probation settles on the run's outcome (§2): a passing first run
+      // promotes the loop, a failing one rolls the agent back; the operator
+      // is told either way.
+      if (probation !== null) {
+        const outcome = loopProbationOutcome(probation.st, probation.sha, res[0].err == null);
+        if (outcome !== "") {
+          log.info("loop probation settled", "loop", probation.sha, "passed", res[0].err == null);
+          if (this.cfg.notifyUser != null) {
+            try {
+              this.cfg.notifyUser(parentID, outcome);
+            } catch {
+              // the feed is best-effort, like every journaling path
+            }
+          }
+        }
+      }
+      return res;
     } finally {
       await this.runners.release(subID); // Go: defer f.runners.release(subID)
     }

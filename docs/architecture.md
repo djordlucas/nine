@@ -682,6 +682,9 @@ fast if the file cannot be opened.
    ├─ agent_versions     per-agent: the agent's version history, travels with its file
    ├─ processes          per-agent: what runs between turns — definition, run state,
    │                     triggers; each agent holds and fires its own schedules
+   ├─ loop_blobs         per-agent: the agent's loop runtimes — content-addressed wasm
+   │                     blobs with provenance, declared capabilities and host ABI
+   ├─ loop_current       per-agent: which loop runs, its probation state, rollback target
    ├─ human_requests     HITL question/answer state
    ├─ interactive_sessions  which sessions are HITL-eligible
    ├─ session_events     per-agent: execution journal (seq is daemon-wide, so the
