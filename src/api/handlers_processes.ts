@@ -20,6 +20,7 @@ declare module "./server.js" {
     listProcesses(ctx: AbortSignal | undefined, request: apigen.ListProcessesRequestObject): Promise<apigen.ListProcessesResponseObject>;
     getProcess(ctx: AbortSignal | undefined, request: apigen.GetProcessRequestObject): Promise<apigen.GetProcessResponseObject>;
     startProcess(ctx: AbortSignal | undefined, request: apigen.StartProcessRequestObject): Promise<apigen.StartProcessResponseObject>;
+    patchProcess(ctx: AbortSignal | undefined, request: apigen.PatchProcessRequestObject): Promise<apigen.PatchProcessResponseObject>;
     stopProcess(ctx: AbortSignal | undefined, request: apigen.StopProcessRequestObject): Promise<apigen.StopProcessResponseObject>;
     sendProcessMessage(ctx: AbortSignal | undefined, request: apigen.SendProcessMessageRequestObject): Promise<apigen.SendProcessMessageResponseObject>;
   }
@@ -69,6 +70,34 @@ patchClass(() => Server, "getProcess", async function (this: Server,
       return errorBody("not_found", (err as Error).message, { id: request.id }); // 404
     }
     return errorBody("server_error", (err as Error).message, null); // 500
+  } finally {
+    cl.close();
+  }
+});
+
+// The §2b editing surface: the agent database owns what a process runs once
+// its block has seeded the row, and this patch is how the definition changes.
+patchClass(() => Server, "patchProcess", async function (this: Server,
+  _ctx: AbortSignal | undefined,
+  request: apigen.PatchProcessRequestObject,
+): Promise<apigen.PatchProcessResponseObject> {
+  if (request.body == null) {
+    return errorBody("invalid_request", "request body is required", null); // 400
+  }
+  let cl: protocol.Client;
+  try {
+    cl = await this.getDaemonClient();
+  } catch (err) {
+    return errorBody("service_unavailable", (err as Error).message, null); // 503
+  }
+  try {
+    const msg = await cl.updateProcess(request.id, request.body);
+    return { id: request.id, message: msg }; // 200
+  } catch (err) {
+    if (unknownProcess(err)) {
+      return errorBody("not_found", (err as Error).message, { id: request.id }); // 404
+    }
+    return errorBody("invalid_request", (err as Error).message, { id: request.id }); // 400
   } finally {
     cl.close();
   }

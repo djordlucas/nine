@@ -236,6 +236,7 @@ GET    /api/v1/plugins            POST /api/v1/plugins/reload   POST /api/v1/plu
 GET    /api/v1/processes          GET /api/v1/processes/{id}
 POST   /api/v1/processes/{id}/start   POST /api/v1/processes/{id}/stop
 POST   /api/v1/processes/{id}/messages
+PATCH  /api/v1/processes/{id}
 
 GET    /api/v1/capabilities       POST /api/v1/capabilities/{id}/decision
 ```

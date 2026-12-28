@@ -19,7 +19,7 @@ import {
   TypeWorkflowFail, TypeSessionStop, TypeSessionDelete, TypeSessionRename,
   TypeSessionsList, TypeProcessList, TypeProcessShow, TypeToolDelete,
   TypeWasmTools, TypeToolVersions, TypeToolRestore, TypeProcessControl,
-  TypeProcessSend, TypeToolCall, TypeListSkills, TypeBackup, TypeWorkspace,
+  TypeProcessSend, TypeProcessUpdate, TypeToolCall, TypeListSkills, TypeBackup, TypeWorkspace,
   TypeDatabase, TypeMemoryList, TypeMemoryGet, TypeSkillGet, TypeSkillCreate,
   TypeSkillUpdate, TypeSkillDelete, TypeMemorySet, TypeMemoryDelete,
   TypeGoalCreate, TypeGoalDelete, TypeGoalSetStatus, TypeSessionHistory,
@@ -40,7 +40,8 @@ import {
   newQueryMsg, newAttachMsg, newContextMsg, newUserTurnMsg,
   newWorkflowStopMsg, newWorkflowFailMsg, newSessionRenameMsg,
   newSessionStopMsg, newSessionDeleteMsg, newSessionsListMsg,
-  newProcessShowMsg, newToolVersionsMsg, newToolRestoreMsg, newToolDeleteMsg,
+  newProcessShowMsg,
+  newProcessUpdateMsg, newToolVersionsMsg, newToolRestoreMsg, newToolDeleteMsg,
   newProcessControlMsg, newProcessSendMsg, newProcessListMsg,
   newBoardListMsg, newBoardGetMsg, newBoardCreateMsg, newBoardUpdateMsg,
   newBoardDeleteMsg, newAgentListMsg, newAgentGetMsg,
@@ -519,6 +520,13 @@ export class Client {
   }
 
   /** SendProcess gives a live process a message from the operator as its next trigger. */
+  async updateProcess(id: string, patch: unknown): Promise<string> {
+    await this.send(newProcessUpdateMsg(id, JSON.stringify(patch)));
+    const reply = await this.recv();
+    await expectReply(reply, TypeProcessUpdate);
+    return reply.text ?? "";
+  }
+
   async sendProcess(id: string, text: string): Promise<string> {
     return this.textRequest(newProcessSendMsg(id, text), TypeProcessSend);
   }

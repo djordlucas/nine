@@ -16,6 +16,7 @@ export const TypeSessionRename: MsgType = "session_rename";
 export const TypeProcessShow: MsgType = "process_show";
 export const TypeProcessControl: MsgType = "process_control";
 export const TypeProcessSend: MsgType = "process_send";
+export const TypeProcessUpdate: MsgType = "process_update";
 export const TypeToolCall: MsgType = "tool_call";
 export const TypeToolDelete: MsgType = "tool_delete";
 export const TypeToolVersions: MsgType = "tool_versions";
@@ -171,7 +172,7 @@ export const ServerMsgTypes: MsgType[] = [
 export const ClientMsgTypes: MsgType[] = [
   TypeNewConversation, TypeAttach, TypeSetPlanMode, TypeUserTurn,
   TypeSessionStop, TypeSessionDelete, TypeSessionRename,
-  TypeProcessShow, TypeProcessControl, TypeProcessSend,
+  TypeProcessShow, TypeProcessControl, TypeProcessSend, TypeProcessUpdate,
   TypeToolCall, TypeToolDelete, TypeToolVersions, TypeToolRestore,
   TypeWorkflowStop, TypeWorkflowFail, TypePluginCall,
   TypeGoalCreate, TypeGoalDelete, TypeGoalSetStatus,

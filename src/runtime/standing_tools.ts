@@ -669,6 +669,15 @@ export function reconcileProcesses(store: Store | null, blocks: ProcessConfig[])
       log.warn("process: read", "name", b.name, "err", err);
       continue;
     }
+    if (existed) {
+      // §2b (adr/agent-db-consolidation.md): the agent database owns what a
+      // declared process runs — tool, args, clock, triggers. The block seeded
+      // it once; it keeps only the lifecycle from here (its removal deletes
+      // the process below), so a boot never clobbers an edited definition.
+      // `nine process update` and the REST patch are the editing surface, and
+      // they land in the process's agent database.
+      continue;
+    }
     try {
       store.processUpsertDefinition(p);
     } catch (err) {
@@ -676,26 +685,14 @@ export function reconcileProcesses(store: Store | null, blocks: ProcessConfig[])
       continue;
     }
 
-    if (!existed) {
-      // New: honour the block's own enabled flag.
-      const state = isEnabled(b) ? ProcessRunning : ProcessStopped;
-      try {
-        store.processSetState(p.id, state);
-      } catch (err) {
-        log.warn("process: initial state", "name", b.name, "err", err);
-      }
-      log.info("process declared", "name", b.name, "tool", b.tool, "mode", p.mode, "state", state);
-    } else if (prev.args !== args) {
-      // The cursor belongs to the old arguments; start the next cycle clean.
-      if (prev.state !== ProcessStopped) {
-        try {
-          store.processSetState(p.id, ProcessRunning);
-        } catch (err) {
-          log.warn("process: restart after args change", "name", b.name, "err", err);
-        }
-      }
-      log.info("process arguments changed; its cycle restarts", "name", b.name);
+    // New: honour the block's own enabled flag.
+    const state = isEnabled(b) ? ProcessRunning : ProcessStopped;
+    try {
+      store.processSetState(p.id, state);
+    } catch (err) {
+      log.warn("process: initial state", "name", b.name, "err", err);
     }
+    log.info("process declared", "name", b.name, "tool", b.tool, "mode", p.mode, "state", state);
   }
   deleteUndeclared(store, byName);
 }

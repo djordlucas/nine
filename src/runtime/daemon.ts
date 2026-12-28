@@ -136,6 +136,7 @@ import {
   handleProcessControl,
   handleProcessList,
   handleProcessSend,
+  handleProcessUpdate,
   handleProcessShow,
   handleRolesList,
   handleSelfModel,
@@ -927,6 +928,11 @@ export class Daemon {
       case protocol.TypeProcessSend: {
         const r = req as protocol.ProcessSendReq;
         handleProcessSend(this, enc, r.id, r.text);
+        return;
+      }
+      case protocol.TypeProcessUpdate: {
+        const r = req as protocol.ProcessUpdateReq;
+        await this.handleProcessUpdate(enc, r.id, r.patch);
         return;
       }
 

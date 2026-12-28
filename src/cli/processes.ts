@@ -11,6 +11,7 @@ declare module "./commands.js" {
     processShow(cfg: Config, id: string, lines: number): Promise<Error | null>;
     processControl(cfg: Config, id: string, action: string): Promise<Error | null>;
     processSend(cfg: Config, id: string, text: string): Promise<Error | null>;
+    processUpdate(cfg: Config, id: string, rest: string[]): Promise<Error | null>;
     toolCall(cfg: Config, tool: string, argsJSON: string, liveState: boolean): Promise<Error | null>;
     // dialDaemon connects to a running daemon for inspection, reporting the
     // "none running" case once rather than at every call site. Sibling cli
@@ -251,3 +252,54 @@ function oneLineDetail(s: string): string {
   }
   return s;
 }
+
+// ProcessUpdate edits what a process runs — tool, args, clock — as
+// agent-database state (adr/agent-db-consolidation.md §2b). A [[process]]
+// block seeds the row once; from then on this is the editing surface, and the
+// write lands in the process's agent database. An args change restarts the
+// cycle, as a config edit used to.
+patchClass(() => CLI, "processUpdate", async function (this: CLI, cfg: Config, id: string, rest: string[]): Promise<Error | null> {
+  const patch: Record<string, string> = {};
+  rest = [...rest];
+  while (rest.length > 0) {
+    const a = rest.shift()!;
+    switch (a) {
+      case "--tool":
+      case "--args":
+      case "--every":
+      case "--schedule":
+        if (rest.length === 0) {
+          return new Error(`${a} needs a value`);
+        }
+        patch[a.slice(2)] = rest.shift()!;
+        break;
+      default:
+        return new Error(`unknown flag ${JSON.stringify(a)}`);
+    }
+  }
+  if (Object.keys(patch).length === 0) {
+    return new Error("usage: nine process update <id> [--tool T] [--args JSON] [--every D] [--schedule CRON]");
+  }
+  if (patch.args !== undefined) {
+    try {
+      JSON.parse(patch.args);
+    } catch (err) {
+      return new Error(`--args: ${(err as Error).message}`);
+    }
+  }
+  const [cl, done, err] = await this.dialDaemon(cfg);
+  if (err !== null || cl === null) {
+    return err;
+  }
+  try {
+    const body: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(patch)) {
+      body[k] = k === "args" ? JSON.parse(v) : v;
+    }
+    const msg = await cl.updateProcess(id, body);
+    goFprintln(this.out, msg);
+    return null;
+  } finally {
+    done();
+  }
+});
