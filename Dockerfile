@@ -12,7 +12,7 @@ FROM node:25-bookworm-slim AS runtime
 # node:24's, so upgrade the base packages before adding ours; the Trivy image
 # scan in security.yml fails the build on any CRITICAL/HIGH otherwise.
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
-      build-essential python3 ca-certificates \
+      build-essential python3 ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -30,6 +30,7 @@ COPY docs/ ./docs/
 COPY spec/ ./spec/
 COPY adr/ ./adr/
 COPY skills/ ./skills/
+COPY loops/ ./loops/
 COPY web2/ ./web2/
 COPY nine.toml ./nine.toml
 
@@ -49,8 +50,26 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 # durable state under /data, LLM at the host's Ollama by default.
 COPY docker/nine.toml /nine.toml
 
+# The Javy toolchain (loop JS -> wasm), pinned by release and sha256 per arch.
+# The daemon compiles loop sources daemon-side through it (NINE_JAVY_BIN);
+# wasip2 agent components run through @bytecodealliance/jco (an npm dep, so
+# `node node_modules/@bytecodealliance/jco/dist/jco.js run …` needs no npx).
+ARG TARGETARCH
+ARG JAVY_VERSION=9.1.0
+RUN set -eu; \
+    case "$TARGETARCH" in \
+      arm64) asset=javy-arm-linux-v${JAVY_VERSION}.gz; sha=826962f0e82354cf97d6e928ea36777872bbae76c626e326948e0367c4b55cb5 ;; \
+      amd64) asset=javy-x86_64-linux-v${JAVY_VERSION}.gz; sha=a68b122d48eb3dfc1b801d4e14c39271fde3638243d3272d206e376ac9189e39 ;; \
+      *) echo "unsupported arch $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL -o /tmp/javy.gz "https://github.com/bytecodealliance/javy/releases/download/v${JAVY_VERSION}/${asset}"; \
+    echo "${sha}  /tmp/javy.gz" | sha256sum -c -; \
+    gunzip -c /tmp/javy.gz > /usr/local/bin/javy && chmod 0755 /usr/local/bin/javy && rm /tmp/javy.gz; \
+    /usr/local/bin/javy --version
+
 ENV NINE_CONFIG=/nine.toml \
     NINE_LOG_FILE=off \
+    NINE_JAVY_BIN=/usr/local/bin/javy \
     HOME=/data
 
 RUN mkdir -p /data && chown -R node:node /data /app
