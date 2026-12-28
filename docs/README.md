@@ -64,7 +64,7 @@ Ordered outside in.
 
 | Document | Covers |
 |----------|--------|
-| [Plugins](plugins.md) | The tool catalog — built-in Go tools, MCP servers, user plugins — and writing your own |
+| [Plugins](plugins.md) | The tool catalog — built-in tools and MCP servers — and how shared tooling is configured |
 | [Plugin transport](plugins-http-transport.md) | HTTP over a Unix socket: the contract and concurrency bounds |
 | [Plugin capabilities](plugin-capabilities.md) | Per-plugin settings, cache directories, and long-running jobs |
 | [Browser automation](browser.md) | Driving a browser via Playwright's MCP server |

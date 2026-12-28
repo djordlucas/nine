@@ -12,7 +12,7 @@ import {
   TypePluginCall, TypeGoalCreate, TypeGoalDelete, TypeGoalSetStatus,
   TypeSessionHistory, TypeSessionEvents, TypeWatch, TypeJournalFollow,
   TypeTurnCancel, TypeStatus, TypeBackup, TypeWorkspace, TypeDatabase,
-  TypePluginsList, TypePluginsReload, TypePluginInstall, TypeSessionsList,
+  TypePluginsList, TypeSessionsList,
   TypeProcessList, TypeBoardList, TypeBoardGet, TypeBoardCreate,
   TypeBoardUpdate, TypeBoardDelete, TypeRolesList, TypeAgentList,
   TypeAgentGet, TypeAgentCreate, TypeAgentUpdate, TypeAgentDelete,
@@ -127,10 +127,6 @@ export function newBoardUpdateMsg(id: string, patch: Record<string, unknown>): M
 }
 export function newBoardDeleteMsg(id: string): Msg {
   return { type: TypeBoardDelete, id };
-}
-
-export function newPluginInstallMsg(files: Record<string, string>): Msg {
-  return { type: TypePluginInstall, text: JSON.stringify({ files }) };
 }
 
 export function newAgentListMsg(): Msg { return { type: TypeAgentList }; }

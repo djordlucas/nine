@@ -326,7 +326,7 @@ via a hook.)
 **Plugin lifecycle** — Built into the image (the Go built-ins into the `nine`
 binary itself) → started at daemon boot (`TryStartMCPBuiltin` spawns `nine mcp
 serve <name>`, `StartMCPServer` connects per `[[mcp.server]]`, `TryStart` spawns
-a user plugin's binary; then the MCP handshake, register tools)
+a plugin binary; then the MCP handshake, register tools)
 → in use via `tools/call` → SIGTERM on shutdown. A crashed
 subprocess is isolated from the daemon; restart from the existing binary is the
 plugin manager's responsibility. See [Plugins § Plugin Lifecycle](plugins.md#plugin-lifecycle).

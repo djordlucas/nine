@@ -77,8 +77,6 @@ declare module "./daemon.js" {
     handleListTools(enc: MsgEncoder): Promise<void>;
     handlePluginCall(signal: AbortSignal | undefined, conn: Socket, enc: MsgEncoder, toolName: string, args: unknown): Promise<void>;
     handlePluginsList(enc: MsgEncoder): Promise<void>;
-    handlePluginsReload(enc: MsgEncoder): Promise<void>;
-    handlePluginInstall(enc: MsgEncoder, filesB64: Record<string, string>): Promise<void>;
     pluginStatuses(): Promise<protocol.PluginStatus[]>;
     resolveID(query: string): string;
     setPlanMode(enc: MsgEncoder, agentID: string, mode: string): void;
@@ -1112,72 +1110,21 @@ export async function handlePluginsList(d: Daemon, enc: MsgEncoder): Promise<voi
   enc.encode(protocol.newTextMsg(protocol.TypePluginsList, JSON.stringify(await pluginStatuses(d))));
 }
 
-// handlePluginsReload re-scans the user-plugin directory (stopping and restarting
-// only user plugins) and returns the resulting roster.
-export async function handlePluginsReload(d: Daemon, enc: MsgEncoder): Promise<void> {
-  if (d.mgr == null) {
-    enc.encode(protocol.newErrorMsg("plugin manager not available"));
-    return;
-  }
-  await d.mgr.reloadUserPlugins();
-  enc.encode(protocol.newTextMsg(protocol.TypePluginsReload, JSON.stringify(await pluginStatuses(d))));
-}
-
-// handlePluginInstall installs a user plugin into a running daemon
-// (adr/agents-concept.md A7, Q19/Q20): files arrive base64 in the wire payload,
-// land in [plugins].user_dir after the disabled/collision vetting, and the
-// existing reload starts them — so their tools reach running sessions from the
-// next turn (Q32). Operator-only: no model tool maps here.
-export async function handlePluginInstall(d: Daemon, enc: MsgEncoder, filesB64: Record<string, string>): Promise<void> {
-  if (d.mgr == null) {
-    enc.encode(protocol.newErrorMsg("plugin manager not available"));
-    return;
-  }
-  const files: Record<string, Uint8Array> = {};
-  for (const [name, b64] of Object.entries(filesB64)) {
-    // Go base64.StdEncoding rejects invalid input; Buffer.from is lenient, so
-    // validate the shape first (A-Za-z0-9+/ alphabet, = padding, length % 4).
-    if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(b64)) {
-      enc.encode(protocol.newErrorMsg(`plugin_install: ${name} is not base64: illegal base64 data`));
-      return;
-    }
-    files[name] = Buffer.from(b64, "base64");
-  }
-  try {
-    await d.mgr.installUserPlugin(files);
-  } catch (err) {
-    enc.encode(protocol.newErrorMsg(errMsg(err)));
-    return;
-  }
-  enc.encode(protocol.newTextMsg(protocol.TypePluginInstall, JSON.stringify(await pluginStatuses(d))));
-}
-
 // pluginStatuses assembles the plugin roster from the manager: every running
-// plugin (built-in or user) with its tools, followed by user plugins that failed
-// to load, each with its skip reason.
+// plugin (built-in or MCP server) with its tools, plus the built-ins config
+// switched off.
 export async function pluginStatuses(d: Daemon): Promise<protocol.PluginStatus[]> {
   const out: protocol.PluginStatus[] = [];
   if (d.mgr == null) {
     return out;
   }
   for (const p of await d.mgr.running()) {
-    const source = p.user ? "user" : "builtin";
     const names = p.tools.map((t) => t.name);
-    out.push({ name: p.name, source, loaded: true, tools: names });
+    out.push({ name: p.name, source: "builtin", loaded: true, tools: names });
   }
-  // Skipped user plugins are not in Running(); surface them with their reason.
-  for (const st of await d.mgr.userStatus()) {
-    if (st.loaded) {
-      continue;
-    }
-    out.push({
-      name: st.name, source: "user", loaded: false, error: st.error,
-      disabled: st.error === ErrPluginDisabled.message,
-    });
-  }
-  // Default plugins the operator switched off. They are not in Running() and
-  // have no UserStatus, so without this they would simply be absent — and an
-  // operator debugging a missing tool would have nothing to read.
+  // Default plugins the operator switched off. They are not in Running(),
+  // so without this they would simply be absent — and an operator debugging a
+  // missing tool would have nothing to read.
   for (const name of await d.mgr.disabledSkipped()) {
     out.push({
       name, source: "builtin", loaded: false,
@@ -1605,8 +1552,6 @@ patchClassAssignMethods(() => Daemon, {
   handleListTools,
   handlePluginCall,
   handlePluginsList,
-  handlePluginsReload,
-  handlePluginInstall,
   pluginStatuses,
   resolveID,
   setPlanMode,

@@ -18,7 +18,7 @@ separate executable; the daemon starts it by re-executing itself as
 `nine mcp serve shell`, so it still runs as its own isolated process while
 there is only one artifact to build and ship.
 
-Capabilities Nine does not implement itself arrive two further ways, both of which present as ordinary plugins: an **MCP server** declared in `[[mcp.server]]` (see [MCP servers](#mcp-servers)), and a **user plugin** dropped in `[plugins].user_dir`. Browser automation is the worked example of the first — see [Browser Automation](browser.md).
+Capabilities Nine does not implement itself arrive one further way: an **MCP server** declared in `[[mcp.server]]` (see [MCP servers](#mcp-servers)). Browser automation is the worked example — see [Browser Automation](browser.md). The user-plugin lifecycle (discovery, installation, reload) is removed ([agent-db-consolidation.md](../adr/agent-db-consolidation.md) §5): shared tooling is configuration-only MCP servers, and plugin code that must execute is extracted to the workspace or an operator-named directory and exposed as an MCP server or the `shell` built-in.
 
 **Withholding a plugin.** `[plugins] disabled = ["shell"]` (or `NINE_PLUGINS_DISABLED=shell`) stops a plugin from ever starting — no process, no socket, no tools registered. It works by name and covers built-ins, MCP servers (as `mcp:<name>`), and your own plugins alike. This is how you run without `shell`, which executes arbitrary commands. A disabled plugin is reported by `nine plugins` as `off` rather than silently missing, so a tool that has gone absent is traceable to the decision that removed it. It is an operator setting read at boot; no agent or wire message can switch a plugin on or off.
 
@@ -329,69 +329,6 @@ to every tool, including MCP servers, with no plugin involvement
 
 ---
 
-## User plugins
-
-Built-in plugins are baked into the image. **User plugins** are operator-supplied
-executables Nine discovers at boot from `[plugins].user_dir` (env
-`NINE_PLUGINS_USER_DIR`, wired to `/plugins.d` under Docker but not mounted —
-add `-v /my/plugins.d:/plugins.d:ro` yourself, and note a plugin only runs in
-the container if it was built for it). They are purely additive — built-ins are
-never affected — and the directory is never required: empty or absent means "no
-user plugins".
-
-Discovery is boot-only, mirroring skills (`skills.md`), with a live
-convenience path: `nine plugins reload` re-scans without a restart.
-
-### Layout — sidecar manifest
-
-A user plugin is a **pre-built executable** beside a `<name>.toml` manifest:
-
-```
-plugins.d/
-  weather          the plugin executable (built however you like)
-  weather.toml     name + entrypoint
-```
-
-```toml
-name = "weather"
-entrypoint = "./weather"   # resolved relative to the manifest
-# transport = "stdio"       # optional; default "http" (streamable HTTP on the plugin socket)
-```
-
-The manifest is the **gate**: a binary with no manifest beside it is never
-executed. It declares intent only — the authoritative tool list still comes from
-the MCP `tools/list` at load time — so it needs just `name` and `entrypoint`
-(plus the optional `transport`).
-
-### Loading rules
-
-At boot (and on reload), for each manifest in name order:
-
-1. A malformed manifest or a missing binary is **skipped** — the binary is never
-   run.
-2. The binary is started and must pass the same handshake as a built-in (the MCP
-   `initialize` → `tools/list` on its declared transport). A non-MCP binary is
-   **skipped**.
-3. Its tools must not collide with an already-loaded plugin — a built-in **or** an
-   earlier user plugin (built-ins load first, so they always win). A collision
-   **skips the whole plugin**; there is no overriding, ever.
-
-Any single failure is logged at ERROR and surfaced in `nine plugins`, but never
-aborts the others — one bad drop-in cannot take the daemon down.
-
-### CLI
-
-| Command | Effect |
-|---------|--------|
-| `nine plugins` | The live roster: built-in and user plugins with their tools, plus any skipped user plugins and the reason. |
-| `nine plugins reload` | Re-scan `user_dir` and start/stop user plugins live. New turns pick up the new set; in-flight turns keep theirs. |
-| `nine plugin install <dir\|file\|url>` | Install a plugin into the running daemon (adr/agents-concept.md A7): files are vetted (disabled list, MCP handshake, tool collision) and landed in `user_dir`, then loaded — running sessions get the new tools from their next turn. A `.tar.gz` URL is extracted; anything else is fetched as one file. |
-| `nine plugin validate [path]` | Run the load-time handshake locally (no daemon needed) against `user_dir`, a `.toml` manifest, or a binary — vet before you deploy. |
-
-See `plugins.d/README.md` for an operator walkthrough.
-
----
-
 ## Plugin lifecycle
 
 ```
@@ -449,7 +386,7 @@ NINE_WORKSPACE = "/srv/data"   # operator settings override a built-in default
 Keys are used verbatim as env-var names (a malformed key is a config error at
 load); values are TOML scalars, stringified. `NINE_PLUGIN_SOCKET` and the two
 `NINE_PLUGIN_CACHE_*` vars are reserved and cannot be set here. Settings are read
-at spawn — edit and `nine plugins reload` (user plugins) or restart (built-ins)
+at spawn — edit the config and restart (built-ins and MCP servers)
 to apply. Applies to MCP servers too.
 
 ### The cache directory
@@ -476,10 +413,8 @@ via a `_meta` extension on the `tools/call` result (adr/modular_nine.md §2). Se
 
 | Limit | Detail |
 |-------|--------|
-| Fixed at build time | Built-in plugins are compiled into the `nine` binary. Adding one means editing the source repo and rebuilding; there is no runtime path for an agent or an operator to add a native plugin. |
-| User plugins need a restart or reload | A new plugin under `[plugins].user_dir` is discovered at boot. `nine plugins reload` picks up changes for user plugins; built-ins need a daemon restart. |
+| Fixed at build and boot time | Built-in plugins are compiled into the `nine` binary; MCP servers are configuration read at boot. There is no runtime path for an agent or an operator to add or reload a plugin (adr/agent-db-consolidation.md §5) — adding shared tooling means an `[[mcp.server]]` entry and a restart. |
 | Unbounded concurrency by default | `max_concurrent` defaults to 0, meaning unbounded. A plugin holding shared mutable state must declare its own cap. |
 | No capability sandbox | A plugin is an ordinary subprocess running as the daemon's process user, with the daemon's filesystem and network reach; `shell` is the sharpest case. The wasm capability boundary is gone with the toolvm (adr/modular_nine.md §9.10) — contain reach with the container or a restricted user. |
-| A reloaded plugin reaches only new loops | Superseded (adr/agents-concept.md Q32): after a reload or a `nine plugin install`, a running session's loop re-resolves its tool definitions at each turn start, so new tools are granted from the next turn — never mid-turn. |
 | MCP tools are invisible to built-in roles | Their names carry an operator-chosen prefix, and role allowlists match exactly. |
 | A plugin cannot call back | The daemon dials the plugin and never the reverse. A plugin reports long-running work by being polled. |

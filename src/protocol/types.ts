@@ -55,8 +55,6 @@ export const TypeBackup: MsgType = "backup";
 export const TypeWorkspace: MsgType = "workspace";
 export const TypeDatabase: MsgType = "database";
 export const TypePluginsList: MsgType = "plugins_list";
-export const TypePluginsReload: MsgType = "plugins_reload";
-export const TypePluginInstall: MsgType = "plugin_install";
 export const TypeSessionsList: MsgType = "sessions_list";
 export const TypeProcessList: MsgType = "process_list";
 export const TypeBoardList: MsgType = "board_list";
@@ -179,7 +177,7 @@ export const ClientMsgTypes: MsgType[] = [
   TypeWasmTools, TypeListSkills, TypeSkillGet, TypeSkillCreate,
   TypeSkillUpdate, TypeSkillDelete, TypeMemoryList, TypeMemoryGet,
   TypeMemorySet, TypeMemoryDelete, TypeBackup, TypeWorkspace, TypeDatabase,
-  TypePluginsList, TypePluginsReload, TypePluginInstall, TypeSessionsList,
+  TypePluginsList, TypeSessionsList,
   TypeProcessList, TypeBoardList, TypeBoardGet, TypeBoardCreate,
   TypeBoardUpdate, TypeBoardDelete, TypeRolesList, TypeToolsList,
   TypeToolsReload, TypeGrantsList, TypeListHumanRequests, TypeGrantsDecide,

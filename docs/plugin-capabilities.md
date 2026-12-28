@@ -86,11 +86,10 @@ func (cfg *Config) PluginEnvs(name string) []string {
 }
 ```
 
-A user plugin gets **nothing** — a weather plugin needing an API key has no way
-to receive one short of recompiling Nine. Any design that requires Nine to
-declare a plugin's config keys fails the same way. So the settings surface must
-be **schema-less on Nine's side**: a bag of keys Nine copies through without
-interpreting.
+A plugin needing an API key has no way to receive one short of recompiling
+Nine. Any design that requires Nine to declare a plugin's config keys fails the
+same way. So the settings surface must be **schema-less on Nine's side**: a bag
+of keys Nine copies through without interpreting.
 
 ### Config shape
 
@@ -111,8 +110,8 @@ NINE_WORKSPACE = "/srv/data"             # overrides the built-in default
 ```
 
 - `<name>` is the plugin name as `nine plugins` reports it: the name for
-  built-ins (`files`, `shell`, `http`, `time`), `mcp:<server>` for an MCP
-  server, the manifest `name` for user plugins.
+  built-ins (`files`, `shell`, `http`, `time`) or `mcp:<server>` for an MCP
+  server.
 - In Go: `Plugin map[string]PluginEntry \`toml:"plugin"\`` on `Config`, with
   `PluginEntry{ PersistCache bool; Settings map[string]any }`. The map keys are
   whatever the operator wrote — no field-by-field decoding, so no recompile.
@@ -149,16 +148,15 @@ NINE_WORKSPACE = "/srv/data"             # overrides the built-in default
 
 ### Consequences for the existing code
 
-- `PluginEnvs(name)` shrinks to *defaults only* and is then applied to **every**
-  plugin, including user plugins, which today receive no environment at all.
-- The call sites in `daemon` collapse: every `TryStart(name)` passes
-  `cfg.PluginEnvs(name)...`, and `LoadUserPlugins` grows a way to reach config
-  (pass a `func(name string) []string` into the manager rather than threading
-  `*config.Config` into `plugin`, which must stay config-agnostic).
+- `PluginEnvs(name)` shrinks to *defaults only* and is then applied to
+  **every** plugin.
+- The call sites in `daemon` collapse: every start passes
+  `cfg.PluginEnvs(name)...` (the manager receives a
+  `func(name: string) => string[]` resolver rather than a config reference,
+  keeping `plugin` config-agnostic).
 - **Settings are read at spawn.** Editing `nine.toml` does not reach a running
-  plugin; a user plugin picks it up on `nine plugins reload`, a built-in on
-  daemon restart. A `plugin.configure` RPC for hot reload is possible later and
-  is deliberately not in scope.
+  plugin; every change takes effect on daemon restart. A `plugin.configure` RPC
+  for hot reload is possible later and is deliberately not in scope.
 
 ---
 
@@ -649,7 +647,7 @@ unit tests that only prove the mechanism runs.
 | Limit | Detail |
 |-------|--------|
 | No job survives a restart | A job is marked `lost` and the human is told, rather than the daemon guessing at a plugin process it can no longer reach. Resuming one is possible only for a plugin that persists its own job state to a persistent cache dir, and that needs a plugin-side durability contract no current use case justifies. |
-| Settings are read at spawn | Changing `[plugin.<name>.settings]` takes effect on `nine plugins reload` (user plugins) or a daemon restart (built-ins). A `plugin.configure` RPC would hot-reload them; it is deliberately not built. |
+| Settings are read at spawn | Changing `[plugin.<name>.settings]` takes effect on a daemon restart. A `plugin.configure` RPC would hot-reload them; it is deliberately not built. |
 | No eval covers the model half | The mechanism has unit and integration tests; the behavior it exists to shape — waiting posture, remembering an outstanding job, escalation — has none (§8). |
 | Jobs are native-plugin only | An MCP server cannot detach work. The bridge speaks the MCP protocol, which has no equivalent, and the stdio transport is serial anyway. |
 | Ephemeral cache survives a hard kill only by sweep | A graceful shutdown removes it; after a `kill -9` the directory persists until the next boot's sweep. |

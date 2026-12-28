@@ -364,7 +364,7 @@ unknown table `404`; no workspace, no database, or a stale `If-Match` `409`. The
 operator's database writes are journaled as `sql_write` under `operator`.
 
 `GET /tools` is the whole roster: every tool an agent can call — built-ins with
-their input schema, and plugin tools (MCP servers and user plugins) — with each
+their input schema, and plugin tools (MCP servers) — with each
 plugin's load status. `GET /skills/{name}` returns
 one skill with its Markdown body.
 

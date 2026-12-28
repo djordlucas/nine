@@ -82,7 +82,7 @@ See [`../../adr/tool-output-spill.md`](../../adr/tool-output-spill.md).
 ```text
 TOOL CALL
    ├── PLUGIN TOOLS  (RegisterPlugin)   handler = manager.Call(plugin, ...) over MCP
-   │      shell, <mcp>__*, user plugins
+   │      shell, <mcp>__*
    └── BUILT-IN TOOLS (Register* at build)  handler = direct Go call, in-process:
           read_file, write_file, http_*, web_*, skill_*, time, memory_*,
           gap_report

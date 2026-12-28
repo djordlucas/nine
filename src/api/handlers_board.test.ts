@@ -7,7 +7,6 @@ import {
   TypeBoardList,
   TypeBoardUpdate,
   TypeNewConversation,
-  TypePluginInstall,
   TypeRolesList,
   type Msg,
 } from "../protocol/types.js";
@@ -150,42 +149,5 @@ describe("board role passthrough", () => {
     const refused = await doReq(base, "POST", "/api/v1/board", `{"title":"t","role":"no-such-role"}`);
     expect(refused.status).toBe(400);
     expect(refused.text).toContain("not a leaf");
-  });
-});
-
-describe("install plugin endpoint", () => {
-  it("crosses files base64 and maps refusal to 400", async () => {
-    let gotText = "";
-    const sock = scriptedDaemon((m) => {
-      if (m.type === TypePluginInstall) {
-        gotText = m.text ?? "";
-        if (gotText.includes("Y29sbGlzaW9u")) {
-          // base64 of "collision"
-          return errReply(`plugin install: tool "echo" already provided by "first"`);
-        }
-        return textReply(TypePluginInstall, [
-          { name: "weather", source: "user", loaded: true, tools: ["echo"] },
-        ]);
-      }
-      return errReply(`unexpected ${m.type}`);
-    });
-    const base = await apiServerAt(sock, noRateLimit);
-
-    const manifestB64 = Buffer.from(`name = "weather"\nentrypoint = "./weather-bin"\n`).toString("base64");
-    const binB64 = Buffer.from("bin").toString("base64");
-    const w = await doReq(base, "POST", "/api/v1/plugins/install", `{"files":{"weather.toml":"${manifestB64}","weather-bin":"${binB64}"}}`);
-    expect(w.status).toBe(200);
-    expect(gotText).toContain(`"weather.toml":"${manifestB64}"`);
-    const resp = w.json() as { loaded_count: number; plugins: Array<{ name: string; loaded: boolean; tools: string[] }> };
-    expect(resp.loaded_count).toBe(1);
-    expect(resp.plugins).toHaveLength(1);
-    expect(resp.plugins[0]!.name).toBe("weather");
-
-    // Missing files is a client error; a daemon refusal maps to 400.
-    const empty = await doReq(base, "POST", "/api/v1/plugins/install", `{"files":{}}`);
-    expect(empty.status).toBe(400);
-    const refused = await doReq(base, "POST", "/api/v1/plugins/install", `{"files":{"x.toml":"${Buffer.from("collision").toString("base64")}"}}`);
-    expect(refused.status).toBe(400);
-    expect(refused.text).toContain("already provided by");
   });
 });

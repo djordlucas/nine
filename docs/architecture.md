@@ -64,9 +64,9 @@ fetched (`npx`) or hosted elsewhere (§10).
 ```
 
 Memory, the durable file store, and skills are **in-process** capabilities of
-`memory.Store`, not plugin subprocesses. The plugin subprocesses are `shell`, any user plugin, and one spawned
-process per declared `[[mcp.server]]` that uses `command` (a `url` server is
-hosted and has no process). The workspace file tools, the fetching tools and
+`memory.Store`, not plugin subprocesses. The plugin subprocesses are `shell` and
+one spawned process per declared `[[mcp.server]]` that uses `command` (a `url`
+server is hosted and has no process). The workspace file tools, the fetching tools and
 `time` are **built-in tools** carried in-process by the daemon — direct
 calls into the same `memory.Store` and workspace backend every other component
 uses (adr/modular_nine.md §9.10; the wasm sandbox they used to run in is gone).
@@ -116,7 +116,7 @@ command, the API server, or the daemon, depending on how it was invoked.
 
 /opt/nine             immutable image content (not in a volume)
 └── bin/         empty by default — the built-in plugins live in the nine
-                 binary; a user plugin's binary can be mounted here
+                 binary
 
 ```
 
@@ -588,8 +588,6 @@ each still gets its own process, socket, sanitized environment, and crash
 isolation.
 
 ```
-   Manager.Start(binaryPath, extraEnv…)        (user plugins, socket HTTP)
-   Manager.StartStdio(binaryPath, extraEnv…)   (user plugins, stdio)
    Manager.StartMCPBuiltin(name, extraEnv…)    (shell)
    Manager.StartMCPServer(spec)                (one per [[mcp.server]])
         │  spawn process with NINE_PLUGIN_SOCKET (+ NINE_BIN, extra env)
@@ -631,8 +629,9 @@ table.) A crashed
 subprocess is isolated from the daemon; restart from the existing binary is the
 manager's responsibility.
 
-Default plugins started at boot: `shell` — then one connection per
-`[[mcp.server]]`, then user plugins. Reading and writing files, fetching over
+Default plugins started at boot: `shell`, then one connection per
+`[[mcp.server]]` (the user-plugin lifecycle is removed, adr/agent-db-consolidation.md
+§5). Reading and writing files, fetching over
 HTTP and reading the clock are **built-ins** compiled into the binary, like the
 memory/vector and skill tools: all of them are core-intercepted handlers called
 in-process, not subprocesses holding the daemon's own authority (adr/modular_nine.md
@@ -649,8 +648,9 @@ capability-grant model and a model-authored "generated" tier) was removed
 - the **shipped tools** (read_file, write_file, edit_file, http_get, web_search,
   time, …) are built-ins registered on the core dispatcher like every other
   `memory_*` handler — see §7;
-- **developer tools** (`[tools].user_dir`) are MCP user plugins under
-  `[plugins].user_dir` (§10, [plugins.md](plugins.md));
+- **developer tools** (`[tools].user_dir`) are MCP servers declared as
+  `[[mcp.server]]` (§10, [plugins.md](plugins.md)) — the user-plugin lifecycle
+  is removed (adr/agent-db-consolidation.md §5);
 - **model-authored tools** (`tool_write`/`js_eval`, the `tools` store tables)
   are gone with it. The store tables remain (dormant) so an existing database
   still opens; the wire verbs that read them answer with the removal.
@@ -943,8 +943,7 @@ container carries no toolchain, no git, and no source tree.
    path and never make a generative LLM call or mutate an active session (enrich,
    don't interject).
 10. **A plugin runs only if `nine.toml` lets it.** `[plugins].disabled` blocks
-    both start paths (spawned and hosted), and a user plugin is never executed
-    without its manifest (R-PLUG.9).
+    both start paths (spawned and hosted) (R-PLUG.9).
 11. **One tool name, one backend.** Built-in and plugin tools share a single
     namespace; later registrations are skipped with a reported reason, never
     allowed to shadow an earlier one.

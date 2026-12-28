@@ -9,7 +9,7 @@ import {
   TypeNewConversation, TypeAttach, TypeUserTurn, TypeSetPlanMode, TypeContext,
   TypeSessionStop, TypeSessionDelete, TypeSessionRename, TypeProcessShow,
   TypeProcessControl, TypeProcessSend, TypeBoardList, TypeBoardGet,
-  TypeBoardCreate, TypeBoardUpdate, TypeBoardDelete, TypePluginInstall,
+  TypeBoardCreate, TypeBoardUpdate, TypeBoardDelete,
   TypeAgentList, TypeAgentGet, TypeAgentCreate, TypeAgentUpdate,
   TypeAgentDelete, TypeAgentRun, TypeAgentExport, TypeAgentImport,
   TypeAgentApprove, TypeAgentWorkerRegister, TypeWorkerEvent, TypeWorkerResult,
@@ -23,7 +23,7 @@ import {
   TypeWorkspace, TypeDatabase, TypeSessionHistory, TypeSessionEvents,
   TypeWatch, TypeJournalFollow, TypeTurnCancel, TypeStatus, TypeConfig,
   TypeSelfModel, TypeMemoryList, TypeListGoals, TypeListWorkflows,
-  TypeListTools, TypePluginsList, TypePluginsReload, TypeToolsList,
+  TypeListTools, TypePluginsList, TypeToolsList,
   TypeToolsReload, TypeSessionsList, TypeProcessList, TypeGrantsList,
   TypeListSkills, TypeListHumanRequests, BackupWorkspace,
 } from "./types.js";
@@ -54,7 +54,6 @@ export interface BoardGetReq extends Request { id: string }
 export interface BoardCreateReq extends Request { title: string; spec: string; role: string; priority: number; postedBy: string; agentID?: string }
 export interface BoardUpdateReq extends Request { id: string; patch: Record<string, unknown> }
 export interface BoardDeleteReq extends Request { id: string }
-export interface PluginInstallReq extends Request { files: Record<string, string> }
 export interface AgentListReq extends Request {}
 export interface AgentGetReq extends Request { id: string }
 export interface AgentCreateReq extends Request { definition: unknown }
@@ -109,7 +108,7 @@ function req<T extends Request>(type: MsgType, fields: Omit<T, "requestType">): 
 
 const queryKinds: Set<MsgType> = new Set([
   TypeStatus, TypeConfig, TypeSelfModel, TypeMemoryList, TypeListGoals,
-  TypeListWorkflows, TypeListTools, TypePluginsList, TypePluginsReload,
+  TypeListWorkflows, TypeListTools, TypePluginsList,
   TypeToolsList, TypeToolsReload, TypeSessionsList, TypeProcessList,
   TypeGrantsList, TypeListSkills, TypeListHumanRequests,
 ]);
@@ -158,10 +157,6 @@ export function decodeRequest(m: Msg): Request {
       return req<BoardUpdateReq>(m.type, { id: m.id ?? "", patch: JSON.parse(m.text ?? "{}") });
     case TypeBoardDelete:
       return req<BoardDeleteReq>(m.type, { id: m.id ?? "" });
-    case TypePluginInstall: {
-      const pl = JSON.parse(m.text ?? "{}") as { files?: Record<string, string> };
-      return req<PluginInstallReq>(m.type, { files: pl.files ?? {} });
-    }
     case TypeAgentList:
       return req<AgentListReq>(m.type, {});
     case TypeAgentGet:

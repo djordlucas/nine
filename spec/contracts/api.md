@@ -873,20 +873,6 @@ List all plugins.
 }
 ```
 
-#### POST `/api/v1/plugins/reload`
-
-Reload user plugins.
-
-**Response:**
-```json
-{
-  "message": "plugins reloaded",
-  "loaded_count": 5,
-  "failed_count": 0,
-  "plugins": [...]
-}
-```
-
 ---
 
 ### API-END-8: notifications
@@ -1558,7 +1544,6 @@ All API configuration options **MUST** be available via CLI flags.
 | — | PATCH `/api/v1/conversations/{id}` | Implemented |
 | `nine workflow stop` | POST `/api/v1/workflows/{id}/stop` | Implemented |
 | `nine workflow fail` | POST `/api/v1/workflows/{id}/fail` | Implemented |
-| `nine plugins reload` | POST `/api/v1/plugins/reload` | Implemented |
 | `nine tools reload` | POST `/api/v1/tools/reload` | Implemented |
 | `nine tools delete` | DELETE `/api/v1/tools/{name}` | Implemented |
 | `nine notifications` | GET `/api/v1/notifications` | Implemented |

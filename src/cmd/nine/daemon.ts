@@ -147,11 +147,15 @@ export async function runDaemon(): Promise<void> {
     // an MCP tool is the one skipped.
     await startMCPServers(pluginManager, cfg);
 
-    // Load operator-supplied plugins from [plugins].user_dir, after the built-ins
-    // so their tools are reserved and a colliding user plugin is skipped (not
-    // allowed to override). An invalid or colliding user plugin is surfaced and
-    // skipped; the daemon still boots. Absent/empty dir is a no-op.
-    await pluginManager.loadUserPlugins(cfg.plugins.user_dir);
+    // The user-plugin lifecycle is removed (adr/agent-db-consolidation.md §5):
+    // shared tooling is MCP servers configured as [[mcp.server]] and the shell
+    // built-in — nothing is discovered, installed or reloaded at runtime. A
+    // configured [plugins].user_dir is reported and ignored.
+    if (cfg.plugins.user_dir !== "") {
+      log.warn(
+        "[plugins].user_dir is ignored: the user-plugin lifecycle is removed (adr/agent-db-consolidation.md §5); configure an [[mcp.server]] instead",
+      );
+    }
 
     // Every plugin has now had its chance to start, so any [plugins].disabled
     // entry that refused nothing is a name that matched nothing — a typo, or a

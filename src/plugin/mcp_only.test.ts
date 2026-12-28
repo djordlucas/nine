@@ -152,29 +152,4 @@ describe("MCP-only plugins", () => {
 
   // A stdio user plugin is probed and started over pipes when its manifest
   // says so; the socket default is unchanged.
-  it("loads a stdio user plugin from its manifest", async () => {
-    const bin = buildTestplugin();
-    bins.push(bin);
-    const dir = mkdtempSync(path.join(os.tmpdir(), "nine-user-"));
-    bins.push(path.join(dir, "x")); // cleanup handle for the dir
-    const manifest = `name = "weather"\nentrypoint = ${JSON.stringify(bin)}\ntransport = "stdio"\n`;
-    writeFileSync(path.join(dir, "weather.toml"), manifest, { mode: 0o644 });
-
-    const m = newManager("");
-    await m.loadUserPlugins(dir);
-    try {
-      const st = (await m.userStatus()).find((s) => s.name === "weather");
-      expect(st, "weather not in UserStatus").toBeTruthy();
-      expect(st!.loaded, st!.error).toBe(true);
-
-      const p = await m.pluginByName(path.basename(bin));
-      expect(p, "weather plugin not running").not.toBeNull();
-      expect(p!.maxConcurrent).toBe(1);
-
-      const res = await m.call(undefined, p!, "echo", { ok: true });
-      expect(res.output).toBe('{"ok":true}');
-    } finally {
-      await m.stopAll();
-    }
-  });
 });

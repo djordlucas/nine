@@ -120,14 +120,14 @@ The wire surface is `nine grants workspace grant|deny|revoke <agent-id>` (or
 | 5.4 | Corrupt the identity row in an agent's database | The agent loses its grants, never the boundary |
 | 5.5 | Approve an import, grant workspace, export, import elsewhere | The new import starts with no grants — grants never travel |
 
-## T6 — Plugins removed, MCP only (§5, ahead)
+## T6 — Plugins removed, MCP only (§5, phase 5)
 
 | # | Test | Expected |
 |---|------|----------|
 | 6.1 | Boot with a legacy `[plugins] user_dir` | No plugin discovery; logged as removed |
 | 6.2 | An `[[mcp.server]]` stdio server | Spawns, supervised, tools registered |
 | 6.3 | The `shell` builtin under its tool grant | Unchanged |
-| 6.4 | Plugin install/reload/health surfaces | Gone or refuse cleanly |
+| 6.4 | Plugin install/reload/health surfaces | Gone or refuse cleanly: `nine plugins` is list-only, `plugins reload`/`plugin install` CLI cases print a removal notice, and the `/tools/plugins/reload` and `/tools/plugin/install` HTTP endpoints are gone |
 
 ## T7 — Loop blobs in the agent database (§2*, last)
 

@@ -187,10 +187,9 @@ export class CLI {
         return this.skillValidate(cfg, args.length > 2 ? args[2]! : "");
       case "plugins":
         if (args.length > 1) {
-          if (args[1] === "reload") {
-            return this.pluginsReload(cfg);
-          }
-          return new Error("usage: nine plugins [reload]");
+          return new Error(
+            "usage: nine plugins — the plugin lifecycle is removed (adr/agent-db-consolidation.md §5); configure an [[mcp.server]] instead",
+          );
         }
         return this.plugins(cfg);
       case "tools":
@@ -217,7 +216,7 @@ export class CLI {
         switch (args[1]) {
           case "validate":
             return new Error(
-              "`nine tool validate` validated model-written tools, a tier removed in adr/modular_nine.md §9.10; use `nine plugin validate` to vet an MCP plugin",
+              "`nine tool validate` validated model-written tools, a tier removed in adr/modular_nine.md §9.10",
             );
           case "status":
           case "logs":
@@ -240,19 +239,9 @@ export class CLI {
         // built-in plugin child, and cmd/nine/main.go dispatches it before the
         // config or this CLI is built, so a plugin process holds no StartDaemon
         // (spec/contracts/plugin.md R-PLUG.13).
-        if (args.length < 2) {
-          return new Error("usage: nine plugin validate [path] | install <dir|file|url>");
-        }
-        switch (args[1]) {
-          case "validate":
-            return this.pluginValidate(cfg, args.length > 2 ? args[2]! : "");
-          case "install":
-            if (args.length < 3) {
-              return new Error("usage: nine plugin install <dir|file|url>");
-            }
-            return this.pluginInstall(cfg, args[2]!);
-        }
-        return new Error("usage: nine plugin validate [path] | install <dir|file|url>");
+        return new Error(
+          "usage: nine plugins — the plugin lifecycle is removed (adr/agent-db-consolidation.md §5); configure an [[mcp.server]] instead",
+        );
       case "status":
         return this.status(cfg);
       case "context": {
@@ -917,9 +906,6 @@ export interface CLI {
   grantsDecide(cfg: Config, action: string, id: string): Promise<Error | null>; // grants.go
   skillValidate(cfg: Config, path: string): Promise<Error | null>; // skills.go
   plugins(cfg: Config): Promise<Error | null>; // plugins.go
-  pluginsReload(cfg: Config): Promise<Error | null>; // plugins.go
-  pluginValidate(cfg: Config, path: string): Promise<Error | null>; // plugins.go
-  pluginInstall(cfg: Config, src: string): Promise<Error | null>; // plugins.go
   mcpExport(cfg: Config): Promise<Error | null>; // mcp.go
   backup(cfg: Config, path: string): Promise<Error | null>; // backup.go
   restore(cfg: Config, src: string): Promise<Error | null>; // restore.go
