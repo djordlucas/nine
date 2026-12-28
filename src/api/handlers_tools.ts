@@ -22,8 +22,6 @@ declare module "./server.js" {
     callTool(ctx: AbortSignal | undefined, request: apigen.CallToolRequestObject): Promise<apigen.CallToolResponseObject>;
     reloadTools(ctx: AbortSignal | undefined, request: apigen.ReloadToolsRequestObject): Promise<apigen.ReloadToolsResponseObject>;
     listPlugins(ctx: AbortSignal | undefined, request: apigen.ListPluginsRequestObject): Promise<apigen.ListPluginsResponseObject>;
-    reloadPlugins(ctx: AbortSignal | undefined, request: apigen.ReloadPluginsRequestObject): Promise<apigen.ReloadPluginsResponseObject>;
-    installPlugin(ctx: AbortSignal | undefined, request: apigen.InstallPluginRequestObject): Promise<apigen.InstallPluginResponseObject>;
     deleteTool(ctx: AbortSignal | undefined, request: apigen.DeleteToolRequestObject): Promise<apigen.DeleteToolResponseObject>;
     getToolVersions(ctx: AbortSignal | undefined, request: apigen.GetToolVersionsRequestObject): Promise<apigen.GetToolVersionsResponseObject>;
     restoreToolVersion(ctx: AbortSignal | undefined, request: apigen.RestoreToolVersionRequestObject): Promise<apigen.RestoreToolVersionResponseObject>;
@@ -151,11 +149,10 @@ patchClass(() => Server, "reloadTools", async function (this: Server,
     return errorBody("service_unavailable", (err as Error).message, null); // 503
   }
   try {
-    // The sandboxed-tool directory is gone (adr/modular_nine.md 9.10); the only
-    // reloadable directory left is the user plugins'.
-    await cl.reloadPlugins();
+    // Every reloadable directory is gone: the sandboxed-tool tier
+    // (adr/modular_nine.md 9.10) and the user plugins (adr/agent-db-consolidation.md §5).
     return {
-      message: "user plugins reloaded; the sandboxed-tool tier is removed (adr/modular_nine.md 9.10)",
+      message: "nothing to reload: the sandboxed-tool tier and the user-plugin lifecycle are removed (adr/modular_nine.md 9.10, adr/agent-db-consolidation.md §5)",
     }; // 200
   } catch (err) {
     return errorBody("server_error", (err as Error).message, null); // 500
@@ -186,92 +183,6 @@ patchClass(() => Server, "listPlugins", async function (this: Server,
     return { data, pagination }; // 200
   } catch (err) {
     return errorBody("server_error", (err as Error).message, null); // 500
-  } finally {
-    cl.close();
-  }
-});
-
-patchClass(() => Server, "reloadPlugins", async function (this: Server,
-  _ctx: AbortSignal | undefined,
-  request: apigen.ReloadPluginsRequestObject,
-): Promise<apigen.ReloadPluginsResponseObject> {
-  let cl: protocol.Client;
-  try {
-    cl = await this.getDaemonClient();
-  } catch (err) {
-    return errorBody("service_unavailable", (err as Error).message, null); // 503
-  }
-  try {
-    const plugins = await cl.reloadPlugins();
-    const infos: apigen.PluginInfo[] = [];
-    let loaded = 0;
-    let failed = 0;
-    for (const plugin of plugins) {
-      infos.push(toPluginInfo(plugin));
-      if (plugin.loaded) {
-        loaded++;
-      } else {
-        failed++;
-      }
-    }
-    return { message: "plugins reloaded", loaded_count: loaded, failed_count: failed, plugins: infos }; // 200
-  } catch (err) {
-    return errorBody("server_error", (err as Error).message, null); // 500
-  } finally {
-    cl.close();
-  }
-});
-
-// installPlugin lands a plugin's files in [plugins].user_dir and reloads, so
-// its tools reach running sessions from their next turn (adr/agents-concept.md
-// A7, Q20/Q32). Operator-only: the route sits behind the same auth as every
-// write, and no model tool maps to it.
-patchClass(() => Server, "installPlugin", async function (this: Server,
-  _ctx: AbortSignal | undefined,
-  request: apigen.InstallPluginRequestObject,
-): Promise<apigen.InstallPluginResponseObject> {
-  let cl: protocol.Client;
-  try {
-    cl = await this.getDaemonClient();
-  } catch (err) {
-    return errorBody("service_unavailable", (err as Error).message, null); // 503
-  }
-  try {
-    if (request.body == null || Object.keys(request.body.files).length === 0) {
-      return errorBody(
-        "invalid_request",
-        "files is required: relpath → base64 content, one <name>.toml manifest",
-        null,
-      ); // 400
-    }
-    const files: Record<string, Uint8Array> = {};
-    for (const [name, b64] of Object.entries(request.body.files)) {
-      try {
-        files[name] = decodeBase64(b64 as string);
-      } catch (err) {
-        return errorBody("invalid_request", name + " is not base64: " + (err as Error).message, null); // 400
-      }
-    }
-    const plugins = await cl.installPlugin(files);
-    const infos: apigen.PluginInfo[] = [];
-    let loaded = 0;
-    let failed = 0;
-    for (const plugin of plugins) {
-      infos.push(toPluginInfo(plugin));
-      if (plugin.loaded) {
-        loaded++;
-      } else {
-        failed++;
-      }
-    }
-    return {
-      message: "plugin installed; running sessions get its tools from the next turn",
-      loaded_count: loaded,
-      failed_count: failed,
-      plugins: infos,
-    }; // 200
-  } catch (err) {
-    return errorBody("invalid_request", (err as Error).message, null); // 400
   } finally {
     cl.close();
   }

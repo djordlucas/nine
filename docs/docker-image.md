@@ -94,10 +94,10 @@ Three ways, in increasing order of control:
 2. **Mount your own config.** `-v ./my-nine.toml:/nine.toml:ro` shadows the
    baked one entirely.
 3. **Derive an image.** `FROM ghcr.io/djordlucas/nine:1.4.2`, then add an MCP
-   server's runtime or your own `plugins.d`.
+   server's runtime.
 
 The baked config is narrower than the repo's `nine.toml`, which is a development
-config: it loads no user plugin directory, and every path points at the `/data`
+config: every path points at the `/data`
 volume. The built-in tools (shell, file, http, web, time) ship inside the binary;
 anything beyond them is an MCP server you declare yourself.
 

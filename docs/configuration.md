@@ -249,22 +249,17 @@ authoritative = false
 # started as `nine mcp serve <name>`, so they are not looked up here at all.
 # It stays configurable for a plugin of your own that puts its binary here; in
 # Docker the path is /opt/nine/bin, which the container sets via
-# NINE_PLUGINS_BIN. Operator-supplied plugins use `user_dir` below, not this.
+# NINE_PLUGINS_BIN.
 bin = "./dist/bin"
 # Plugins that must never start, by name. This is how a capability is withheld —
-# most obviously `shell`, which runs arbitrary commands. It applies to built-ins,
-# to MCP servers (as `mcp:<name>`), and to user plugins alike, and a disabled
-# plugin is reported as `off` by `nine plugins` rather than being silently
-# absent. Overridable with NINE_PLUGINS_DISABLED="shell,mcp:github" so a
-# container needs no second config.
+# most obviously `shell`, which runs arbitrary commands. It applies to built-ins
+# and MCP servers (as `mcp:<name>`), and a disabled plugin is reported as `off`
+# by `nine plugins` rather than being silently absent. Overridable with
+# NINE_PLUGINS_DISABLED="shell,mcp:github" so a container needs no second config.
 # disabled = ["shell"]
-# Your own plugins, discovered at boot from a sidecar-manifest layout — an
-# executable beside a <name>.toml (name + entrypoint). Scanned separately from
-# the built-in bin dir and purely additive; unset or absent disables it. A
-# non-plugin binary, or one whose tools collide with a loaded plugin, is skipped
-# and surfaced — the daemon still starts. See docs/plugins.md and plugins.d/.
-# The container overrides this with NINE_PLUGINS_USER_DIR.
-# user_dir = "./plugins.d"
+# user_dir — removed (adr/agent-db-consolidation.md §5): the user-plugin
+# lifecycle (discovery, installation, reload) is gone; a value here is
+# reported and ignored. Configure an [[mcp.server]] instead.
 # Root for each plugin's scratch/cache directory (docs/plugin-capabilities.md §4).
 # Defaults to the OS user cache dir (~/.cache/nine/plugins); the container
 # overrides it with NINE_PLUGINS_CACHE_DIR. Must be durable, not /tmp.

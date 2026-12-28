@@ -117,7 +117,7 @@ fails open.
 **The sandboxed-tool host is gone (P4, adr/modular_nine.md §9.10).** The keys that
 configured it (`[tools] enabled/user_dir/timeout/...`, `[tools.agent]`,
 `[[tool.<name>]]`) are refused at load with a message naming the replacement —
-MCP user plugins under `[plugins].user_dir` — rather than silently ignored, and
+MCP servers under `[[mcp.server]]` — rather than silently ignored, and
 `schema_version` is now **3**. The store tables the generated tier wrote
 (`tools`, `tool_state`) are kept dormant so an existing database still opens.
 ## 2. Plugin protocol version

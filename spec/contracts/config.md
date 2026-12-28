@@ -60,7 +60,8 @@ max_memory_mb = 0          # RLIMIT_AS cap per agent-worker child, MiB; 0 = no c
 [plugins]
 bin = ""                        # dir of plugins shipping their own binary; Nine ships none —
                                 # the Go built-ins live in the nine binary (plugin.md R-PLUG.13)
-# user_dir = ""                 # operator plugins (sidecar-manifest layout); env NINE_PLUGINS_USER_DIR
+# user_dir = ""                 # removed (adr/agent-db-consolidation.md §5): the user-plugin lifecycle is
+#                               # gone; a value here is reported and ignored. Configure an [[mcp.server]] instead
 # cache_dir = ""                # per-plugin cache-dir root; default os.UserCacheDir()/nine/plugins; env NINE_PLUGINS_CACHE_DIR
 # job_poll_seconds = 2          # how often the sweeper polls a running plugin job
 # job_max_seconds = 3600        # per-job lifetime bound; the sweeper expires an over-age job
@@ -146,7 +147,7 @@ The runtime separates **mutable state** from **immutable image content**:
 
 /opt/nine                   immutable image content (NOT in a volume)
 └── bin/                empty by default (the built-in plugins are inside the
-                        nine binary); a user plugin's binary may be mounted here
+                        nine binary)
 ```
 
 Primary state is the **SQLite** file at `/data/nine.db`, so the database and the

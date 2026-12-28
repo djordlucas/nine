@@ -21,7 +21,7 @@ The personality pattern **packages these primitives** into a deployable artifact
 
 1. **Starts with a predefined identity** (a self-model file seeded under `self/`)
 2. **Has custom knowledge** (via skills directory)
-3. **Has custom capabilities** (via MCP servers and user plugins)
+3. **Has custom capabilities** (via MCP servers)
 4. **Runs autonomously** (via standing agents and goals)
 5. **Grows over time** (via memory and skill accumulation)
 
@@ -57,8 +57,6 @@ personality-<name>/
 ├── skills/                     # Personality-specific skills (optional)
 │   ├── <role-name>.md         # Role definition(s)
 │   └── <skill-name>.md        # Knowledge skills
-└── plugins.d/                  # Personality-specific user plugins (optional)
-    └── <plugin-name>           # Plugin binary + manifest
 ```
 
 ---
@@ -235,9 +233,10 @@ Your purpose: {{ memory_get("self/identity/purpose") }}.
 
 ### Step 6: add custom capabilities (optional)
 
-Capabilities beyond the built-ins arrive as MCP servers or user plugins — declare
-an `[[mcp.server]]` or drop a plugin into `plugins.d/` (see [plugins.md](plugins.md)).
-The wasm tool tier a personality used to extend is gone (adr/modular_nine.md §9.10).
+Capabilities beyond the built-ins arrive as MCP servers — declare an
+`[[mcp.server]]` (see [plugins.md](plugins.md)). The wasm tool tier a
+personality used to extend is gone (adr/modular_nine.md §9.10), and so is the
+user-plugin lifecycle (adr/agent-db-consolidation.md §5).
 
 ### Step 7: build and run
 
@@ -561,7 +560,7 @@ unconsumed message starts its own turn once the current one ends
 
 | Limit | Detail |
 |-------|--------|
-| A personality is configuration, not a feature | It is a `nine.toml`, a set of skills, and optionally some user plugins, packaged in an image. Nothing in the daemon knows what a personality is. |
+| A personality is configuration, not a feature | It is a `nine.toml` and a set of skills, packaged in an image. Nothing in the daemon knows what a personality is. |
 | Each needs its own image and container | There is no way to run two personalities in one daemon. They are separate deployments with separate databases. |
 | The self-model is seeded once, then owned by the agent | With no file configured, `self/identity` and `self/capabilities` get Nine's generic defaults on first start. Either way, what the instance believes about itself after that is whatever reflection wrote. |
 | Skills are copied, not shared | Two personalities that need the same skill each carry their own copy. There is no shared skill registry. |

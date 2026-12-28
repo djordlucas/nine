@@ -59,15 +59,14 @@ nine skills validate [path]      Check your own skill/role files against the
                                  format Nine seeds from (defaults to
                                  [skills].user_dir; works with the daemon down)
 
-nine plugins                     Show the plugin roster (built-in + user, with
-                                 any skipped user plugins and the reason)
-nine plugins reload              Re-scan [plugins].user_dir and reload user
-                                 plugins (built-ins untouched)
+nine plugins                     Show the plugin roster (built-ins and MCP
+                                 servers, with their tools)
 nine mcp export                  Serve the daemon's tools as an MCP stdio server
                                  for an external MCP client (adr/modular_nine.md §6)
-nine plugin validate [path]      Check a user plugin with the load-time handshake
-                                 (defaults to [plugins].user_dir; a path may be a
-                                 manifest or a binary; works with the daemon down)
+
+                                 The user-plugin lifecycle (discovery, install,
+                                 reload) is removed (adr/agent-db-consolidation.md
+                                 §5): shared tooling is an [[mcp.server]].
 
 nine backup <dest.db|.tar.gz>    Snapshot the store (.db) or the store and the
                                  workspace together (.tar.gz); no downtime
@@ -140,9 +139,8 @@ Loaded Plugins
   time      1 tool
 ```
 
-An MCP server appears here too, under `mcp:<name>` (e.g. `mcp:playwright  24 tools`),
-as does any plugin from `plugins.d/`. A plugin withheld by `[plugins].disabled` is
-shown as `off` rather than omitted.
+An MCP server appears here too, under `mcp:<name>` (e.g. `mcp:playwright  24 tools`).
+A plugin withheld by `[plugins].disabled` is shown as `off` rather than omitted.
 
 (Memory, file, vector, and skill tools are core-intercepted, not plugins.)
 

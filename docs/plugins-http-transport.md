@@ -99,7 +99,7 @@ same lifecycle as any plugin.
 | Unbounded concurrency by default on socket HTTP | A plugin with shared mutable state that runs on socket HTTP must serialize internally; the transport will not do it. |
 | Hardcoded socket directory | Socket paths live under a short fixed directory because macOS caps a Unix socket path at 104 bytes and the darwin temporary path overflows it. The private directory created by one user blocks another on a shared machine. |
 | One direction only | The daemon dials the plugin; a plugin never calls back into the daemon. A plugin reports completion by being asked, not by pushing. |
-| No hot reload of a running plugin | A settings change takes effect on `nine plugins reload` for user plugins, or a daemon restart for built-ins. |
+| No hot reload of a running plugin | A settings change takes effect on a daemon restart (the plugin reload path is removed, adr/agent-db-consolidation.md §5). |
 
 ## Related
 

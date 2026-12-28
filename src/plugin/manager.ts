@@ -26,13 +26,7 @@ import { allocCacheDir, persistentEnv, sweepCache as sweepCacheImpl } from "./ca
 import { sanitizedHostEnv } from "./env.js";
 import { MCPClient, newMCPClient } from "./mcpclient.js";
 import { ProcWatch, watchProcess, waitForSocket } from "./process.js";
-import {
-  loadUserPlugins as loadUserPluginsImpl,
-  reloadUserPlugins as reloadUserPluginsImpl,
-  installUserPlugin as installUserPluginImpl,
-} from "./userplugins.js";
 import { startMCPServer as startMCPServerImpl, tryStartMCPServer as tryStartMCPServerImpl } from "./mcpserver.js";
-import { startWasm as startWasmImpl } from "./wasm_plugin.js";
 import type { ServerSpec } from "../mcp/mcp.js";
 
 // Plugin transports (the manifest's `transport` key, R-PLUG.1): the default is
@@ -74,10 +68,6 @@ export class Plugin {
   // only wire protocol across a process boundary (adr/modular_nine.md).
   client: MCPClient;
   tools: ToolDefinition[];
-  // user marks a plugin loaded from the operator's plugins directory rather
-  // than a built-in. Reload stops and re-discovers only user plugins.
-  user = false;
-
   // asyncJobs mirrors the plugin's describe flag: it can run detached work and
   // answer job_status / job_cancel. The daemon refuses a job_id from a plugin
   // with this false — fail-closed against version skew.
@@ -113,18 +103,6 @@ export class Plugin {
   }
 }
 
-// UserPluginStatus records the outcome of trying to load one operator plugin
-// from the scan directory, for `nine plugins` reporting. Loaded plugins carry
-// their advertised tool names; a skipped one carries the reason in error.
-// Wire field names are the Go json tags verbatim.
-export interface UserPluginStatus {
-  name: string;
-  manifest: string;
-  loaded: boolean;
-  tools?: string[];
-  error?: string;
-}
-
 // Manager spawns and manages plugin processes.
 export class Manager {
   mu = new Mutex();
@@ -137,8 +115,6 @@ export class Manager {
   // disabled names plugins the operator has switched off ([plugins].disabled,
   // R-PLUG.14). disabledSkipped records the default plugins actually refused at
   // boot, so `nine plugins` can show them as off rather than silently missing.
-  // User plugins are not recorded here — loadUserPlugins already keeps its own
-  // per-plugin status with the reason.
   disabled: Record<string, boolean> = {};
   // Go field `disabledSkipped`; renamed because the accessor is disabledSkipped() in TS.
   disabledSkippedList: string[] = [];
@@ -161,11 +137,6 @@ export class Manager {
   // an empty cacheRoot disables cache dirs entirely (tests, probes).
   cacheRoot = "";
   persistCache?: (name: string) => boolean;
-
-  userDir = "";
-  // The Go field is `userStatus`; renamed here because the public accessor
-  // method is userStatus() in TS.
-  userStatusRows: UserPluginStatus[] = [];
 
   constructor(nineBin: string) {
     this.pluginBin = nineBin;
@@ -588,30 +559,6 @@ export class Manager {
 
   // --- methods ported from sibling files, delegated so each Go file keeps its TS file ---
 
-  // loadUserPlugins discovers and starts operator plugins from dir and remembers
-  // dir for later reloadUserPlugins calls. See userplugins.ts.
-  async loadUserPlugins(dir: string): Promise<void> {
-    await loadUserPluginsImpl(this, dir);
-  }
-
-  // reloadUserPlugins re-runs discovery against the directory last passed to
-  // loadUserPlugins. See userplugins.ts.
-  async reloadUserPlugins(): Promise<void> {
-    await reloadUserPluginsImpl(this);
-  }
-
-  // installUserPlugin stages, vets and lands a user plugin's files into the user
-  // dir. See userplugins.ts.
-  async installUserPlugin(files: Record<string, Uint8Array>): Promise<string> {
-    return installUserPluginImpl(this, files);
-  }
-
-  // userStatus returns a snapshot of the outcome of the last user-plugin load,
-  // for `nine plugins` reporting.
-  async userStatus(): Promise<UserPluginStatus[]> {
-    return this.mu.withLock(() => [...this.userStatusRows]);
-  }
-
   // startMCPServer connects to one external MCP server and registers it as a
   // plugin named `mcp:<server>`. See mcpserver.ts.
   async startMCPServer(spec: ServerSpec): Promise<Plugin> {
@@ -620,11 +567,6 @@ export class Manager {
 
   async tryStartMCPServer(spec: ServerSpec): Promise<Plugin | null> {
     return tryStartMCPServerImpl(this, spec);
-  }
-
-  // startWasm starts a Wasm plugin module hosted by the wasm-runner. See wasm_plugin.ts.
-  async startWasm(name: string, modulePath: string, format: string, ...extraEnv: string[]): Promise<Plugin> {
-    return startWasmImpl(this, name, modulePath, format, ...extraEnv);
   }
 }
 
@@ -636,7 +578,7 @@ export function newManager(nineBin: string): Manager {
 
 // ErrPluginDisabled is returned by the start path for a plugin the operator has
 // switched off. Callers that treat a missing plugin as tolerable (tryStart,
-// tryStartMCPBuiltin, loadUserPlugins) report it as a deliberate choice rather than
+// tryStartMCPBuiltin) report it as a deliberate choice rather than
 // a failure.
 export const ErrPluginDisabled = new Error("plugin disabled in [plugins].disabled");
 
@@ -659,7 +601,7 @@ export interface Launch {
   args: string[];
 }
 
-// binaryLaunch runs a standalone plugin binary — a user plugin.
+// binaryLaunch runs a standalone plugin binary.
 export function binaryLaunch(binaryPath: string): Launch {
   return { name: path.basename(binaryPath), path: binaryPath, args: [] };
 }

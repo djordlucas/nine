@@ -28,7 +28,7 @@ import type { SessionDeleteCounts, SessionSummary } from "../memory/sessions.js"
 import type { Skill } from "../memory/skills.js";
 import type { UserNotification } from "../memory/user_notifications.js";
 import type { CallResult } from "../plugin/contract.js";
-import type { Manager as PluginManager, Plugin, UserPluginStatus } from "../plugin/manager.js";
+import type { Manager as PluginManager, Plugin } from "../plugin/manager.js";
 import type { DB as SQLDB } from "../sqldb/sqldb.js";
 import { newSubscription, type Handler as SubscribeHandler, type Subscription } from "../subscribe/subscribe.js";
 import type { Workflow } from "../workflow/workflow.js";
@@ -128,9 +128,7 @@ import {
   handleMemoryGet,
   handleMemoryList,
   handlePluginCall,
-  handlePluginInstall,
   handlePluginsList,
-  handlePluginsReload,
   handleProcessControl,
   handleProcessList,
   handleProcessSend,
@@ -293,11 +291,6 @@ export interface pluginRegistry {
   listRunning(): Promise<string[]>;
   running(): Promise<Plugin[]>;
   call(signal: AbortSignal | undefined, p: Plugin, toolName: string, args: unknown): Promise<CallResult>;
-  reloadUserPlugins(): Promise<void>;
-  // InstallUserPlugin stages, vets and lands a plugin's files into the user
-  // dir, then reloads (adr/agents-concept.md A7) — operator-only.
-  installUserPlugin(files: Record<string, Uint8Array>): Promise<string>;
-  userStatus(): Promise<UserPluginStatus[]>;
   // DisabledSkipped names default plugins that config switched off. They are
   // in neither running() nor userStatus(), so the roster needs them from here
   // or they read as simply absent (R-PLUG.14).
@@ -1237,7 +1230,6 @@ export class Daemon {
       case protocol.TypeListTools:
       case protocol.TypeListSkills:
       case protocol.TypePluginsList:
-      case protocol.TypePluginsReload:
       case protocol.TypeSessionsList:
       case protocol.TypeProcessList:
       case protocol.TypeToolsList:
@@ -1272,18 +1264,6 @@ export class Daemon {
             break;
           case protocol.TypePluginsList:
             handlePluginsList(this, enc);
-            break;
-          case protocol.TypePluginsReload:
-            handlePluginsReload(this, enc);
-            break;
-          case protocol.TypePluginInstall:
-            // Not a query kind, so decodeRequest never returns a QueryReq for it;
-            // this branch mirrors the Go type-assert exactly (dead there, dead here).
-            if ("files" in req) {
-              handlePluginInstall(this, enc, (req as protocol.PluginInstallReq).files);
-            } else {
-              enc.encode(protocol.newErrorMsg("bad plugin_install request"));
-            }
             break;
           case protocol.TypeSessionsList:
             handleSessionsList(this, enc);

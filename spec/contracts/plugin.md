@@ -186,9 +186,10 @@ boundary: Nine cannot grant itself capabilities. Adding a built-in plugin means
 editing the source repo and rebuilding the image.
 
 This is distinct from **operator**-initiated loading. Just as `[skills].user_dir`
-lets an operator add skills (R-SKILL.2), `[plugins].user_dir` lets an operator add
-plugins (R-PLUG.9). Both are driven by operator-controlled config and CLI, never by
-an agent tool, so neither is a path by which Nine mutates its own capabilities.
+lets an operator add skills (R-SKILL.2), an `[[mcp.server]]` entry lets an operator
+add shared tooling (R-PLUG.15). Both are driven by operator-controlled config and
+CLI, never by an agent tool, so neither is a path by which Nine mutates its own
+capabilities.
 
 **Scope: plugins.** The wasm sandboxed-tool subsystem is removed (adr/modular_nine.md
 9.10); the rule above is written about plugins. The sentence that generalizes —
@@ -197,51 +198,19 @@ a capability grant; `capability_request` only records a request.
 
 ---
 
-## R-PLUG.9 — user plugins (operator-supplied)
+## R-PLUG.9 — user plugins: removed
 
-Operator plugins are discovered from `[plugins].user_dir` (env
-`NINE_PLUGINS_USER_DIR`), scanned separately from the built-in `bin` dir. Unset or
-absent disables the feature; it is purely additive and never touches built-ins.
-
-- **Sidecar-manifest layout.** A user plugin is a pre-built executable beside a
-  `<name>.toml` manifest declaring `name` and `entrypoint` (resolved relative to
-  the manifest), or — for a Wasm plugin (adr/wasm-agents.md P3) — `wasm` (the
-  module path, relative to the manifest) plus `format = "wasip1"|"wasip2"`;
-  exactly one of `entrypoint`/`wasm` must be set. The manifest is a **gate**: a
-  binary with no manifest beside it **MUST NOT** be executed. The manifest
-  declares intent only — the tool list is authoritatively `plugin.describe`
-  (R-PLUG.1), not the manifest. A wasm-artifact plugin is hosted by the
-  wasm-runner (one wasmtime instance, module stdio bridged to the plugin's Unix
-  socket) instead of being exec'd; its MCP handshake is identical.
-- **Load sequence**, per manifest, in deterministic name order: (1) a malformed
-  manifest or missing binary is skipped without executing anything; (2) the binary
-  is started and **MUST** pass the R-PLUG.1 handshake and R-PLUG.3 protocol-version
-  check, else it is skipped; (3) its tools **MUST NOT** collide with any
-  already-loaded plugin — built-in first, then earlier user plugins — and a
-  collision skips the whole plugin. **No override, ever.**
-- **Fail-soft.** Any single failure is logged at ERROR and recorded in the
-  per-plugin status (surfaced by `nine plugins`), but **MUST NOT** abort the boot
-  or the loading of the other plugins.
-- **Reload.** `nine plugins reload` (the `plugins_reload` wire message) re-runs
-  discovery, stopping and restarting **only** user plugins; built-ins are
-  untouched. It is an operator CLI/wire action, not an agent tool (R-PLUG.7).
-- **Install at runtime** (adr/agents-concept.md A7, Q19/Q20/Q32). `nine plugin
-  install <dir|file|url>` (the `plugin_install` wire message, `POST
-  /api/v1/plugins/install`) lands a plugin's files — one `<name>.toml` manifest
-  plus its entrypoint and sidecars — into `[plugins].user_dir` **without a
-  restart**: the files are staged, vetted (disabled list, MCP handshake probe,
-  tool collision via `firstToolCollision` — any refusal leaves nothing behind and
-  never overwrites an existing file), moved into place, and the reload runs. A
-  health check (`Manager.HealthCheck`, a `tools/list` round trip on the live
-  connection) gates exposure of the started plugin's tools. Operator-only: no
-  agent tool maps here. After a reload, running loops re-resolve their tool
-  definitions at each turn start (`Loop.ToolsForTurn` + `Dispatcher.RefreshPlugins`),
-  so new tools are granted from the **next turn** — never mid-turn.
-- **Pre-flight.** `nine plugin validate` runs the same handshake locally (no
-  daemon), so a binary can be vetted before deployment.
-
-`plugin.Probe` performs the spawn → `describe` → version-check → stop handshake
-without tracking, and backs both the pre-load vetting and `validate`.
+The user-plugin lifecycle — discovery from `[plugins].user_dir`, the
+sidecar-manifest layout, the load sequence, reload, runtime install, pre-flight
+validation and the wasm-artifact start — is **removed**
+(adr/agent-db-consolidation.md §5). Shared tooling takes one form:
+**MCP servers** configured by the operator as `[[mcp.server]]` (R-PLUG.15),
+connected over the daemon. Direct command execution stays what it already was:
+the `shell` built-in, capability-gated as a tool grant. Plugin code that must
+execute is extracted to the workspace (or another operator-named directory) and
+exposed as one of them. A configured `[plugins].user_dir` is reported and
+ignored; the `plugins_reload`/`plugin_install` wire messages and the
+`nine plugins reload` / `nine plugin install|validate` commands are gone.
 
 ---
 
@@ -281,8 +250,8 @@ declares them, so no rebuild is needed to configure a third-party plugin.
 - **Reserved:** `NINE_PLUGIN_SOCKET`, `NINE_PLUGIN_CACHE_DIR`, and
   `NINE_PLUGIN_CACHE_PERSISTENT` **MUST NOT** be set via `settings` (config error) —
   not the whole `NINE_` prefix, so `NINE_WORKSPACE` stays overridable.
-- Applies to **every** plugin including user plugins and MCP servers; read at spawn
-  (a change reaches a running plugin only on `nine plugins reload` or restart).
+- Applies to **every** plugin; read at spawn (a change reaches a running
+  plugin only on a restart).
 
 ## R-PLUG.11 — per-plugin cache directory
 

@@ -188,60 +188,6 @@ describe("planMentionRiskyTool", () => {
 // advertises its tools only from the turn after the install — never mid-turn —
 // because run re-resolves the tool set and the dispatcher's plugin handlers at
 // turn start (adr/agents-concept.md A7).
-describe("live grant", () => {
-  const fixture = path.resolve(
-    path.dirname(fileURLToPath(import.meta.url)),
-    "../../dist/plugin/testplugin/main.js",
-  );
-  const tmp: string[] = [];
-  let mgr: Manager | null = null;
-  afterAll(async () => {
-    await mgr?.stopAll().catch(() => {});
-    for (const d of tmp) rmSync(d, { recursive: true, force: true });
-  });
-
-  // The manager spawns binary paths directly, so the test uses an executable
-  // wrapper around the compiled testplugin fixture, like the Go test builds
-  // the fixture binary.
-  function buildTestplugin(): string {
-    const dir = mkdtempSync(path.join(os.tmpdir(), "nine-builder-"));
-    tmp.push(dir);
-    const bin = path.join(dir, "testplugin");
-    writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`, { mode: 0o755 });
-    return bin;
-  }
-
-  it("grants a new plugin tool from the next turn", async () => {
-    const bin = buildTestplugin();
-
-    mgr = newManager("");
-    await mgr.loadUserPlugins(path.join(tmp[0]!, "empty-user-dir")); // nothing running yet
-
-    const lc = minimalLoopConfig("test");
-    lc.mgr = mgr;
-    const f = newAgentBuilderWith(lc, finalProvider("ok"));
-
-    // The executor role holds every tool, so a plugin tool is advertised once
-    // the roster has it.
-    const loop = await f.buildForRole("agent-live", { role: "executor" });
-    const hasEcho = (): boolean => loop.currentTools().some((tw) => tw.tool.name === "echo");
-    expect(hasEcho()).toBe(false);
-    await loop.run(undefined, "hi");
-    expect(hasEcho()).toBe(false);
-
-    // Install the plugin into the running manager (the daemon's install path).
-    const binBytes = readFileSync(bin);
-    const name = await mgr.installUserPlugin({
-      "liveplug.toml": Buffer.from('name = "liveplug"\nentrypoint = "./liveplug-bin"\n', "utf8"),
-      "liveplug-bin": new Uint8Array(binBytes),
-    });
-    expect(name).toBe("liveplug");
-
-    // The next turn picks the tool up.
-    await loop.run(undefined, "hi again");
-    expect(hasEcho()).toBe(true);
-  }, 30_000);
-});
 
 // Compile-time checks the Go file makes: AgentBuilder.buildForRole satisfies
 // LoopFactory, and the loop set is independent of the builder. The TS

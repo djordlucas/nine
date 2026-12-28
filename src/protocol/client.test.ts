@@ -136,7 +136,6 @@ describe("Client defensive branches", () => {
         ["ListNotifications", (c) => c.listNotifications(false)],
         ["ListTools", (c) => c.listTools()],
         ["ListPlugins", (c) => c.listPlugins()],
-        ["ReloadPlugins", (c) => c.reloadPlugins()],
         ["ListSandboxedTools", (c) => c.listSandboxedTools()],
         ["ReloadSandboxedTools", (c) => c.reloadSandboxedTools()],
         ["StopWorkflow", (c) => c.stopWorkflow("w1")],

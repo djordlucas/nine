@@ -55,7 +55,7 @@ See [skills.md](skills.md) for the full skill format and lifecycle.
 tools.** The generated tier (`tool_write`/`js_eval`, store rows in the `tools` table) ran
 in the wasm sandbox and was removed with it (adr/modular_nine.md §9.10); the store tables
 stay dormant so an existing database still opens. Custom capabilities now arrive only as
-operator action: an `[[mcp.server]]` or a user plugin under `[plugins].user_dir`.
+operator action: an `[[mcp.server]]`.
 
 The invariant is unchanged and now structural: **no agent-reachable path writes a
 capability grant.** `capability_request` lets the agent *ask* — it records a pending

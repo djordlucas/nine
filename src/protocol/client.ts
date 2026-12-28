@@ -24,8 +24,8 @@ import {
   TypeSkillUpdate, TypeSkillDelete, TypeMemorySet, TypeMemoryDelete,
   TypeGoalCreate, TypeGoalDelete, TypeGoalSetStatus, TypeSessionHistory,
   TypeSessionEvents, TypeWatch, TypeJournalFollow, TypeTurnCancel,
-  TypeHumanInputAnswer, TypeListTools, TypePluginsList, TypePluginInstall,
-  TypePluginsReload, TypeToolsList, TypeToolsReload, TypeListHumanRequests,
+  TypeHumanInputAnswer, TypeListTools, TypePluginsList,
+  TypeToolsList, TypeToolsReload, TypeListHumanRequests,
   TypeContext, TypeGrantsList, TypeGrantsDecide, TypeBoardList, TypeBoardGet,
   TypePluginCall, TypeWorkerToken,
   TypeBoardCreate, TypeBoardUpdate, TypeBoardDelete, TypeAgentList,
@@ -42,7 +42,7 @@ import {
   newProcessShowMsg, newToolVersionsMsg, newToolRestoreMsg, newToolDeleteMsg,
   newProcessControlMsg, newProcessSendMsg, newProcessListMsg,
   newBoardListMsg, newBoardGetMsg, newBoardCreateMsg, newBoardUpdateMsg,
-  newBoardDeleteMsg, newPluginInstallMsg, newAgentListMsg, newAgentGetMsg,
+  newBoardDeleteMsg, newAgentListMsg, newAgentGetMsg,
   newAgentCreateMsg, newAgentUpdateMsg, newAgentDeleteMsg, newAgentRunMsg,
   newAgentExportMsg, newAgentImportMsg, newAgentApproveMsg,
   newAgentWorkerRegisterMsg, newWorkerEventMsg, newWorkerResultMsg,
@@ -717,21 +717,6 @@ export class Client {
   /** ListPlugins requests the daemon's plugin roster. */
   async listPlugins(): Promise<PluginStatus[]> {
     return this.pluginStatusQuery(TypePluginsList);
-  }
-
-  /** InstallPlugin installs a user plugin into the running daemon (operator-only). */
-  async installPlugin(files: Record<string, Uint8Array>): Promise<PluginStatus[]> {
-    const b64: Record<string, string> = {};
-    for (const [name, raw] of Object.entries(files)) b64[name] = Buffer.from(raw).toString("base64");
-    await this.send(newPluginInstallMsg(b64));
-    const reply = await this.recv();
-    await expectReply(reply, TypePluginInstall);
-    return JSON.parse(reply.text ?? "null") as PluginStatus[];
-  }
-
-  /** ReloadPlugins asks the daemon to re-scan the user-plugin directory and reload it. */
-  async reloadPlugins(): Promise<PluginStatus[]> {
-    return this.pluginStatusQuery(TypePluginsReload);
   }
 
   /** ListSandboxedTools requests the sandboxed-tool roster. */
