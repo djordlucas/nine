@@ -168,6 +168,17 @@ step, never resurrected once the agent finished it, and retired at boot when
 Any other process a block declares is marked declared. One whose block is gone at boot
 **MUST** be deleted: its session is kept, a process attached to its session is stopped, a
 process still piping to it has its reports go to the human feed, and the human feed is told.
+
+A block owns its process's lifecycle, not its definition
+(adr/agent-db-consolidation.md §2b): it seeds the row at the first boot it is
+declared, and from then on the agent database owns what the process runs —
+`tool`, `args`, `every`, `schedule`. A later boot with a changed block **MUST
+NOT** overwrite the stored definition. The `process_update` wire verb (and the
+`PATCH /processes/{id}` REST surface over it) is the editing surface: it
+changes those fields through the process backend — landing in the process's
+agent database — keeps run state, cursor and history, and an `args` change
+restarts the cycle (the cursor belongs to the old arguments). `[processes]`
+`max_running`, `authoritative` and the budget ceiling stay in nine.toml.
 A process no block declared — a goal session, reflection, one Nine wrote — is never deleted
 this way.
 

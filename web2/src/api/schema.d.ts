@@ -817,7 +817,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edit what a process runs
+         * @description The agent database owns what a process runs (adr/agent-db-consolidation.md §2b): a [[process]] block seeds the row once and keeps its lifecycle, and from then on this patch is how the definition changes — tool, args, or the clock — landing in the process's agent database. Run state, cursor and history are untouched; an args change restarts the cycle (the cursor belongs to the old arguments). The daemon's caps (max_running) and `authoritative` stay in nine.toml.
+         */
+        patch: operations["patchProcess"];
         trace?: never;
     };
     "/processes/{id}/start": {
@@ -2636,7 +2640,17 @@ export interface components {
             format?: string;
         };
         /** @description What the loop action did. */
-        AgentLoopResponse: {
+        ProcessPatchRequest: {
+        /** @description The tool that drives the process. */
+        tool?: string;
+        /** @description The tool's input, as a JSON object; a change restarts the cycle. */
+        args?: Record<string, never>;
+        /** @description The clock as a duration ("10s"); clears schedule. */
+        every?: string;
+        /** @description The clock as a 5-field cron expression; clears every. */
+        schedule?: string;
+    };
+    AgentLoopResponse: {
             /** @description A human-readable description of the outcome. */
             message: string;
         };
@@ -6082,6 +6096,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProcessInfo"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description no process with that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description daemon unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    patchProcess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description process id, as the roster shows it */
+                id: string;
+            };
+            cookie?: never;
+        };
+        readonly requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessActionResponse"];
+                };
+            };
+            /** @description bad patch — empty tool, both clocks, a bad duration or cron */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             401: components["responses"]["Unauthorized"];

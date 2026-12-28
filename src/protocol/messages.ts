@@ -7,7 +7,7 @@ import {
   Msg, MsgType, ProgressEvent, HumanRequest,
   TypeNewConversation, TypeAttach, TypeSetPlanMode, TypeUserTurn,
   TypeSessionStop, TypeSessionDelete, TypeSessionRename, TypeProcessShow,
-  TypeProcessControl, TypeProcessSend, TypeToolCall, TypeToolDelete,
+  TypeProcessControl, TypeProcessSend, TypeProcessUpdate, TypeToolCall, TypeToolDelete,
   TypeToolVersions, TypeToolRestore, TypeWorkflowStop, TypeWorkflowFail,
   TypePluginCall, TypeGoalCreate, TypeGoalDelete, TypeGoalSetStatus,
   TypeSessionHistory, TypeSessionEvents, TypeWatch, TypeJournalFollow,
@@ -100,6 +100,9 @@ export function newProcessControlMsg(id: string, action: string): Msg {
   return { type: TypeProcessControl, agent_id: id, text: action };
 }
 
+export function newProcessUpdateMsg(id: string, patch: string): Msg {
+  return { type: TypeProcessUpdate, agent_id: id, text: patch };
+}
 export function newProcessSendMsg(id: string, text: string): Msg {
   return { type: TypeProcessSend, agent_id: id, text };
 }

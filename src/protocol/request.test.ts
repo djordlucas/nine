@@ -110,6 +110,7 @@ describe("decodeRequest", () => {
       session_rename: { agent_id: "a1", name: "Weekly review" },
       process_show: { agent_id: "s1" },
       process_control: { agent_id: "s1", text: "stop" },
+      process_update: { agent_id: "p1", text: '{"tool":"reflect"}' },
       process_send: { agent_id: "s1", text: "hello" },
       tool_call: { tool_name: "echo" },
       tool_delete: { tool_name: "echo" },

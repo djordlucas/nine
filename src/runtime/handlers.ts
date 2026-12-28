@@ -25,6 +25,9 @@ import { DefaultAgentID } from "../memory/agent_stores.js";
 import type { SessionEvent } from "../memory/events.js";
 import type { KVEntry } from "../memory/kv.js";
 import type { Process } from "../memory/processes.js";
+import { ProcessRunning, ProcessStopped } from "../memory/processes.js";
+import { parseDurationMs } from "../config/index.js";
+import { parse as parseCron } from "../cron/cron.js";
 import type { SessionDeleteCounts } from "../memory/sessions.js";
 import type { Store as MemoryStore } from "../memory/db.js";
 import { Keys as selfModelKeys } from "../selfmodel/assembler.js";
@@ -91,6 +94,7 @@ declare module "./daemon.js" {
     handleToolRestore(enc: MsgEncoder, name: string, version: string): void;
     handleProcessControl(enc: MsgEncoder, id: string, action: string): Promise<void>;
     handleProcessSend(enc: MsgEncoder, id: string, text: string): Promise<void>;
+    handleProcessUpdate(enc: MsgEncoder, id: string, patch: unknown): Promise<void>;
     handleToolCall(conn: Socket, enc: MsgEncoder, tool: string, args: unknown, liveState: boolean, token: string): Promise<void>;
     handleGrantsList(enc: MsgEncoder): Promise<void>;
     handleGrantsDecide(enc: MsgEncoder, r: protocol.GrantsDecideReq): Promise<void>;
@@ -1362,6 +1366,110 @@ export async function handleProcessControl(d: Daemon, enc: MsgEncoder, id: strin
   enc.encode(protocol.newTextMsg(protocol.TypeProcessControl, id + " " + done));
 }
 
+// handleProcessUpdate edits what a process runs — its tool, args, clock —
+// as agent-database state (adr/agent-db-consolidation.md §2b): a [[process]]
+// block seeds the row once and keeps its lifecycle; from then on this verb
+// (and the REST patch over it) is how the definition changes, resolving
+// through the per-agent store router so the write lands in the process's
+// agent database. Run state, cursor and history are untouched; an args change
+// restarts the cycle, exactly as a config edit used to — the cursor belongs to
+// the old arguments.
+export async function handleProcessUpdate(d: Daemon, enc: MsgEncoder, id: string, patch: unknown): Promise<void> {
+  if (d.procs == null) {
+    enc.encode(protocol.newErrorMsg("processes are not enabled here"));
+    return;
+  }
+  const req = patch as { tool?: string; args?: unknown; every?: string; schedule?: string };
+  if (req == null || (req.tool === undefined && req.args === undefined && req.every === undefined && req.schedule === undefined)) {
+    enc.encode(protocol.newErrorMsg("process update requires one of tool, args, every, schedule"));
+    return;
+  }
+  if ((req.every ?? "") !== "" && (req.schedule ?? "") !== "") {
+    enc.encode(protocol.newErrorMsg("set every or schedule, not both"));
+    return;
+  }
+  const [p, ok] = d.procs.processGet(id);
+  if (!ok) {
+    enc.encode(protocol.newErrorMsg(`no process ${JSON.stringify(id)}`));
+    return;
+  }
+  if (req.tool !== undefined) {
+    if ((req.tool ?? "") === "") {
+      enc.encode(protocol.newErrorMsg("tool cannot be empty"));
+      return;
+    }
+    p.tool = req.tool;
+  }
+  let argsChanged = false;
+  if (req.args !== undefined) {
+    let args: string;
+    try {
+      args = JSON.stringify(req.args ?? {});
+    } catch (err) {
+      enc.encode(protocol.newErrorMsg(`args: ${(err as Error).message}`));
+      return;
+    }
+    argsChanged = args !== p.args;
+    p.args = args;
+  }
+  if (req.every !== undefined) {
+    let interval = 0;
+    if ((req.every ?? "") !== "") {
+      let dMs: number;
+      try {
+        dMs = parseDurationMs(req.every);
+      } catch (err) {
+        enc.encode(protocol.newErrorMsg(`every ${JSON.stringify(req.every)}: ${(err as Error).message}`));
+        return;
+      }
+      if (dMs <= 0) {
+        enc.encode(protocol.newErrorMsg(`every ${JSON.stringify(req.every)} must be positive`));
+        return;
+      }
+      interval = Math.floor(dMs / 1000);
+    }
+    p.interval_secs = interval;
+    p.schedule = "";
+  }
+  if (req.schedule !== undefined) {
+    if ((req.schedule ?? "") !== "") {
+      try {
+        parseCron(req.schedule);
+      } catch (err) {
+        enc.encode(protocol.newErrorMsg(`schedule ${JSON.stringify(req.schedule)}: ${(err as Error).message}`));
+        return;
+      }
+    }
+    p.schedule = req.schedule;
+    p.interval_secs = 0;
+  }
+  try {
+    d.procs.processUpsertDefinition(p);
+  } catch (err) {
+    enc.encode(protocol.newErrorMsg((err as Error).message));
+    return;
+  }
+  if (argsChanged && p.state !== ProcessStopped) {
+    // The cursor belongs to the old arguments; start the next cycle clean.
+    try {
+      d.procs.processSetState(id, ProcessRunning);
+    } catch (err) {
+      enc.encode(protocol.newErrorMsg((err as Error).message));
+      return;
+    }
+  }
+  const wake = (d as unknown as { procWake?: (() => void) | null }).procWake;
+  if (wake != null) {
+    wake();
+  }
+  enc.encode(
+    protocol.newTextMsg(
+      protocol.TypeProcessUpdate,
+      `${id}: tool ${p.tool}, every ${p.interval_secs}s, schedule ${JSON.stringify(p.schedule)}`,
+    ),
+  );
+}
+
 // handleProcessSend gives a live process a message from the operator.
 export async function handleProcessSend(d: Daemon, enc: MsgEncoder, id: string, text: string): Promise<void> {
   if (d.standing == null) {
@@ -1566,6 +1674,7 @@ patchClassAssignMethods(() => Daemon, {
   handleToolRestore,
   handleProcessControl,
   handleProcessSend,
+  handleProcessUpdate,
   handleToolCall,
   handleGrantsList,
   handleGrantsDecide,

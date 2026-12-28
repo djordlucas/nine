@@ -8,7 +8,7 @@ import { validateClient } from "./validate.js";
 import {
   TypeNewConversation, TypeAttach, TypeUserTurn, TypeSetPlanMode, TypeContext,
   TypeSessionStop, TypeSessionDelete, TypeSessionRename, TypeProcessShow,
-  TypeProcessControl, TypeProcessSend, TypeBoardList, TypeBoardGet,
+  TypeProcessControl, TypeProcessSend, TypeProcessUpdate, TypeBoardList, TypeBoardGet,
   TypeBoardCreate, TypeBoardUpdate, TypeBoardDelete,
   TypeAgentList, TypeAgentGet, TypeAgentCreate, TypeAgentUpdate,
   TypeAgentDelete, TypeAgentRun, TypeAgentExport, TypeAgentImport,
@@ -49,6 +49,7 @@ export interface SessionRenameReq extends Request { agentID: string; name: strin
 export interface ProcessShowReq extends Request { id: string; limit: number }
 export interface ProcessControlReq extends Request { id: string; action: string }
 export interface ProcessSendReq extends Request { id: string; text: string }
+export interface ProcessUpdateReq extends Request { id: string; patch: unknown }
 export interface RolesListReq extends Request {}
 export interface BoardListReq extends Request { status: string }
 export interface BoardGetReq extends Request { id: string }
@@ -148,6 +149,8 @@ export function decodeRequest(m: Msg): Request {
       return req<ProcessShowReq>(m.type, { id: m.agent_id ?? "", limit: m.limit ?? 0 });
     case TypeProcessControl:
       return req<ProcessControlReq>(m.type, { id: m.agent_id ?? "", action: m.text ?? "" });
+    case TypeProcessUpdate:
+      return req<ProcessUpdateReq>(m.type, { id: m.agent_id ?? "", patch: m.text ? JSON.parse(m.text) : undefined });
     case TypeProcessSend:
       return req<ProcessSendReq>(m.type, { id: m.agent_id ?? "", text: m.text ?? "" });
     case TypeBoardList:

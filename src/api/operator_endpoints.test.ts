@@ -20,6 +20,7 @@ import {
   TypeMemoryGet,
   TypeMemoryList,
   TypeProcessControl,
+  TypeProcessUpdate,
   TypeProcessList,
   TypeProcessSend,
   TypeProcessShow,
@@ -544,6 +545,12 @@ describe("process endpoints", () => {
             default:
               return unknown(m.agent_id ?? "");
           }
+        case TypeProcessUpdate: {
+          if (m.agent_id !== "digest") return unknown(m.agent_id ?? "");
+          const body = JSON.parse(m.text ?? "{}") as { every?: string };
+          if (body.every === "not-a-duration") return errReply("every \"not-a-duration\" is not a duration");
+          return [newTextMsg(TypeProcessUpdate, "digest: tool watcher, every 10s, schedule \"\"")];
+        }
         case TypeProcessSend:
           if (m.agent_id === "busy") {
             return errReply("process busy is busy with a trigger and did not take the message; send it again later");
@@ -556,7 +563,7 @@ describe("process endpoints", () => {
           return errReply(`unexpected ${m.type}`);
       }
     });
-    const base = await apiServerAt(sock);
+    const base = await apiServerAt(sock, { rate_limit: { enabled: false, requests_per_minute: 0, burst_size: 0, excluded_paths: [] } });
 
     const list = await doReq(base, "GET", "/api/v1/processes");
     expect(list.status).toBe(200);
@@ -575,6 +582,10 @@ describe("process endpoints", () => {
       ["POST", "/api/v1/processes/digest/messages", `{"text":"check the feeds"}`, 200],
       ["POST", "/api/v1/processes/busy/messages", `{"text":"x"}`, 409],
       ["POST", "/api/v1/processes/digest/messages", `{"text":" "}`, 400],
+      ["PATCH", "/api/v1/processes/digest", `{"every":"10s"}`, 200],
+      ["PATCH", "/api/v1/processes/digest", `{"every":"not-a-duration"}`, 400],
+      ["PATCH", "/api/v1/processes/digest", "", 400],
+      ["PATCH", "/api/v1/processes/nope", `{"tool":"x"}`, 404],
     ];
     for (const [method, target, body, want] of cases) {
       const w = await doReq(base, method, target, body);

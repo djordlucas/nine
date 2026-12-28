@@ -150,14 +150,21 @@ describe("standing tools", () => {
 
   // Changing args restarts the cycle: the cursor was produced under the old
   // arguments and resuming with it would be incoherent.
-  it("restarts the cycle on an args change", async () => {
+  // §2b (adr/agent-db-consolidation.md): a block seeds the row once; from
+  // then on the database owns what the process runs, so a changed block —
+  // args or clock — never clobbers an edited definition at boot. The
+  // args-change cycle restart moved to the process update verb.
+  it("keeps the database's definition over a changed block", async () => {
     const store = await openTestStore();
     reconcileProcesses(store, [cfg({ name: "w1", tool: "watcher", every: "1s", args: { path: "/a" } })]);
     store.processAdvance("w1", "mid-cycle", new Date());
-    expect(store.processGet("w1")[0].cursor).toBe("mid-cycle");
 
-    reconcileProcesses(store, [cfg({ name: "w1", tool: "watcher", every: "1s", args: { path: "/b" } })]);
-    expect(store.processGet("w1")[0].cursor ?? "").toBe("");
+    reconcileProcesses(store, [cfg({ name: "w1", tool: "other_tool", every: "5m", args: { path: "/b" } })]);
+    const [p] = store.processGet("w1");
+    expect(p.tool).toBe("watcher");
+    expect(p.args).toBe(JSON.stringify({ path: "/a" }));
+    expect(p.interval_secs).toBe(1);
+    expect(p.cursor).toBe("mid-cycle");
   });
 
   // A block declared with enabled = false is staged, not started.

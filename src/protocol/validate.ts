@@ -6,7 +6,7 @@ import { Msg, MsgType } from "./types.js";
 import {
   TypeAttach, TypeContext, TypeUserTurn, TypeSetPlanMode, TypeWorkflowStop,
   TypeWorkflowFail, TypeSessionStop, TypeSessionDelete, TypeSessionRename,
-  TypeProcessShow, TypeProcessControl, TypeProcessSend, TypeToolCall,
+  TypeProcessShow, TypeProcessControl, TypeProcessSend, TypeProcessUpdate, TypeToolCall,
   TypeToolDelete, TypeToolVersions, TypeToolRestore, TypePluginCall,
   TypeHumanInputAnswer, TypeGrantsDecide, TypeGoalCreate,
   TypeGoalDelete, TypeGoalSetStatus, TypeSkillGet, TypeSkillCreate,
@@ -57,6 +57,7 @@ const clientMsgSpecs: Map<MsgType, ClientMsgSpec> = new Map<MsgType, ClientMsgSp
   [TypeProcessShow, { required: [needAgentID] }],
   [TypeProcessControl, { required: [needAgentID, needText] }],
   [TypeProcessSend, { required: [needAgentID, needText] }],
+  [TypeProcessUpdate, { required: [needAgentID, needText] }],
   [TypeToolCall, { required: [needToolName] }],
   [TypeToolDelete, { required: [needToolName] }],
   [TypeToolVersions, { required: [needToolName] }],

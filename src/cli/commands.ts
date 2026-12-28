@@ -419,6 +419,8 @@ export class CLI {
       case "start":
       case "stop":
         return this.processControl(cfg, args[1]!, args[0]!);
+      case "update":
+        return this.processUpdate(cfg, args[1]!, args.slice(2));
       case "send":
         if (args.length < 3) {
           return new Error("usage: nine process send <id> <text>");
@@ -1000,7 +1002,7 @@ export const mcpUsage =
   "usage: nine mcp export  — serve the daemon's tools as an MCP stdio server (`nine mcp serve <name>` is spawned by the daemon, not run by hand)\nnine mcp javy  — serve the loop toolchain (Javy) as an MCP stdio server, for an [[mcp.server]]";
 
 export const processUsage =
-  "usage: nine process [list | show <id> [-n N] | start <id> | stop <id> | send <id> <text>]";
+  "usage: nine process [list | show <id> [-n N] | start <id> | stop <id> | send <id> <text> | update <id> [--tool T] [--args JSON] [--every D] [--schedule CRON]]";
 
 export const boardUsage =
   "usage: nine board [list | show <id> | create <title> [spec] [--role R] | edit <id> [--title T] [--spec S] [--status S] [--result R] [--role R] [--clear-claim] | delete <id>]";

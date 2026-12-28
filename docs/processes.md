@@ -252,7 +252,7 @@ changes.
 |---|---|---|---|---|
 | CLI | `nine process` | `nine process show <id>` | `nine process start\|stop <id>` | `nine process send <id> <text>` |
 | Web UI | Processes | the process, beside the list | Start, Stop | Message it |
-| HTTP | `GET /api/v1/processes` | `GET /api/v1/processes/{id}` | `POST …/{id}/start\|stop` | `POST …/{id}/messages` |
+| HTTP | `GET /api/v1/processes` | `GET /api/v1/processes/{id}` | `POST …/{id}/start\|stop` | `POST …/{id}/messages` | `PATCH …/{id}` |
 
 The operator may start any process; the start rule binds models only. A
 process the operator stops can be started again only by the operator.
@@ -301,13 +301,23 @@ authoritative = false           # true: a goal process no longer listed is retir
 The rest of `[processes]` — `max_depth`, `database`, `database_max_mb`,
 `statement_timeout` — is in [Configuration](configuration.md).
 
-The file owns each process's definition; the runtime owns whether it is running.
-Editing a block adjusts what a process does without restarting one that was
-stopped, and a goal the agent finished is never resurrected. Removing a block
-deletes its process at the next boot: its session is kept as history, so
-adding the block back brings it back with its history, and `nine notifications`
-says what went. A goal block is the exception: `authoritative` decides whether
-removing it retires its goal. Every mistake in a
+A block owns its process's lifecycle, not its definition
+(adr/agent-db-consolidation.md §2b): the first boot a block is declared seeds
+the row, and from then on the agent database owns what the process runs — its
+tool, args and clock — so a boot never clobbers an edited definition. The
+editing surface is `nine process update <id> [--tool T] [--args JSON]
+[--every D] [--schedule CRON]` (the `process_update` wire verb, or
+`PATCH /api/v1/processes/{id}`): the change lands in the process's agent
+database, run state and history are kept, and an args change restarts the
+cycle — the cursor belongs to the old arguments. The daemon's caps
+(`[processes] max_running`), `authoritative` and the budget ceiling stay in
+nine.toml.
+
+Removing a block deletes its process at the next boot: its session is kept as
+history, so adding the block back brings it back with its history, and `nine
+notifications` says what went. A goal block is the exception:
+`authoritative` decides whether removing it retires its goal, and a goal the
+agent finished is never resurrected. Every mistake in a
 block — an unknown `session`, a `report_to` naming no process, both `every` and
 `schedule` — fails the load with its reason.
 

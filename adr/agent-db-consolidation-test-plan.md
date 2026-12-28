@@ -112,7 +112,9 @@ pre-agents copy until the boot migration carries it off.
 | 4.1 | Cron/every process under agent A | Fires while A's store is open; the daemon wakes A for due schedules |
 | 4.2 | Stop the daemon across a schedule boundary; restart | Missed fires run per catch-up — not lost, not double-run |
 | 4.3 | Two agents with identical schedule configs | Each fires independently from its own database |
-| 4.4 | `[[process]]` after the change | The block's row lands in the default agent's database, not the registry's; `[processes]` caps and `authoritative` stay in `nine.toml`. (The full shrink — per-process tool and schedule settings declared by the loop rather than the file — completes with §2b's loop phase.) |
+| 4.4 | `[[process]]` after the change | The block's row lands in the default agent's database, not the registry's; `[processes]` caps and `authoritative` stay in `nine.toml` |
+| 4.5 | The §2b shrink: change a block's tool/args/clock and reboot | The stored definition wins — the block seeded it once and never clobbers it; removing the block still deletes the process |
+| 4.6 | `nine process update` / `PATCH /processes/{id}` | Tool, args and clock change through the process backend into the agent database; run state and cursor kept, an args change restarts the cycle; bad patches (empty tool, both clocks, bad duration/cron) refused |
 
 ## T5 — Grants: registry state, fail-closed (§7a/§4, phase 4)
 
@@ -173,9 +175,8 @@ gains the templated path; the toolchain is also an MCP server.
 | 7.12 | Builder "Edit source" | The textarea prefills with the current loop's source (or the stock loop); compile & adopt enters probation; the declarations ride beside it |
 | 7.13 | `agent_loop_get` after authoring | Carries `source_sha256` and `source_text` |
 
-What remains of §2 for the hardware pass: the §2b config shrink
-(`[[process]]` keeps only daemon caps and `authoritative`) and the
-long-run soak of 7.7 with a live Javy build.
+What remains of §2 for the hardware pass: the long-run soak of 7.7
+with a live Javy build — everything else in this plan is implemented.
 
 ## T8 — The journal splits by origin (§6a, phase 7)
 

@@ -94,6 +94,7 @@ Msg {
 | `process_list` | — | the process roster |
 | `process_show` | `agent_id` = process id (**required**), (`limit`) | one process with up to `limit` lines of recent activity (default 20) |
 | `process_control` | `agent_id` = process id, `text` = `start` \| `stop` (both **required**) | start or stop a process as the operator, who may start any; a start is refused at `[processes] max_running` |
+| `process_update` | `agent_id` = process id, `text` = JSON `{ (tool), (args), (every), (schedule) }` (both **required**) | edit what a declared process runs (§2b of adr/agent-db-consolidation.md): the agent database owns the definition once the block has seeded it, so this lands there through the process backend; run state and history are kept, an args change restarts the cycle |
 | `process_send` | `agent_id` = process id, `text` = message (both **required**) | give a running live process the operator's message as its next trigger, labelled `[From the operator: …]`; refused when it cannot take it now |
 | `grants_list` | — | the generated tier's capability ceiling and the requests to widen it |
 | `grants_decide` | `request_id`, `text` | settle a capability request (`approve`/`deny`) or revoke a grant (`revoke`). Both fields are required: a decision with no id, or an id with no verb, **MUST NOT** resolve to a default. With `agent_id` set, the action is a per-agent grant decision instead (adr/agent-db-consolidation.md §7a): `grant`/`deny`/`revoke` the named agent's `workspace` capability (§4), and the request id is ignored |
