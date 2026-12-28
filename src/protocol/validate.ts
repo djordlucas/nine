@@ -14,7 +14,7 @@ import {
   TypeMemoryDelete, TypeWorkspace, TypeDatabase, TypeSessionHistory,
   TypeSessionEvents, TypeWatch, TypeTurnCancel, TypeAgentGet, TypeAgentCreate,
   TypeAgentUpdate, TypeAgentDelete, TypeAgentRun, TypeAgentExport,
-  TypeAgentImport, TypeAgentApprove, TypeAgentWorkerRegister, TypeWorkerEvent,
+  TypeAgentImport, TypeAgentApprove, TypeAgentLoopGet, TypeAgentLoopAdopt, TypeAgentLoopRollback, TypeAgentWorkerRegister, TypeWorkerEvent,
   TypeWorkerResult, TypeWorkerToken, TypeWorkerTokenValidate, TypeWorkerAsk,
   TypeIndexTurn,
 } from "./types.js";
@@ -87,6 +87,9 @@ const clientMsgSpecs: Map<MsgType, ClientMsgSpec> = new Map<MsgType, ClientMsgSp
   [TypeAgentExport, { required: [needID] }],
   [TypeAgentImport, { required: [needText] }],
   [TypeAgentApprove, { required: [needID] }],
+  [TypeAgentLoopGet, { required: [needID] }],
+  [TypeAgentLoopAdopt, { required: [needID, needText] }],
+  [TypeAgentLoopRollback, { required: [needID] }],
   [TypeAgentWorkerRegister, { required: [needAgentID, needPid] }],
   [TypeWorkerEvent, { required: [needEvent] }],
   [TypeWorkerResult, { required: [needID] }],

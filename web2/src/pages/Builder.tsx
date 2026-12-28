@@ -510,7 +510,171 @@ function AgentForm({
         </div>
       </form>
       {!isNew && agent && <AgentGrants agent={agent} />}
+      {!isNew && agent && <AgentLoopCard agent={agent} />}
     </article>
+  );
+}
+
+type AgentLoopInfo = Schemas['AgentLoop'];
+
+/** The loop view (adr/agent-db-consolidation.md §2c): the agent's runtime as
+ * agent state — its provenance, declared capabilities, host ABI and adoption
+ * state, an adopt-a-blob path (probation first), and rollback. The templated
+ * and generated paths land with the JS toolchain; this is the stock and
+ * operator-blob surface. */
+function AgentLoopCard({ agent }: { agent: Agent }) {
+  const [loop, setLoop] = useState<AgentLoopInfo | null>(null);
+  const [none, setNone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const load = async () => {
+    const { data, error: e } = await api.GET('/agents/{id}/loop', { params: { path: { id: agent.id } } });
+    if (!data) {
+      setNone(true);
+      setLoop(null);
+      if (e && !/holds no loop|not found/.test(errorMessage(e, ''))) {
+        setError(errorMessage(e, 'Could not load the loop.'));
+      }
+      return;
+    }
+    setNone(false);
+    setError(null);
+    setLoop(data);
+  };
+  useEffect(() => {
+    setOutcome(null);
+    setError(null);
+    void load();
+  }, [agent.id]);
+
+  const adopt = async (files: FileList | null) => {
+    const f = files?.[0];
+    if (!f) return;
+    if (
+      !(await ask({
+        title: `Adopt a loop for ${agent.definition.name}?`,
+        message: 'The blob is recorded in the agent’s database and runs under probation first — a failing first run rolls the agent back.',
+        confirm: 'Adopt',
+      }))
+    )
+      return;
+    setBusy(true);
+    setError(null);
+    setOutcome(null);
+    const { data: ok, error: e } = await api.PUT('/agents/{id}/loop', {
+      params: { path: { id: agent.id } },
+      body: {
+        blob_base64: await fileBase64(f),
+        host_abi: 1,
+        format: f.name.endsWith('wasip2.wasm') ? 'wasip2' : 'wasip1',
+        source: 'operator',
+      },
+    });
+    setBusy(false);
+    if (!ok) setError(errorMessage(e, 'Could not adopt the loop.'));
+    else {
+      setOutcome(ok.message);
+      await load();
+    }
+  };
+
+  const rollback = async () => {
+    if (!(await ask({ title: 'Roll back the loop?', message: 'The agent returns to its previous loop at once.', confirm: 'Roll back', danger: true }))) return;
+    setBusy(true);
+    setError(null);
+    setOutcome(null);
+    const { data: ok, error: e } = await api.POST('/agents/{id}/loop/rollback', { params: { path: { id: agent.id } } });
+    setBusy(false);
+    if (!ok) setError(errorMessage(e, 'Could not roll back.'));
+    else {
+      setOutcome(ok.message);
+      await load();
+    }
+  };
+
+  return (
+    <section class={detail.section} aria-label="Loop">
+      <h3>Loop</h3>
+      <p class="muted">
+        The agent’s runtime is its own state: a content-addressed blob in its database, with provenance and declared
+        capabilities. It travels with an export, and a changed loop runs under probation first.
+      </p>
+      {outcome && (
+        <p class="muted" role="status">
+          {outcome}
+        </p>
+      )}
+      {error && <p class="error">{error}</p>}
+      {loop ? (
+        <table>
+          <tbody>
+            <tr>
+              <th scope="row">Blob</th>
+              <td>
+                <code title={loop.sha256}>{loop.sha256.slice(0, 16)}…</code> · {bytes(loop.size)} · {loop.format}
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Provenance</th>
+              <td>
+                {loop.source}
+                {loop.toolchain && <span class="muted"> · {loop.toolchain}</span>}
+                {loop.author && <span class="muted"> · by {loop.author}</span>}
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Host ABI</th>
+              <td>v{loop.host_abi}</td>
+            </tr>
+            <tr>
+              <th scope="row">Declared capabilities</th>
+              <td>{loop.capabilities.length > 0 ? loop.capabilities.map((c) => <code key={c}>{c}</code>) : <span class="muted">none</span>}</td>
+            </tr>
+            <tr>
+              <th scope="row">Status</th>
+              <td>
+                {loop.status === 'probation' ? 'on probation — the first run decides' : 'active'}
+                {loop.rollback_to && (
+                  <>
+                    {' '}
+                    <button type="button" class="buttonSecondary buttonCompact" disabled={busy} onClick={() => void rollback()}>
+                      Roll back
+                    </button>
+                  </>
+                )}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      ) : (
+        !none && <Loading />
+      )}
+      {none && (
+        <p class="muted">
+          This agent holds no loop: the daemon’s bundled runtime applies. A build without a bundled module provisions
+          none.
+        </p>
+      )}
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".wasm"
+        hidden
+        onChange={(e) => {
+          void adopt((e.target as HTMLInputElement).files);
+          (e.target as HTMLInputElement).value = '';
+        }}
+      />
+      <div class={detail.actions}>
+        <button type="button" class="buttonSecondary buttonCompact" disabled={busy} onClick={() => fileInput.current?.click()} title="Adopt a loop blob (base64 wasm); probation first">
+          <Icon name="upload" size={16} /> Adopt a loop
+        </button>
+      </div>
+      <p class="muted">Editing loop source in the Builder (templated, generated) arrives with the JS toolchain.</p>
+    </section>
   );
 }
 

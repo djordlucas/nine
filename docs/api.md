@@ -302,6 +302,20 @@ confer on, an approval changes nothing about what a tool can do. `approve` and `
 take a request id; `revoke` takes a grant id. A bad action, an already-settled request
 and an unrevocable grant are all `400`.
 
+`GET /agents/{id}/loop` returns the agent's current loop runtime (adr/agent-db-consolidation.md §2):
+the content-addressed blob's provenance, its declared capabilities, the host ABI it was built
+against, and its adoption state. The bytes stay in the agent's database — the loop travels with
+an export and never runs from anywhere else.
+
+`PUT /agents/{id}/loop` adopts a new loop: `{"blob_base64", "host_abi", ("format",
+"capabilities", "source", "author", "origin_hash", "toolchain")}`. The daemon hashes the content
+itself and refuses a host-ABI mismatch outright — never a silent adaptation. The adoption enters
+probation: the previous loop becomes the rollback target, and the agent's first run decides — a
+pass promotes the loop, a failure rolls back and the operator is told.
+
+`POST /agents/{id}/loop/rollback` is the explicit form of that floor. Both refusal shapes are
+`400`; an unknown agent is `404`. The Builder's loop view is this surface.
+
 `POST /agents/{id}/grants` takes `{"action": "grant"|"deny"|"revoke"}` — the operator's
 per-agent workspace decision (adr/agent-db-consolidation.md §2d), the same action
 `nine grants workspace` applies. Grants are registry state: the decision takes effect

@@ -21,6 +21,7 @@ import type { SQLReader } from "../agent/register_sql.js";
 import type { Store as MemoryStore } from "../memory/db.js";
 import { DefaultAgentID, type AgentStores } from "../memory/agent_stores.js";
 import { migrateToAgentStores } from "../memory/migrate_agents.js";
+import path from "node:path";
 import { installEventSeqAllocator } from "../memory/events.js";
 import type { SessionEvent } from "../memory/events.js";
 import { newID } from "../memory/workflows.js";
@@ -53,6 +54,7 @@ import { migrateSkillsToAgentStores } from "./skills_agent_migration.js";
 import { migrateBoardsToAgentStores } from "./board_agent_migration.js";
 import { migrateProcessesToAgentStores } from "./processes_agent_migration.js";
 import { migrateJournalToAgentStores } from "./journal_agent_migration.js";
+import { provisionStockLoops } from "./loop_blob.js";
 import { migrateWorkspaceBaselines, workspaceAccessFor } from "./agent_workspace.js";
 import { migrateAgentVersionsToAgentStores, reconcileAgentIdentities } from "./agent_identity.js";
 import { newStandingRunner, type StandingRunner } from "./standing_tools.js";
@@ -392,6 +394,11 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
     workerMaxMemoryMB: c.workerMaxMemoryMB,
     wasmRunnerBin: c.wasmRunnerBin,
     wasmAgentModule: c.wasmAgentModule,
+    // The loop cache lives under the daemon's data dir (§2): a session's
+    // agent loop blob is extracted there before the wasm runner executes it.
+    // Empty on the single-store layout and in-memory tests: the configured
+    // module applies to everyone.
+    loopCacheDir: c.agentStores !== null ? path.join(path.dirname(c.store.path()), "loop-cache") : "",
   });
 
   // The daemon resolves each session's role from its plan profile and passes it
@@ -578,6 +585,15 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
       await migrateJournalToAgentStores(c.agentStores);
     } catch (err) {
       log.warn("migrate journal to agent stores failed", "err", err);
+    }
+    // Every recognized agent is provisioned with the daemon's stock loop
+    // blob, once (§2): provenance "daemon build", active, the rollback floor
+    // for every later adoption. A build with no agent module provisions
+    // nothing and the run-time default keeps applying.
+    try {
+      await provisionStockLoops(c.agentStores, c.wasmAgentModule);
+    } catch (err) {
+      log.warn("provision stock loops failed", "err", err);
     }
     // Pre-existing recognized agents get the workspace baseline (§4: shared
     // by default); imports keep nothing until the operator grants (§8).

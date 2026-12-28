@@ -880,6 +880,33 @@ export function initSchema(d: db): void {
     // session_index is the registry-side map from a session (conversation)
     // to the agent whose database holds its rows (adr/agents-concept.md
     // A4/Q31): the roster and fan-out reads resolve through it.
+    // loop_blobs are this agent's loop runtimes (adr/agent-db-consolidation.md
+    // §2): content-addressed wasm modules with their provenance, capability
+    // declarations and the host ABI they were built against. The blob travels
+    // with the database, so it travels with an export.
+    `CREATE TABLE IF NOT EXISTS loop_blobs (
+			sha256      TEXT PRIMARY KEY,
+			size        INTEGER NOT NULL,
+			format      TEXT NOT NULL DEFAULT 'wasip1',
+			host_abi    INTEGER NOT NULL DEFAULT 1,
+			capabilities TEXT NOT NULL DEFAULT '[]',
+			source      TEXT NOT NULL DEFAULT 'operator',
+			author      TEXT NOT NULL DEFAULT '',
+			origin_hash TEXT NOT NULL DEFAULT '',
+			toolchain   TEXT NOT NULL DEFAULT '',
+			created_at  TEXT NOT NULL DEFAULT ${nowExpr},
+			blob        BLOB NOT NULL
+		)`,
+    // loop_current points at the agent's active loop and its adoption state
+    // (§2): a new or adopted loop runs under probation first, and a failed
+    // probation rolls the agent back to rollback_to.
+    `CREATE TABLE IF NOT EXISTS loop_current (
+			id          INTEGER PRIMARY KEY CHECK (id = 1),
+			sha256      TEXT NOT NULL,
+			status      TEXT NOT NULL DEFAULT 'probation',
+			rollback_to TEXT NOT NULL DEFAULT '',
+			updated_at  TEXT NOT NULL DEFAULT ${nowExpr}
+		)`,
     `CREATE TABLE IF NOT EXISTS session_index (
 			id         TEXT PRIMARY KEY,
 			agent_id   TEXT NOT NULL DEFAULT '',

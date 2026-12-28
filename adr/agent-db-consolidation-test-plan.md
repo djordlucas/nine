@@ -4,8 +4,8 @@
 `adr/agent-db-consolidation.md` (the design under test) · **Covers:** the
 phased implementation of that design — phase 1 (skills agent-scoped, §3),
 phase 2 (the agent database as the unit: export/import, identity, version
-history, §1/§7a/§8), phase 3 (boards agent-owned, §6) — and the phases still
-ahead (loop blobs, the JS toolchain).
+history, §1/§7a/§8), phase 3 (boards agent-owned, §6) — and the phase still
+ahead (the JS toolchain).
 
 This plan verifies, on real hardware with real data, that each phase behaves
 as the design specifies. Sections T1–T3 cover merged or in-flight phases; T4+
@@ -136,16 +136,29 @@ The wire surface is `nine grants workspace grant|deny|revoke <agent-id>` (or
 | 6.3 | The `shell` builtin under its tool grant | Unchanged |
 | 6.4 | Plugin install/reload/health surfaces | Gone or refuse cleanly: `nine plugins` is list-only, `plugins reload`/`plugin install` CLI cases print a removal notice, and the `/tools/plugins/reload` and `/tools/plugin/install` HTTP endpoints are gone |
 
-## T7 — Loop blobs in the agent database (§2*, last)
+## T7 — Loop blobs in the agent database (§2, phase 9)
+
+The loop runtime is agent state: a content-addressed wasm blob in the agent's own
+database, extracted to a daemon-managed cache (hash re-verified on every
+extraction), refused on a host-ABI mismatch, adopted under probation with the
+previous loop as the rollback floor. The surface is `agent_loop_get` /
+`agent_loop_adopt` / `agent_loop_rollback` on the wire, `GET/PUT
+/agents/{id}/loop` and `POST /agents/{id}/loop/rollback` over REST, and the
+Builder's loop view. A sub-agent runs under its parent agent's loop (§6b).
 
 | # | Test | Expected |
 |---|------|----------|
-| 7.1 | A new agent gets the stock loop blob | Runs normally; provenance "daemon build" |
-| 7.2 | Modify a loop (templated path) | Probation first; a failing loop rolls back automatically; the rollback is an observation the model sees |
-| 7.3 | A loop declaring capabilities the agent does not hold | Refuses to run without operator approval |
-| 7.4 | Host-ABI mismatch (simulate a daemon upgrade) | Hard error naming the mismatch; no silent adaptation |
-| 7.5 | Share a custom loop agent-to-agent | Receiver gates it behind import-style review; provenance (author, source hash, Javy version) travels |
-| 7.6 | Long-run soak (the design's own gate for the JS toolchain) | A multi-hour live-mode run holds memory flat — QuickJS reference counting leaks cycles if it fails |
+| 7.1 | A new agent on a build with a bundled module | Provisioned with the stock blob, active, provenance "daemon build"; a build without one provisions nothing and the run-time default applies |
+| 7.2 | Adopt a loop (Builder or REST) | Probation first; a passing first run promotes it, a failing one rolls the agent back and the operator feed says so; the previous loop is retained |
+| 7.3 | A loop declaring capabilities the agent does not hold | The declarations are shown at adoption — the operator's review; they are a declaration, never a grant |
+| 7.4 | Host-ABI mismatch (adopt with a foreign `host_abi`, or simulate a daemon upgrade) | Refused at adoption and a hard error at run time, naming both versions; no silent adaptation |
+| 7.5 | Export an agent with a custom loop, import elsewhere | The blob travels inside `agent.db` — nothing executes on import; it surfaces with its provenance when the import is approved |
+| 7.6 | Corrupt a blob in an agent database | The hash verification on extraction refuses it, naming the blob |
+| 7.7 | Long-run soak (the design's own gate for the JS toolchain, phase 10) | A multi-hour live-mode run holds memory flat — QuickJS reference counting leaks cycles if it fails |
+
+The loop-language half of §2 — the JS host-interface SDK, the Javy toolset MCP
+server, model-facing loop authoring, the Builder's templated/generated paths,
+and the `[[process]]` config shrink of §2b — is phase 10.
 
 ## T8 — The journal splits by origin (§6a, phase 7)
 

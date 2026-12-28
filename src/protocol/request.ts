@@ -12,7 +12,7 @@ import {
   TypeBoardCreate, TypeBoardUpdate, TypeBoardDelete,
   TypeAgentList, TypeAgentGet, TypeAgentCreate, TypeAgentUpdate,
   TypeAgentDelete, TypeAgentRun, TypeAgentExport, TypeAgentImport,
-  TypeAgentApprove, TypeAgentWorkerRegister, TypeWorkerEvent, TypeWorkerResult,
+  TypeAgentApprove, TypeAgentLoopGet, TypeAgentLoopAdopt, TypeAgentLoopRollback, TypeAgentWorkerRegister, TypeWorkerEvent, TypeWorkerResult,
   TypeWorkerToken, TypeWorkerTokenValidate, TypeWorkerAsk, TypeIndexTurn,
   TypeSupervisorEvent, TypeRolesList, TypeToolCall, TypeToolDelete,
   TypeWasmTools, TypeToolVersions, TypeToolRestore, TypeWorkflowStop,
@@ -63,6 +63,9 @@ export interface AgentRunReq extends Request { id: string; interactive: boolean 
 export interface AgentExportReq extends Request { id: string }
 export interface AgentImportReq extends Request { bundle: unknown }
 export interface AgentApproveReq extends Request { id: string }
+export interface AgentLoopGetReq extends Request { id: string }
+export interface AgentLoopAdoptReq extends Request { id: string; blob: unknown }
+export interface AgentLoopRollbackReq extends Request { id: string }
 export interface AgentWorkerRegisterReq extends Request { agentID: string; role: string; parentID: string; pid: number }
 export interface WorkerEventReq extends Request { event: unknown }
 export interface WorkerResultReq extends Request { agentID: string; taskID: string; result: string; status: string }
@@ -175,6 +178,12 @@ export function decodeRequest(m: Msg): Request {
       return req<AgentImportReq>(m.type, { bundle: m.text ? JSON.parse(m.text) : undefined });
     case TypeAgentApprove:
       return req<AgentApproveReq>(m.type, { id: m.id ?? "" });
+    case TypeAgentLoopGet:
+      return req<AgentLoopGetReq>(m.type, { id: m.id ?? "" });
+    case TypeAgentLoopAdopt:
+      return req<AgentLoopAdoptReq>(m.type, { id: m.id ?? "", blob: m.text ? JSON.parse(m.text) : undefined });
+    case TypeAgentLoopRollback:
+      return req<AgentLoopRollbackReq>(m.type, { id: m.id ?? "" });
     case TypeAgentWorkerRegister:
       return req<AgentWorkerRegisterReq>(m.type, { agentID: m.agent_id ?? "", role: m.role ?? "", parentID: m.parent_id ?? "", pid: m.pid ?? 0 });
     case TypeWorkerEvent:

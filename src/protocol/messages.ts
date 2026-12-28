@@ -17,6 +17,7 @@ import {
   TypeBoardUpdate, TypeBoardDelete, TypeRolesList, TypeAgentList,
   TypeAgentGet, TypeAgentCreate, TypeAgentUpdate, TypeAgentDelete,
   TypeAgentRun, TypeAgentExport, TypeAgentImport, TypeAgentApprove,
+  TypeAgentLoopGet, TypeAgentLoopAdopt, TypeAgentLoopRollback,
   TypeAgentWorkerRegister, TypeWorkerEvent, TypeWorkerResult,
   TypeWorkerToken, TypeWorkerTokenValidate, TypeWorkerAsk, TypeIndexTurn,
   TypeSupervisorEvent, TypeWasmTools, TypeConversationID, TypeOK,
@@ -149,6 +150,18 @@ export function newAgentExportMsg(id: string): Msg {
 }
 export function newAgentApproveMsg(id: string): Msg {
   return { type: TypeAgentApprove, id };
+}
+
+// Agent loop blobs (adr/agent-db-consolidation.md §2): the blob rides the
+// adopt message as base64 in text; get and rollback address the agent by id.
+export function newAgentLoopGetMsg(id: string): Msg {
+  return { type: TypeAgentLoopGet, id };
+}
+export function newAgentLoopAdoptMsg(id: string, blob: string): Msg {
+  return { type: TypeAgentLoopAdopt, id, text: blob };
+}
+export function newAgentLoopRollbackMsg(id: string): Msg {
+  return { type: TypeAgentLoopRollback, id };
 }
 
 export function newAgentWorkerRegisterMsg(agentID: string, role: string, parentID: string, pid: number): Msg {

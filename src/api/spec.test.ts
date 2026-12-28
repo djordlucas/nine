@@ -54,8 +54,8 @@ describe("document / router agreement", () => {
       }
     }
     // 97 + 5 wasm-tools verbs (adr/wasm-agent-tools.md §6) + the agent grants
-    // action (adr/agent-db-consolidation.md §2d); update deliberately.
-    expect(declared).toBe(101);
+    // action (§2d) and the three loop verbs (§2); update deliberately.
+    expect(declared).toBe(104);
   });
 
   it("loads as a valid document", () => {

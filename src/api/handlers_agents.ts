@@ -29,6 +29,9 @@ declare module "./server.js" {
     exportAgent(ctx: AbortSignal | undefined, request: apigen.ExportAgentRequestObject): Promise<apigen.ExportAgentResponseObject>;
     approveAgent(ctx: AbortSignal | undefined, request: apigen.ApproveAgentRequestObject): Promise<apigen.ApproveAgentResponseObject>;
     agentGrants(ctx: AbortSignal | undefined, request: apigen.AgentGrantsRequestObject): Promise<apigen.AgentGrantsResponseObject>;
+    getAgentLoop(ctx: AbortSignal | undefined, request: apigen.GetAgentLoopRequestObject): Promise<apigen.GetAgentLoopResponseObject>;
+    adoptAgentLoop(ctx: AbortSignal | undefined, request: apigen.AdoptAgentLoopRequestObject): Promise<apigen.AdoptAgentLoopResponseObject>;
+    rollbackAgentLoop(ctx: AbortSignal | undefined, request: apigen.RollbackAgentLoopRequestObject): Promise<apigen.RollbackAgentLoopResponseObject>;
     runAgent(ctx: AbortSignal | undefined, request: apigen.RunAgentRequestObject): Promise<apigen.RunAgentResponseObject>;
   }
 }
@@ -329,6 +332,80 @@ patchClass(() => Server, "agentGrants", async function (this: Server,
     const message = await cl.decideCapabilityAgent(request.id, request.body.action);
     return { message }; // 200
   } catch (err) {
+    return errorBody("invalid_request", (err as Error).message, null); // 400
+  } finally {
+    cl.close();
+  }
+});
+
+// The loop verbs (adr/agent-db-consolidation.md §2): read the agent's loop
+// description, adopt a blob (probation first), roll back. Over the wire like
+// every agent verb; the daemon owns validation and its refusal text maps 400.
+patchClass(() => Server, "getAgentLoop", async function (this: Server,
+  _ctx: AbortSignal | undefined,
+  request: apigen.GetAgentLoopRequestObject,
+): Promise<apigen.GetAgentLoopResponseObject> {
+  let cl: protocol.Client;
+  try {
+    cl = await this.getDaemonClient();
+  } catch (err) {
+    return errorBody("service_unavailable", (err as Error).message, null); // 503
+  }
+  try {
+    return (await cl.agentLoopGet(request.id)) as apigen.AgentLoop; // 200
+  } catch (err) {
+    if (errNotFound(err)) {
+      return errorBody("not_found", (err as Error).message, { id: request.id }); // 404
+    }
+    return errorBody("invalid_request", (err as Error).message, null); // 400
+  } finally {
+    cl.close();
+  }
+});
+
+patchClass(() => Server, "adoptAgentLoop", async function (this: Server,
+  _ctx: AbortSignal | undefined,
+  request: apigen.AdoptAgentLoopRequestObject,
+): Promise<apigen.AdoptAgentLoopResponseObject> {
+  if (request.body == null) {
+    return errorBody("invalid_request", "request body is required", null); // 400
+  }
+  let cl: protocol.Client;
+  try {
+    cl = await this.getDaemonClient();
+  } catch (err) {
+    return errorBody("service_unavailable", (err as Error).message, null); // 503
+  }
+  try {
+    const message = await cl.agentLoopAdopt(request.id, request.body);
+    return { message }; // 200
+  } catch (err) {
+    if (errNotFound(err)) {
+      return errorBody("not_found", (err as Error).message, { id: request.id }); // 404
+    }
+    return errorBody("invalid_request", (err as Error).message, null); // 400
+  } finally {
+    cl.close();
+  }
+});
+
+patchClass(() => Server, "rollbackAgentLoop", async function (this: Server,
+  _ctx: AbortSignal | undefined,
+  request: apigen.RollbackAgentLoopRequestObject,
+): Promise<apigen.RollbackAgentLoopResponseObject> {
+  let cl: protocol.Client;
+  try {
+    cl = await this.getDaemonClient();
+  } catch (err) {
+    return errorBody("service_unavailable", (err as Error).message, null); // 503
+  }
+  try {
+    const message = await cl.agentLoopRollback(request.id);
+    return { message }; // 200
+  } catch (err) {
+    if (errNotFound(err)) {
+      return errorBody("not_found", (err as Error).message, { id: request.id }); // 404
+    }
     return errorBody("invalid_request", (err as Error).message, null); // 400
   } finally {
     cl.close();

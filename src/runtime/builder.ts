@@ -238,6 +238,11 @@ export interface AgentBuilderConfig {
   // module bytes; empty means next to the nine binary.
   wasmRunnerBin: string;
   wasmAgentModule: string;
+  // loopCacheDir is the daemon-managed, content-addressed cache a session's
+  // agent loop blob is extracted into before the wasm runner executes it
+  // (adr/agent-db-consolidation.md §2); unset disables the per-agent loop
+  // resolution and the daemon's configured module applies to everyone.
+  loopCacheDir?: string;
   // workerMaxMemoryMB is [agents].max_memory_mb: the linear-memory cap for
   // each wasm worker instance in the wasm-runner. 0 sets no cap.
   workerMaxMemoryMB: number;

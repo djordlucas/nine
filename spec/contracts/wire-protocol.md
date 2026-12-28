@@ -125,6 +125,9 @@ Msg {
 | `agent_export` | `id` = agent id (**required**) | export the agent as a bundle tar: an `agent.json` manifest plus the agent's own database as `agent.db`, snapshotted through the online backup (`VACUUM INTO`) with its sha256 and size recorded in the manifest |
 | `agent_import` | `text` = JSON `AgentImportRequest { tar_base64 }` (**required**) | import a bundle; the manifest and the `agent.db` blob are validated against the recorded hash and size (§8 of adr/agent-db-consolidation.md), the whole database is loaded as the staged agent's file — nothing in it executes — and the agent is journaled, runnable only after `agent_approve` |
 | `agent_approve` | `id` = agent id (**required**) | approve a staged agent (staged → active), journaled; for an imported database this adopts it: the roster ID is written into the file and its history and sessions are re-keyed to it (§7a) |
+| `agent_loop_get` | `id` = agent id (**required**) | the agent's current loop (§2 of adr/agent-db-consolidation.md): the content-addressed blob's provenance, capability declarations, host ABI and adoption state; the bytes stay in the agent's database |
+| `agent_loop_adopt` | `id` = agent id, `text` = JSON `{ blob_base64, host_abi, (format, capabilities, source, author, origin_hash, toolchain) }` (both **required**) | record a new loop and enter probation: the daemon hashes the content itself, refuses a host-ABI mismatch outright, and the previous loop becomes the rollback target; the first run settles probation (pass promotes, failure rolls back) |
+| `agent_loop_rollback` | `id` = agent id (**required**) | roll the agent back to the loop its adoption displaced; refused when there is none |
 | `agent_worker_register` | `agent_id`, `pid` (both **required**), (`role`, `parent_id`) | an `nine agent-worker` child process announces itself on the daemon socket; the connection is bound to `agent_id`, the pid recorded for the boot sweep, and a per-child role-scoped dispatcher built; re-registering an agent id rebinds it cleanly (the previous connection loses the binding); `parent_id` (the spawning session) owns any approval gates the child raises (adr/agent-processes.md) |
 | `worker_event` | `event` = JSON `Msg` (**required**) | append one progress/journal event from an agent-worker child; `agent_id` is forced from the connection binding, never taken from the payload |
 | `worker_result` | `id` = board task id (**required**), `text` = result, `status` = `done` \| `failed` \| `timed_out` | an agent-worker child's final answer; the daemon completes the board task and notifies the spawner |
@@ -192,6 +195,8 @@ uses it for `nine workflow fail` when the daemon is up and for diagnostics.
 | `agent_export` | `text` = JSON `AgentExportResult` | `{ filename, tar_base64 }`: the bundle tar, base64 |
 | `agent_import` | `text` = JSON `Agent` | the imported agent, staged (or `error` on a bad bundle / unknown role) |
 | `agent_approve` | `text` = JSON `Agent` | the approved agent, active (or `error` "… not found") |
+| `agent_loop_get` | `text` = JSON `AgentLoop` | `{ sha256, size, format, host_abi, capabilities, source, author, origin_hash, toolchain, created_at, status, rollback_to }` (or `error` "… holds no loop") |
+| `agent_loop_adopt` / `agent_loop_rollback` | `text` = plain outcome | what the action did, and the probation rule for an adoption |
 | `worker_task` | `agent_id`, `id` = board task id, `system` = assembled system prompt, `text` = task, `role` | one run delivered to a registered agent-worker child (adr/agent-processes.md); register/event/result are answered with `ok` |
 | `worker_answer` | `answer`, (`request_id`) | resolves a `worker_answer`'s ask: the human's answer text |
 

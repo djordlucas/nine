@@ -9,7 +9,7 @@ import { Readable, Writable } from "node:stream";
 import {
   Msg, MsgType, ProgressEvent, AttachResult, StatusInfo, SessionInfo,
   ProcessInfo, ToolVersionsInfo, ToolSummary, PluginStatus,
-  SandboxedToolStatus, CapabilityState, BoardTask, Agent, AgentDefinition,
+  SandboxedToolStatus, CapabilityState, BoardTask, Agent, AgentLoop, AgentDefinition,
   AgentRunResult, AgentExportResult, SkillInfo, SkillDetail, BackupResult,
   WorkspaceArgs, DatabaseArgs, MemoryEntry, MemoryValue, GoalCreateResult,
   GoalDeleteResult, JournalEvent, PendingQuestion, RoleInfo, SelfModelEntry,
@@ -31,6 +31,7 @@ import {
   TypeBoardCreate, TypeBoardUpdate, TypeBoardDelete, TypeAgentList,
   TypeAgentGet, TypeAgentCreate, TypeAgentUpdate, TypeAgentDelete,
   TypeAgentRun, TypeAgentExport, TypeAgentImport, TypeAgentApprove,
+  TypeAgentLoopGet, TypeAgentLoopAdopt, TypeAgentLoopRollback,
   TypeRolesList, TypeSetPlanMode, TypeWorkerAnswer, StatusQueued,
   StatusTurnFailed, StatusJournalReset, BackupWorkspace, MaxLineBytes,
   TurnOutcome,
@@ -45,6 +46,7 @@ import {
   newBoardDeleteMsg, newAgentListMsg, newAgentGetMsg,
   newAgentCreateMsg, newAgentUpdateMsg, newAgentDeleteMsg, newAgentRunMsg,
   newAgentExportMsg, newAgentImportMsg, newAgentApproveMsg,
+  newAgentLoopGetMsg, newAgentLoopAdoptMsg, newAgentLoopRollbackMsg,
   newAgentWorkerRegisterMsg, newWorkerEventMsg, newWorkerResultMsg,
   newWorkerTokenMsg, newWorkerTokenValidateMsg, newWorkerAskMsg,
   newIndexTurnMsg, newSupervisorEventMsg, newRolesListMsg, newToolCallMsg,
@@ -968,6 +970,32 @@ export class Client {
     const reply = await this.recv();
     await expectReply(reply, TypeAgentApprove);
     return JSON.parse(reply.text ?? "null") as Agent;
+  }
+
+  /** AgentLoopGet returns the agent's current loop: the blob's provenance,
+   * capability declarations, host ABI, and its adoption state (§2). */
+  async agentLoopGet(id: string): Promise<AgentLoop> {
+    await this.send(newAgentLoopGetMsg(id));
+    const reply = await this.recv();
+    await expectReply(reply, TypeAgentLoopGet);
+    return JSON.parse(reply.text ?? "null") as AgentLoop;
+  }
+
+  /** AgentLoopAdopt records a new loop for the agent and enters probation:
+   * blob is the adoption request as JSON (base64 module plus provenance). */
+  async agentLoopAdopt(id: string, blob: unknown): Promise<string> {
+    await this.send(newAgentLoopAdoptMsg(id, JSON.stringify(blob)));
+    const reply = await this.recv();
+    await expectReply(reply, TypeAgentLoopAdopt);
+    return reply.text ?? "";
+  }
+
+  /** AgentLoopRollback rolls the agent back to its previous loop. */
+  async agentLoopRollback(id: string): Promise<string> {
+    await this.send(newAgentLoopRollbackMsg(id));
+    const reply = await this.recv();
+    await expectReply(reply, TypeAgentLoopRollback);
+    return reply.text ?? "";
   }
 
   /** RolesList returns the role registry. */
