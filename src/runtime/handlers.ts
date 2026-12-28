@@ -375,6 +375,33 @@ async function newConversationCore(d: Daemon, interactive: boolean, role: string
       log.warn("mark interactive failed", "id", id, "err", err);
     }
   }
+  // Persist the session index BEFORE building the worker when the
+  // conversation runs from a stored agent, and open the agent's store: the
+  // loop binds its memory store from the session index at build time
+  // (builder.agentMemory → router.storeFor), so an index written afterwards
+  // — or an agent store still closed — leaves the first build on the
+  // registry store, and the session's writes (skills, memory, journal) would
+  // land in nine.db instead of the agent's database (adr/agent-db-consolidation
+  // §3). With the per-agent layout (adr/agents-concept.md A4) the index also
+  // decides which agent db the conversation row lands in.
+  if (d.store != null && agentID !== "") {
+    const si = d.store as { sessionIndexSet?: (id: string, agentID: string, status: string) => unknown };
+    if (typeof si.sessionIndexSet === "function") {
+      try {
+        si.sessionIndexSet(id, agentID, "");
+      } catch (err) {
+        log.warn("persist session index failed", "id", id, "err", err);
+      }
+    }
+    const router = d.store as unknown as { openAgentStore?: (id: string) => Promise<unknown> };
+    if (typeof router.openAgentStore === "function") {
+      try {
+        await router.openAgentStore(agentID);
+      } catch (err) {
+        log.warn("open agent store failed", "id", id, "agent", agentID, "err", err);
+      }
+    }
+  }
   const r = await makeAgentWorkerFromAgent(d, id, null, interactive, role, agentID);
   d.sessions[id] = r;
   // Persist the row now: the session list reads the durable store, so without

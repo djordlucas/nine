@@ -120,6 +120,23 @@ export async function handleBoardCreate(
     );
     return;
   }
+  // §6: a post naming a conversation routes to that conversation's agent's
+  // board — the session index maps conversation → agent (the same index the
+  // loop's store resolution uses). An unnamed (operator) post lands on the
+  // default agent's board.
+  if (agentID === "" && postedBy !== "" && postedBy !== "operator") {
+    const si = store as unknown as { sessionIndexGet?: (id: string) => [string, boolean] };
+    if (typeof si.sessionIndexGet === "function") {
+      try {
+        const [owner, known] = si.sessionIndexGet(postedBy);
+        if (known && owner !== "") {
+          agentID = owner;
+        }
+      } catch {
+        // fall through to the default board
+      }
+    }
+  }
   let t: BoardTask;
   try {
     // §6: the operator posts to a named agent's board — the default agent's
