@@ -176,8 +176,8 @@ export class StandingRunner {
   // (adr/orchestrator-board.md §5 P3); null when the board is off.
   board: boardControl | null = null;
   // goalLookup reads one goal wherever its agent db holds it (Q31); null
-  // reads r.store. Processes are registry-scoped but goals are per-agent,
-  // so with the per-agent layout the runner must not read them from the
+  // reads r.store. Processes and their goals are both agent-owned (§1), so
+  // with the per-agent layout the runner must not read them from the
   // registry.
   goalLookup: ((id: string) => Goal | null) | null = null;
   // boardStoreFor resolves the board one session claims from: the database of

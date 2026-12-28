@@ -102,6 +102,9 @@ export async function startInternalAgent(
 
   // Reconcile pre-defined agents declared in nine.toml: seed a config-owned
   // goal + pursue shell for each, and bring existing ones' definitions in line
-  // with the file (docs/predefined-agents.md).
-  await reconcileStandingAgents(signal, store, daemon, cfg.process, cfg.processes.authoritative);
+  // with the file (docs/predefined-agents.md). Their goals and processes are
+  // agent-owned (§1): under the per-agent layout they seat in the default
+  // agent's database, so the reconcile runs through the store router.
+  const goalStore = (asm.storeRouter ?? store) as unknown as Store;
+  await reconcileStandingAgents(signal, goalStore, daemon, cfg.process, cfg.processes.authoritative);
 }
