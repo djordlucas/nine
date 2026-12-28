@@ -288,16 +288,26 @@ stopped is restarted this way, not with `/processes/{id}/start`. An unknown
 status is `400`, an unknown goal `404`.
 
 `GET /capabilities` returns the capability grants and requests recorded in the store —
-each grant with its `source`, one of `default`, `config` or `approved`, together with
+each grant with its `source`, one of `default`, `config` or `approved`, and its
+`agent_id` when it is a per-agent grant, together with
 every request the agent has made. This surface is historical: the sandbox that grants
 conferred was removed with the toolvm (adr/modular_nine.md §9.10), so `capability_request`
-records the request and then refuses it, and nothing derives grants any more.
+records the request and then refuses it, and nothing derives grants any more. The one
+grant that still governs reach is the per-agent workspace capability
+(adr/agent-db-consolidation.md §4/§7a).
 
 `POST /capabilities/{id}/decision` takes `{"action": "approve"|"deny"|"revoke"}`. The
 decision is recorded in the store and that is the whole effect — with no sandbox to
 confer on, an approval changes nothing about what a tool can do. `approve` and `deny`
 take a request id; `revoke` takes a grant id. A bad action, an already-settled request
 and an unrevocable grant are all `400`.
+
+`POST /agents/{id}/grants` takes `{"action": "grant"|"deny"|"revoke"}` — the operator's
+per-agent workspace decision (adr/agent-db-consolidation.md §2d), the same action
+`nine grants workspace` applies. Grants are registry state: the decision takes effect
+at the agent's next capability check with no restart, never travels with an export, and
+an imported agent holds none until granted here — the Builder's grants view is the
+review screen for imports, requests and creation alike. A bad action is `400`.
 
 ### LLM completion
 

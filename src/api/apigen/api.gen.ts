@@ -7,6 +7,8 @@
 export type Agent = any;
 export type AgentDefinition = any;
 export type AgentDefinitionContext = any;
+export type AgentGrantsRequestObject = any;
+export type AgentGrantsResponseObject = any;
 export type AgentRunResult = any;
 export type AgentStatus = any;
 export type ApproveAgentRequestObject = any;

@@ -5,7 +5,7 @@
 phased implementation of that design — phase 1 (skills agent-scoped, §3),
 phase 2 (the agent database as the unit: export/import, identity, version
 history, §1/§7a/§8), phase 3 (boards agent-owned, §6) — and the phases still
-ahead (loops, the Builder grants view, the JS toolchain).
+ahead (loop blobs, the JS toolchain).
 
 This plan verifies, on real hardware with real data, that each phase behaves
 as the design specifies. Sections T1–T3 cover merged or in-flight phases; T4+
@@ -163,6 +163,23 @@ subscribers, trace and replay — keeps one total order across files.
 | 8.4 | `nine trace <session>` / `nine replay` with the daemon down | Resolves the session's agent database and prints the full journal (the CLI opens the registry plus every agent db read-only) |
 | 8.5 | Boot on pre-§6a data | The migration moves the registry's legacy journal rows to their agents, keeps daemon rows in place, and primes the seq counter above the highest moved seq; a re-boot moves nothing again |
 | 8.6 | Operator notification, instance naming | Journaled in the registry (daemon events), still visible on the merged feed |
+
+## T9 — The Builder's grants view (§2d, phase 8)
+
+The per-agent grants surface in the Builder: held grants beside what the agent
+declares, pending requests one click from resolution, revoke effective at once,
+and the import review screen. The REST surface is `POST /agents/{id}/grants`
+with `{"action": "grant"|"deny"|"revoke"}` (the same action `nine grants
+workspace` applies); the request-based decision verb is unchanged.
+
+| # | Test | Expected |
+|---|------|----------|
+| 9.1 | The grants view on a native agent | Shows the workspace grant with its source (default baseline or approved) and reach; Grant/Deny/Revoke apply at once — no restart |
+| 9.2 | Revoke the operator's workspace grant | The agent falls back to the baseline (shared); revoke of a baseline row is refused |
+| 9.3 | A pending capability request from the agent | Queues in the view; Approve/Refuse settle it over the request-based decision verb |
+| 9.4 | Import an agent, open its grants view | No grants held; the view is the review screen — approve the import, then grant what is chosen |
+| 9.5 | Grant from the view, export the agent, import elsewhere | The new import starts with no grants — grants never travel (T5.5 through the UI) |
+| 9.6 | Declarations beside grants | The loop's declared capabilities appear beside the grants once loops exist (§2); until then the view shows held grants and requests only |
 
 ## Cross-cutting regressions (after every phase)
 

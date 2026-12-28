@@ -28,6 +28,7 @@ declare module "./server.js" {
     importAgent(ctx: AbortSignal | undefined, request: apigen.ImportAgentRequestObject): Promise<apigen.ImportAgentResponseObject>;
     exportAgent(ctx: AbortSignal | undefined, request: apigen.ExportAgentRequestObject): Promise<apigen.ExportAgentResponseObject>;
     approveAgent(ctx: AbortSignal | undefined, request: apigen.ApproveAgentRequestObject): Promise<apigen.ApproveAgentResponseObject>;
+    agentGrants(ctx: AbortSignal | undefined, request: apigen.AgentGrantsRequestObject): Promise<apigen.AgentGrantsResponseObject>;
     runAgent(ctx: AbortSignal | undefined, request: apigen.RunAgentRequestObject): Promise<apigen.RunAgentResponseObject>;
   }
 }
@@ -299,6 +300,36 @@ patchClass(() => Server, "approveAgent", async function (this: Server,
       return errorBody("not_found", (err as Error).message, { id: request.id }); // 404
     }
     return errorBody("server_error", (err as Error).message, null); // 500
+  } finally {
+    cl.close();
+  }
+});
+
+// agentGrants applies an operator's per-agent grant decision (§2d): the
+// workspace capability's grant/deny/revoke over grants_decide with an
+// agent_id. The daemon's refusal (an unknown action) is the caller's mistake,
+// so it is a 400 like the request-based decision verb's are.
+patchClass(() => Server, "agentGrants", async function (this: Server,
+  _ctx: AbortSignal | undefined,
+  request: apigen.AgentGrantsRequestObject,
+): Promise<apigen.AgentGrantsResponseObject> {
+  if (request.id === "") {
+    return errorBody("invalid_request", "missing id", null); // 400
+  }
+  if (request.body == null) {
+    return errorBody("invalid_request", "missing body", null); // 400
+  }
+  let cl: protocol.Client;
+  try {
+    cl = await this.getDaemonClient();
+  } catch (err) {
+    return errorBody("service_unavailable", (err as Error).message, null); // 503
+  }
+  try {
+    const message = await cl.decideCapabilityAgent(request.id, request.body.action);
+    return { message }; // 200
+  } catch (err) {
+    return errorBody("invalid_request", (err as Error).message, null); // 400
   } finally {
     cl.close();
   }

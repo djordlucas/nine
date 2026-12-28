@@ -10,6 +10,7 @@ import {
   TypeAgentList,
   TypeAgentRun,
   TypeAgentUpdate,
+  TypeGrantsDecide,
   type Msg,
 } from "../protocol/types.js";
 import { apiServerAt, doReq, errReply, scriptedDaemon, textReply } from "./helpers.test.js";
@@ -105,6 +106,11 @@ describe("agent CRUD endpoints", () => {
           return textReply(TypeAgentImport, agent);
         case TypeAgentApprove:
           return m.id === "agent_nope" ? missing(m) : textReply(TypeAgentApprove, agent);
+        case TypeGrantsDecide:
+          if (m.text === "teleport") {
+            return errReply('workspace action "teleport" is not "grant", "deny" or "revoke"');
+          }
+          return [newTextMsg(TypeGrantsDecide, `${m.text} workspace to ${m.agent_id}`)];
         default:
           return errReply(`unexpected ${m.type}`);
       }
@@ -158,5 +164,12 @@ describe("agent CRUD endpoints", () => {
     // approve
     expect((await doReq(base, "POST", "/api/v1/agents/agent_1/approve", "")).status).toBe(200);
     expect((await doReq(base, "POST", "/api/v1/agents/agent_nope/approve", "")).status).toBe(404);
+
+    // per-agent grant action (§2d): the workspace decision over the wire
+    const grants = await doReq(base, "POST", "/api/v1/agents/agent_1/grants", `{"action":"grant"}`);
+    expect(grants.status).toBe(200);
+    expect((grants.json() as { message: string }).message).toBe("grant workspace to agent_1");
+    expect((await doReq(base, "POST", "/api/v1/agents/agent_1/grants", `{"action":"teleport"}`)).status).toBe(400);
+    expect((await doReq(base, "POST", "/api/v1/agents/agent_1/grants", "")).status).toBe(400);
   });
 });
