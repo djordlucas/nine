@@ -47,6 +47,7 @@ import { registerAskHuman as registerAskHumanTool, AskHumanDef } from "../agent/
 import { registerMemoryTools } from "../agent/register_memory.js";
 import { registerShippedTools, ShippedDefs } from "../agent/register_shipped.js";
 import { registerSkillTools } from "../agent/register_skills.js";
+import { registerLoopTools } from "../agent/register_loop.js";
 import { registerDocTools } from "../agent/register_docs.js";
 import { registerQueuedTools } from "../agent/register_queued.js";
 import { registerJobTools, JobToolNames } from "../agent/register_jobs.js";
@@ -238,6 +239,11 @@ export interface AgentBuilderConfig {
   // module bytes; empty means next to the nine binary.
   wasmRunnerBin: string;
   wasmAgentModule: string;
+  // loopGrants is the §2 authoring rule's other half: whether a roster agent
+  // holds a capability — registry grants (§7a) resolved by the wiring, so the
+  // loop tools never read the registry themselves. Null leaves loop_get and
+  // loop_write unregistered.
+  loopGrants?: ((agentID: string, capability: string) => boolean) | null;
   // loopCacheDir is the daemon-managed, content-addressed cache a session's
   // agent loop blob is extracted into before the wasm runner executes it
   // (adr/agent-db-consolidation.md §2); unset disables the per-agent loop
@@ -1071,6 +1077,10 @@ export class AgentBuilder {
     // the operator's directory as well as the store, and list_files exists.
     d.setWorkspace(lc.workspace);
     registerSkillTools(d, lc.memory as Store, lc.embedder, skillAllow);
+    // The loop tools are agent state's (§2): the store is the session's agent
+    // database, so a loop_write lands in that agent's database, under the
+    // authoring rule.
+    registerLoopTools(d, lc.memory as Store, agentID, this.cfg.loopGrants ?? null);
     registerDocTools(d, lc.memory, lc.embedder);
     registerQueuedTools(d, lc.memory, () => agentID, onConsumed);
     // Over-cap tool results spill to the file store and come back by path, for
@@ -1380,6 +1390,7 @@ export const coreToolNames = [
   "memory_get", "memory_set", "memory_delete", "memory_list",
   "file_search_text", "list_files", "diff_file",
   "skill_list", "skill_read", "skill_write", "skill_modify",
+  "loop_get", "loop_write",
   "queued_messages_get", "queued_message_mark_consumed",
   "queued_messages_mark_all_consumed", "queued_messages_count",
   "queued_messages_unconsumed_count",

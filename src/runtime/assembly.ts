@@ -382,6 +382,15 @@ export async function assemble(c: AssemblyConfig): Promise<Assembly> {
     // while nobody is watching still reaches `nine notifications`.
     requestCapability: newCapabilityRequester(c.store, notifyUser),
     capabilities: newCapabilityService(c.store),
+    // The §2 authoring rule's held-capability lookup: registry grants (§7a)
+    // keyed by agent id, resolved here so the loop tools never touch the
+    // registry. Held means granted, and keyed to this agent or unscoped.
+    loopGrants: (agentID: string, capability: string): boolean => {
+      // A grant row is in force by existing (source: default | config |
+      // approved); it is held when keyed to this agent or unscoped.
+      const grants = c.store.capabilityGrantList() ?? [];
+      return grants.some((g) => g.capability === capability && (g.agent_id === "" || g.agent_id === agentID));
+    },
     sup: supervisor,
     taskTimeoutSeconds: c.taskTimeoutSeconds,
     hitl: c.hitl,

@@ -1108,6 +1108,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/{id}/loop/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Author the agent's loop from JavaScript source
+         * @description The loop language is JavaScript against the host-interface SDK (adr/agent-db-consolidation.md §2). The source is recorded in the agent's database — agent state, edited the way a skill is — and the daemon-side Javy toolchain compiles it: never client-side code execution, never an agent-run compiler. The blob is adopted into probation with the source's hash as provenance; this operator path is the review of the declarations.
+         */
+        put: operations["writeAgentLoop"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{id}/loop/rollback": {
         parameters: {
             query?: never;
@@ -2578,6 +2598,10 @@ export interface components {
             status: string;
             /** @description The previous loop a failed probation or an explicit rollback returns to. */
             rollback_to?: string;
+            /** @description The content address of the JS source the loop was authored from, when it was. */
+            source_sha256?: string;
+            /** @description The JS source the loop was authored from, when it was — the Builder edits it the way it edits a skill. */
+            source_text?: string;
         };
         /**
          * @description A loop blob to adopt, with its provenance (adr/agent-db-consolidation.md §2).
@@ -2599,6 +2623,17 @@ export interface components {
             origin_hash?: string;
             /** @description The toolchain record — a Javy version for a JS build. */
             toolchain?: string;
+        };
+        /**
+         * @description A loop's JavaScript source with its declarations (adr/agent-db-consolidation.md §2); compiled by the daemon-side Javy toolchain.
+         */
+        AgentLoopSourceRequest: {
+            /** @description The loop's JavaScript source, against the host-interface SDK. */
+            source: string;
+            /** @description The capabilities the loop declares — a declaration, never a grant. */
+            capabilities?: string[];
+            /** @description wasip1 or wasip2; wasip1 when omitted. */
+            format?: string;
         };
         /** @description What the loop action did. */
         AgentLoopResponse: {
@@ -7263,6 +7298,71 @@ export interface operations {
                 };
             };
             /** @description no earlier loop to roll back to */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description daemon unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    writeAgentLoop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description agent id, as the list shows it (agent_…) */
+                id: string;
+            };
+            cookie?: never;
+        };
+        readonly requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentLoopSourceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentLoopResponse"];
+                };
+            };
+            /** @description bad source, or the Javy toolchain is not configured */
             400: {
                 headers: {
                     [name: string]: unknown;

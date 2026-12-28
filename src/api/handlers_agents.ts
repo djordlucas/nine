@@ -32,6 +32,7 @@ declare module "./server.js" {
     getAgentLoop(ctx: AbortSignal | undefined, request: apigen.GetAgentLoopRequestObject): Promise<apigen.GetAgentLoopResponseObject>;
     adoptAgentLoop(ctx: AbortSignal | undefined, request: apigen.AdoptAgentLoopRequestObject): Promise<apigen.AdoptAgentLoopResponseObject>;
     rollbackAgentLoop(ctx: AbortSignal | undefined, request: apigen.RollbackAgentLoopRequestObject): Promise<apigen.RollbackAgentLoopResponseObject>;
+    writeAgentLoop(ctx: AbortSignal | undefined, request: apigen.WriteAgentLoopRequestObject): Promise<apigen.WriteAgentLoopResponseObject>;
     runAgent(ctx: AbortSignal | undefined, request: apigen.RunAgentRequestObject): Promise<apigen.RunAgentResponseObject>;
   }
 }
@@ -401,6 +402,35 @@ patchClass(() => Server, "rollbackAgentLoop", async function (this: Server,
   }
   try {
     const message = await cl.agentLoopRollback(request.id);
+    return { message }; // 200
+  } catch (err) {
+    if (errNotFound(err)) {
+      return errorBody("not_found", (err as Error).message, { id: request.id }); // 404
+    }
+    return errorBody("invalid_request", (err as Error).message, null); // 400
+  } finally {
+    cl.close();
+  }
+});
+
+// Loop authoring over REST (§2): JS source in, a compiled blob adopted into
+// probation out. The operator path is the review; the compile is the
+// daemon-side Javy toolchain.
+patchClass(() => Server, "writeAgentLoop", async function (this: Server,
+  _ctx: AbortSignal | undefined,
+  request: apigen.WriteAgentLoopRequestObject,
+): Promise<apigen.WriteAgentLoopResponseObject> {
+  if (request.body == null) {
+    return errorBody("invalid_request", "request body is required", null); // 400
+  }
+  let cl: protocol.Client;
+  try {
+    cl = await this.getDaemonClient();
+  } catch (err) {
+    return errorBody("service_unavailable", (err as Error).message, null); // 503
+  }
+  try {
+    const message = await cl.agentLoopWrite(request.id, request.body);
     return { message }; // 200
   } catch (err) {
     if (errNotFound(err)) {

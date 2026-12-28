@@ -42,7 +42,7 @@ a fake repository.
 
 ## R-MEM.2 — schema (exactly these tables)
 
-The reference database contains these **twenty-five** tables. An implementation **MUST**
+The reference database contains these **twenty-six** tables. An implementation **MUST**
 provide equivalent storage for each; it **MUST NOT** require additional operational
 tables to be agent-visible (R-MEM.4).
 
@@ -61,6 +61,7 @@ tables to be agent-visible (R-MEM.4).
 | `processes` | what runs between turns: definition, run state, triggers, who stopped it ([`processes.md`](processes.md)) | daemon-private |
 | `loop_blobs` | the agent's loop runtimes (adr/agent-db-consolidation.md §2): content-addressed wasm blobs with provenance, capability declarations and host ABI | daemon-private |
 | `loop_current` | which loop runs, its probation state, and the rollback target | daemon-private |
+| `loop_sources` | the JS sources loops were authored from (adr/agent-db-consolidation.md §2) | daemon-private |
 | `human_requests` | HITL question/answer state (see [`hitl.md`](hitl.md)) | daemon-private |
 | `interactive_sessions` | which sessions are HITL-eligible | daemon-private |
 | `session_events` | append-only execution journal (see [`event-journal.md`](event-journal.md)) | daemon-private |

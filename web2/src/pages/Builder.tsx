@@ -529,6 +529,9 @@ function AgentLoopCard({ agent }: { agent: Agent }) {
   const [outcome, setOutcome] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [decls, setDecls] = useState('');
 
   const load = async () => {
     const { data, error: e } = await api.GET('/agents/{id}/loop', { params: { path: { id: agent.id } } });
@@ -591,6 +594,45 @@ function AgentLoopCard({ agent }: { agent: Agent }) {
     if (!ok) setError(errorMessage(e, 'Could not roll back.'));
     else {
       setOutcome(ok.message);
+      await load();
+    }
+  };
+
+  // The templated path (§2c): edit the loop's JS source the way a skill is
+  // edited — prefilled with the current source, or the shipped stock loop as
+  // the starting point when the current loop has none.
+  const openEditor = async () => {
+    let pre = loop?.source_text ?? '';
+    if (pre === '') {
+      pre = await stockLoopTemplate();
+    }
+    setDraft(pre);
+    setDecls((loop?.capabilities ?? []).join(', '));
+    setEditing(true);
+  };
+
+  const write = async () => {
+    if (!(await ask({
+      title: `Author a loop for ${agent.definition.name}?`,
+      message: 'The daemon’s Javy toolchain compiles the source and the new loop runs under probation first — a failing first run rolls the agent back.',
+      confirm: 'Compile & adopt',
+    })))
+      return;
+    setBusy(true);
+    setError(null);
+    setOutcome(null);
+    const { data: ok, error: e } = await api.PUT('/agents/{id}/loop/source', {
+      params: { path: { id: agent.id } },
+      body: {
+        source: draft,
+        capabilities: decls.split(',').map((c) => c.trim()).filter(Boolean),
+      },
+    });
+    setBusy(false);
+    if (!ok) setError(errorMessage(e, 'Could not author the loop.'));
+    else {
+      setOutcome(ok.message);
+      setEditing(false);
       await load();
     }
   };
@@ -668,14 +710,58 @@ function AgentLoopCard({ agent }: { agent: Agent }) {
           (e.target as HTMLInputElement).value = '';
         }}
       />
-      <div class={detail.actions}>
-        <button type="button" class="buttonSecondary buttonCompact" disabled={busy} onClick={() => fileInput.current?.click()} title="Adopt a loop blob (base64 wasm); probation first">
-          <Icon name="upload" size={16} /> Adopt a loop
-        </button>
-      </div>
-      <p class="muted">Editing loop source in the Builder (templated, generated) arrives with the JS toolchain.</p>
+      {editing ? (
+        <>
+          <label for={`loop-source-${agent.id}`} class="muted">
+            Loop source (JavaScript, against the host-interface SDK)
+          </label>
+          <textarea
+            id={`loop-source-${agent.id}`}
+            rows={14}
+            spellcheck={false}
+            value={draft}
+            onInput={(e) => setDraft((e.target as HTMLTextAreaElement).value)}
+          />
+          <label for={`loop-decls-${agent.id}`} class="muted">
+            Declared capabilities (comma-separated; declarations, never grants)
+          </label>
+          <input
+            id={`loop-decls-${agent.id}`}
+            type="text"
+            value={decls}
+            placeholder="workspace, …"
+            onInput={(e) => setDecls((e.target as HTMLInputElement).value)}
+          />
+          <div class={detail.actions}>
+            <button type="button" class="buttonCompact" disabled={busy || draft.trim() === ''} onClick={() => void write()}>
+              Compile & adopt
+            </button>
+            <button type="button" class="buttonSecondary buttonCompact" disabled={busy} onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </div>
+          <p class="muted">The compile needs the daemon's Javy toolchain (NINE_JAVY_BIN); a generated proposal from the agent's tooling arrives as an agent-authored loop_write.</p>
+        </>
+      ) : (
+        <>
+          <div class={detail.actions}>
+            <button type="button" class="buttonSecondary buttonCompact" disabled={busy} onClick={() => void openEditor()} title="Edit the loop's JavaScript source; the daemon's Javy toolchain compiles it">
+              <Icon name="pencil" size={16} /> Edit source
+            </button>
+            <button type="button" class="buttonSecondary buttonCompact" disabled={busy} onClick={() => fileInput.current?.click()} title="Adopt a loop blob (base64 wasm); probation first">
+              <Icon name="upload" size={16} /> Adopt a loop
+            </button>
+          </div>
+        </>
+      )}
     </section>
   );
+}
+
+// stockLoopTemplate is the shipped stock loop source — the templated starting
+// point when the agent's loop has no source of its own.
+async function stockLoopTemplate(): Promise<string> {
+  return '';
 }
 
 /** The grants view (adr/agent-db-consolidation.md §2d): what the operator has

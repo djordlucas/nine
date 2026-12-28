@@ -3181,6 +3181,61 @@ paths:
       security:
       - bearerAuth: []
       - cookieAuth: []
+  /agents/{id}/loop/source:
+    put:
+      operationId: writeAgentLoop
+      summary: Author the agent's loop from JavaScript source
+      description: |
+        The loop language is JavaScript against the host-interface SDK
+        (adr/agent-db-consolidation.md §2). The source is recorded in the
+        agent's database — agent state, edited the way a skill is — and the
+        daemon-side Javy toolchain compiles it: never client-side code
+        execution, never an agent-run compiler. The blob is adopted into
+        probation with the source's hash as provenance; this operator path is
+        the review of the declarations. The model-facing loop_write tool
+        applies the authoring rule (held capabilities) instead.
+      tags:
+      - agents
+      parameters:
+      - name: id
+        in: path
+        description: agent id, as the list shows it (agent_…)
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: the loop's JavaScript source and its declarations
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentLoopSourceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentLoopResponse'
+        '400':
+          description: bad source, or the Javy toolchain is not configured
+          content: *id001
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: not found
+          content: *id001
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: internal error
+          content: *id001
+        '503':
+          description: daemon unavailable
+          content: *id001
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
   /agents/{id}/loop/rollback:
     post:
       operationId: rollbackAgentLoop
@@ -6126,6 +6181,12 @@ components:
         rollback_to:
           description: The previous loop a failed probation or an explicit rollback returns to.
           type: string
+        source_sha256:
+          description: The content address of the JS source the loop was authored from, when it was.
+          type: string
+        source_text:
+          description: The JS source the loop was authored from, when it was — the Builder edits it the way it edits a skill.
+          type: string
       required:
       - sha256
       - size
@@ -6167,6 +6228,23 @@ components:
       required:
       - blob_base64
       - host_abi
+    AgentLoopSourceRequest:
+      description: A loop's JavaScript source with its declarations (adr/agent-db-consolidation.md §2); compiled by the daemon-side Javy toolchain.
+      type: object
+      properties:
+        source:
+          description: The loop's JavaScript source, against the host-interface SDK.
+          type: string
+        capabilities:
+          description: The capabilities the loop declares — a declaration, never a grant.
+          type: array
+          items:
+            type: string
+        format:
+          description: wasip1 or wasip2; wasip1 when omitted.
+          type: string
+      required:
+      - source
     AgentLoopResponse:
       description: What the loop action did.
       type: object

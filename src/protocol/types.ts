@@ -80,6 +80,7 @@ export const TypeAgentApprove: MsgType = "agent_approve";
 export const TypeAgentLoopGet: MsgType = "agent_loop_get";
 export const TypeAgentLoopAdopt: MsgType = "agent_loop_adopt";
 export const TypeAgentLoopRollback: MsgType = "agent_loop_rollback";
+export const TypeAgentLoopWrite: MsgType = "agent_loop_write";
 
 // Agent-worker channel
 export const TypeAgentWorkerRegister: MsgType = "agent_worker_register";
@@ -187,6 +188,7 @@ export const ClientMsgTypes: MsgType[] = [
   TypeAgentList, TypeAgentGet, TypeAgentCreate, TypeAgentUpdate,
   TypeAgentDelete, TypeAgentRun, TypeAgentExport, TypeAgentImport,
   TypeAgentApprove, TypeAgentLoopGet, TypeAgentLoopAdopt, TypeAgentLoopRollback,
+  TypeAgentLoopWrite,
   TypeAgentWorkerRegister, TypeWorkerEvent,
   TypeWorkerResult, TypeWorkerToken, TypeWorkerTokenValidate, TypeWorkerAsk,
   TypeIndexTurn, TypeSupervisorEvent, TypeHumanInputAnswer,
@@ -335,6 +337,10 @@ export interface AgentLoop {
   created_at: string;
   status: string;
   rollback_to: string;
+  // The JS source a loop was authored from, when it was (§2): the Builder
+  // edits it the way it edits a skill. Empty for a blob adopted without one.
+  source_sha256: string;
+  source_text: string;
 }
 
 export interface Agent {

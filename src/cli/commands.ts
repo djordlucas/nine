@@ -201,6 +201,9 @@ export class CLI {
         if (args.length > 1 && args[1] === "export") {
           return this.mcpExport(cfg);
         }
+        if (args.length > 1 && args[1] === "javy") {
+          return this.mcpJavy();
+        }
         return new Error(mcpUsage);
       case "process":
       case "processes":
@@ -994,7 +997,7 @@ export function levenshtein(a: string, b: string): number {
 export const toolUsage = "usage: nine tool <validate|call> …";
 
 export const mcpUsage =
-  "usage: nine mcp export  — serve the daemon's tools as an MCP stdio server (`nine mcp serve <name>` is spawned by the daemon, not run by hand)";
+  "usage: nine mcp export  — serve the daemon's tools as an MCP stdio server (`nine mcp serve <name>` is spawned by the daemon, not run by hand)\nnine mcp javy  — serve the loop toolchain (Javy) as an MCP stdio server, for an [[mcp.server]]";
 
 export const processUsage =
   "usage: nine process [list | show <id> [-n N] | start <id> | stop <id> | send <id> <text>]";

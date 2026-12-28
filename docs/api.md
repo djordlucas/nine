@@ -313,6 +313,15 @@ itself and refuses a host-ABI mismatch outright — never a silent adaptation. T
 probation: the previous loop becomes the rollback target, and the agent's first run decides — a
 pass promotes the loop, a failure rolls back and the operator is told.
 
+`PUT /agents/{id}/loop/source` authors a loop from JavaScript — the loop
+language, against the host-interface SDK (see [loops.md](loops.md)):
+`{"source", ("capabilities", "format")}`. The source is recorded in the agent's
+database and the daemon-side Javy toolchain compiles it; the blob is adopted
+into probation with the source's hash as provenance. This operator path is the
+review of the declarations; the model-facing `loop_write` tool applies the §2
+authoring rule (held capabilities) instead. A missing toolchain
+(`NINE_JAVY_BIN`) is a `400` with the remedy in the message.
+
 `POST /agents/{id}/loop/rollback` is the explicit form of that floor. Both refusal shapes are
 `400`; an unknown agent is `404`. The Builder's loop view is this surface.
 

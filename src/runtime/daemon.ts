@@ -100,6 +100,7 @@ import {
   handleAgentLoopGet,
   handleAgentLoopAdopt,
   handleAgentLoopRollback,
+  handleAgentLoopWrite,
   handleAgentCreate,
   handleAgentDelete,
   handleAgentExport,
@@ -1012,6 +1013,11 @@ export class Daemon {
       case protocol.TypeAgentLoopRollback: {
         const r = req as protocol.AgentLoopRollbackReq;
         await this.handleAgentLoopRollback(enc, r.id);
+        return;
+      }
+      case protocol.TypeAgentLoopWrite: {
+        const r = req as protocol.AgentLoopWriteReq;
+        await this.handleAgentLoopWrite(enc, r.id, r.loop);
         return;
       }
 
