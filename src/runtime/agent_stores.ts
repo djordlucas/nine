@@ -4,6 +4,7 @@ import { DBEntry, type DBFile } from "../backup/backup.js";
 import { log } from "../util/logger.js";
 import { provisionNewAgentDatabase, recordAgentVersionBestEffort } from "./agent_identity.js";
 import { writeWorkspaceBaseline } from "./agent_workspace.js";
+import { provisionStockLoopForAgent } from "./loop_blob.js";
 import { AgentStores, DefaultAgentID, type SessionIndexEntry } from "../memory/agent_stores.js";
 import { AgentActive, type Agent as MemoryAgent, AgentPatch, AgentVersion } from "../memory/agents.js";
 import type { BoardTask, BoardTaskPatch } from "../memory/board.js";
@@ -638,6 +639,10 @@ export class agentStoreRouter {
     // import gets none (§8: the operator grants what they choose).
     if (a.status === AgentActive) {
       writeWorkspaceBaseline(this.mgr.registry(), a.id);
+      // §2: a new agent on a build with a bundled module gets the stock loop.
+      void provisionStockLoopForAgent(this.mgr, a.id).catch((err: unknown) => {
+        log.warn("provision stock loop", "agent", a.id, "err", err);
+      });
     }
     return a;
   }
@@ -646,6 +651,9 @@ export class agentStoreRouter {
     provisionNewAgentDatabase(this.mgr, a.id, a.version);
     if (a.status === AgentActive) {
       writeWorkspaceBaseline(this.mgr.registry(), a.id);
+      void provisionStockLoopForAgent(this.mgr, a.id).catch((err: unknown) => {
+        log.warn("provision stock loop", "agent", a.id, "err", err);
+      });
     }
     return a;
   }

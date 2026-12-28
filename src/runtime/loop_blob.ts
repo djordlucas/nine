@@ -61,42 +61,72 @@ export async function stockLoop(configuredPath: string): Promise<{ bytes: Uint8A
   return { bytes: b, format };
 }
 
+// stockLoopSource is the operator-configured module path the daemon was
+// assembled with; setStockLoopSource lets agent creation provision the same
+// stock blob the boot pass uses.
+let stockLoopSource = "";
+export function setStockLoopSource(configuredPath: string): void {
+  stockLoopSource = configuredPath;
+}
+
+// writeStockLoop records the stock blob as the agent's active loop, when it
+// holds none. Shared by the boot pass and agent creation.
+async function writeStockLoop(mgr: AgentStores, agentID: string, stock: { bytes: Uint8Array; format: string }): Promise<void> {
+  const st = await mgr.agentStore(agentID);
+  if (st.loopCurrentGet() !== null) {
+    return;
+  }
+  const hash = sha256Of(stock.bytes);
+  st.loopBlobPut({
+    sha256: hash,
+    size: stock.bytes.length,
+    format: stock.format,
+    host_abi: HostAbiVersion,
+    capabilities: "[]",
+    source: LoopSourceStock,
+    author: "",
+    origin_hash: "",
+    toolchain: "daemon build",
+    created_at: nowText(),
+    blob: stock.bytes,
+  });
+  st.loopCurrentSet(hash, LoopStatusActive, "");
+}
+
+// provisionStockLoopForAgent provisions one newly created agent with the
+// daemon's stock loop (§2: a new agent gets the stock blob with provenance
+// "daemon build" — the boot pass's once-per-registry flag must not leave
+// agents created after boot without it).
+export async function provisionStockLoopForAgent(mgr: AgentStores, agentID: string): Promise<void> {
+  const stock = await stockLoop(stockLoopSource);
+  if (stock === null) {
+    return;
+  }
+  await writeStockLoop(mgr, agentID, stock);
+}
+
 // provisionStockLoops records the daemon's stock runtime as every recognized
-// agent's loop, once per registry (§2: a new agent gets the stock blob with
-// provenance "daemon build"). A build with no agent module provisions
+// agent's loop, once per registry (§2). A build with no agent module provisions
 // nothing: the pointer stays unset and the run-time default applies. The
 // stock blob is the rollback floor for every later adoption.
 export async function provisionStockLoops(mgr: AgentStores, configuredPath: string): Promise<void> {
+  setStockLoopSource(configuredPath);
   const reg = mgr.registry();
-  const [, done] = reg.get(LoopsMigrationFlag);
-  if (done) {
-    return;
-  }
+  // The flag marks the one-time legacy-row migration; the stock provisioning
+  // itself is idempotent per agent (writeStockLoop no-ops when a loop is
+  // set), so it runs at every boot — otherwise agents created while the
+  // roster was empty, or before this build shipped a module, never get the
+  // stock blob (the boot reconcile closes the gap, per §2).
   const stock = await stockLoop(configuredPath);
   if (stock !== null) {
-    const hash = sha256Of(stock.bytes);
     for (const a of reg.agentList() ?? []) {
-      const st = await mgr.agentStore(a.id);
-      if (st.loopCurrentGet() !== null) {
-        continue;
-      }
-      st.loopBlobPut({
-        sha256: hash,
-        size: stock.bytes.length,
-        format: stock.format,
-        host_abi: HostAbiVersion,
-        capabilities: "[]",
-        source: LoopSourceStock,
-        author: "",
-        origin_hash: "",
-        toolchain: "daemon build",
-        created_at: nowText(),
-        blob: stock.bytes,
-      });
-      st.loopCurrentSet(hash, LoopStatusActive, "");
+      await writeStockLoop(mgr, a.id, stock);
     }
   }
-  reg.set(LoopsMigrationFlag, nowText());
+  const [, done] = reg.get(LoopsMigrationFlag);
+  if (!done) {
+    reg.set(LoopsMigrationFlag, nowText());
+  }
 }
 
 // extractLoop writes the blob to the daemon-managed content-addressed cache
