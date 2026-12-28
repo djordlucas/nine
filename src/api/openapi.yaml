@@ -6181,6 +6181,12 @@ components:
         rollback_to:
           description: The previous loop a failed probation or an explicit rollback returns to.
           type: string
+        source_sha256:
+          description: The content address of the JS source the loop was authored from, when it was.
+          type: string
+        source_text:
+          description: The JS source the loop was authored from, when it was — the Builder edits it the way it edits a skill.
+          type: string
       required:
       - sha256
       - size
