@@ -3036,6 +3036,56 @@ paths:
       security:
       - bearerAuth: []
       - cookieAuth: []
+  /agents/{id}/grants:
+    post:
+      operationId: agentGrants
+      summary: Apply a per-agent grant action
+      description: |
+        Applies an operator's grant decision to one agent (adr/agent-db-consolidation.md
+        §2d): `grant`, `deny` or `revoke` its workspace reach. Grants are registry
+        state (§7a), never agent file content: the decision takes effect at the
+        agent's next capability check with no restart, and never travels with an
+        export. An imported agent arrives with no grants — this is the review
+        surface where the operator grants what they choose.
+      tags:
+      - agents
+      parameters:
+      - name: id
+        in: path
+        description: agent id, as the list shows it (agent_…)
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: the grant action to apply
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentGrantsRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentGrantsResponse'
+        '400':
+          description: unknown action, or the daemon refused it
+          content: *id001
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: internal error
+          content: *id001
+        '503':
+          description: daemon unavailable
+          content: *id001
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
   /roles:
     get:
       operationId: listRoles
@@ -5795,11 +5845,14 @@ components:
           items:
             type: string
     CapabilityGrant:
-      description: One capability in force for the generated-tool tier.
+      description: One capability in force — a grant the operator or the daemon holds. A grant with an agent_id is a per-agent decision (the workspace capability, adr/agent-db-consolidation.md §4/§7a); the Builder's grants view shows these per agent.
       type: object
       properties:
+        agent_id:
+          description: The agent the grant is scoped to, when it is a per-agent grant.
+          type: string
         capability:
-          description: 'One of: fs.read, fs.write, net.http, env, state, sql.'
+          description: 'One of: fs.read, fs.write, net.http, env, state, sql, workspace.'
           type: string
         created_at:
           type: string
@@ -5869,6 +5922,28 @@ components:
       properties:
         message:
           description: A human-readable description of the outcome, including whether it took effect without a restart.
+          type: string
+      required:
+      - message
+    AgentGrantsRequest:
+      description: A per-agent grant action (adr/agent-db-consolidation.md §2d).
+      type: object
+      properties:
+        action:
+          description: grant or deny the agent's workspace reach, or revoke the operator's grant so the default applies again.
+          type: string
+          enum:
+          - grant
+          - deny
+          - revoke
+      required:
+      - action
+    AgentGrantsResponse:
+      description: What the grant action did.
+      type: object
+      properties:
+        message:
+          description: A human-readable description of the outcome.
           type: string
       required:
       - message

@@ -1064,6 +1064,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/{id}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a per-agent grant action
+         * @description Applies an operator's grant decision to one agent (adr/agent-db-consolidation.md §2d): grant, deny or revoke its workspace reach. Grants are registry state (§7a), never agent file content: the decision takes effect at the agent's next capability check with no restart, and never travels with an export. An imported agent arrives with no grants — this is the review surface where the operator grants what they choose.
+         */
+        post: operations["agentGrants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/roles": {
         parameters: {
             query?: never;
@@ -2433,7 +2453,9 @@ export interface components {
         /** @description The plugin roster after a reload, with how many loaded and how many failed. */
         /** @description One capability in force for the generated-tool tier. */
         CapabilityGrant: {
-            /** @description One of: fs.read, fs.write, net.http, env, state, sql. */
+            /** @description The agent the grant is scoped to, when it is a per-agent grant. */
+            agent_id?: string;
+            /** @description One of: fs.read, fs.write, net.http, env, state, sql, workspace. */
             capability: string;
             created_at?: string;
             id: string;
@@ -2470,6 +2492,19 @@ export interface components {
         /** @description What the decision did. */
         CapabilityDecisionResponse: {
             /** @description A human-readable description of the outcome, including whether it took effect without a restart. */
+            message: string;
+        };
+        /** @description A per-agent grant action (adr/agent-db-consolidation.md §2d). */
+        AgentGrantsRequest: {
+            /**
+             * @description grant or deny the agent's workspace reach, or revoke the operator's grant so the default applies again.
+             * @enum {string}
+             */
+            action: "grant" | "deny" | "revoke";
+        };
+        /** @description What the grant action did. */
+        AgentGrantsResponse: {
+            /** @description A human-readable description of the outcome. */
             message: string;
         };
         /** @description The capability ceiling in force, and the requests to widen it. */
@@ -6914,6 +6949,62 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            429: components["responses"]["TooManyRequests"];
+            /** @description internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description daemon unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agentGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description agent id, as the list shows it (agent_…) */
+                id: string;
+            };
+            cookie?: never;
+        };
+        readonly requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentGrantsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentGrantsResponse"];
+                };
+            };
+            /** @description unknown action, or the daemon refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             429: components["responses"]["TooManyRequests"];
             /** @description internal error */
             500: {

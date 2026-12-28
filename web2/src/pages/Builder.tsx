@@ -14,6 +14,7 @@ import { ListHead, Split } from '../components/Split';
 import { Blank } from '../components/Blank';
 import split from '../components/Split.module.css';
 import detail from '../components/Detail.module.css';
+import { attentionEvents, loadAttention, scopeOf, type CapabilityRequest, type Grant } from '../inbox';
 import { param } from './Processes';
 import { PluginsView, ToolsView } from './Tools';
 import tabs from '../components/Tabs.module.css';
@@ -508,7 +509,166 @@ function AgentForm({
           </button>
         </div>
       </form>
+      {!isNew && agent && <AgentGrants agent={agent} />}
     </article>
+  );
+}
+
+/** The grants view (adr/agent-db-consolidation.md §2d): what the operator has
+ * granted this agent, what it has asked for, and the workspace decision — one
+ * review surface for creation, requests and imports. Grants are registry
+ * state: this reads the operator's decisions, never the agent's file. */
+function AgentGrants({ agent }: { agent: Agent }) {
+  const { data, error } = useLive(loadAttention, attentionEvents);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  const grants = (data?.grants ?? []).filter((g) => g.agent_id === agent.id);
+  const requests = (data?.requests ?? []).filter((r) => r.agent_id === agent.id && r.status === 'pending');
+  const workspace = grants.find((g) => g.capability === 'workspace');
+  const others = grants.filter((g) => g.capability !== 'workspace');
+  const staged = agent.status === 'staged';
+
+  const act = async (action: 'grant' | 'deny' | 'revoke') => {
+    setBusy(`workspace:${action}`);
+    setErr(null);
+    setOutcome(null);
+    const { data: ok, error: e } = await api.POST('/agents/{id}/grants', {
+      params: { path: { id: agent.id } },
+      body: { action },
+    });
+    setBusy(null);
+    if (!ok) setErr(errorMessage(e, 'Could not apply the decision.'));
+    else setOutcome(ok.message);
+  };
+  const revokeGrant = async (g: Grant) => {
+    if (!(await ask({ title: `Revoke ${g.capability}?`, message: 'The agent loses it at its next capability check.', confirm: 'Revoke', danger: true }))) return;
+    setBusy(g.id ?? null);
+    setErr(null);
+    setOutcome(null);
+    const { data: ok, error: e } = await api.POST('/capabilities/{id}/decision', {
+      params: { path: { id: g.id! } },
+      body: { action: 'revoke' },
+    });
+    setBusy(null);
+    if (!ok) setErr(errorMessage(e, 'Could not revoke the grant.'));
+    else setOutcome(ok.message);
+  };
+  const decide = async (r: CapabilityRequest, action: 'approve' | 'deny') => {
+    if (action === 'approve' && !(await ask({ title: `Grant ${r.capability}?`, message: `Scope: ${scopeOf(r.params)}.`, confirm: 'Approve' }))) return;
+    setBusy(r.id ?? null);
+    setErr(null);
+    setOutcome(null);
+    const { data: ok, error: e } = await api.POST('/capabilities/{id}/decision', {
+      params: { path: { id: r.id! } },
+      body: { action },
+    });
+    setBusy(null);
+    if (!ok) setErr(errorMessage(e, 'Could not record the decision.'));
+    else setOutcome(ok.message);
+  };
+
+  const reach = workspace
+    ? (workspace.params ?? '').includes('"denied"')
+      ? 'denied'
+      : 'granted'
+    : staged
+      ? 'none — an import starts with no grants; grant what you choose'
+      : 'none — the agent holds no workspace grant';
+
+  return (
+    <section class={detail.section} aria-label="Grants">
+      <h3>Grants</h3>
+      <p class="muted">
+        Grants are the operator's decisions about this daemon (registry state): they never travel
+        with an export, and a change takes effect at the agent's next capability check — no restart.
+      </p>
+      {outcome && (
+        <p class="muted" role="status">
+          {outcome}
+        </p>
+      )}
+      {err && <p class="error">{err}</p>}
+      {error && <p class="error">{errorMessage(error, 'Could not load grants.')}</p>}
+      <table>
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>Reach</th>
+            <th>Source</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <code>workspace</code>
+            </td>
+            <td>{reach}</td>
+            <td>{workspace ? workspace.source : '—'}</td>
+            <td>
+              <button type="button" class="button buttonCompact" disabled={busy !== null} onClick={() => void act('grant')}>
+                Grant
+              </button>{' '}
+              <button type="button" class="buttonSecondary buttonCompact" disabled={busy !== null} onClick={() => void act('deny')}>
+                Deny
+              </button>
+              {workspace?.source === 'approved' && (
+                <>
+                  {' '}
+                  <button type="button" class="buttonSecondary buttonCompact" disabled={busy !== null} onClick={() => void act('revoke')}>
+                    Revoke
+                  </button>
+                </>
+              )}
+            </td>
+          </tr>
+          {others.map((g) => (
+            <tr key={g.id}>
+              <td>
+                <code>{g.capability}</code>
+              </td>
+              <td>{scopeOf(g.params)}</td>
+              <td>{g.source}</td>
+              <td>
+                {g.source === 'approved' && (
+                  <button type="button" class="buttonSecondary buttonCompact" disabled={busy !== null} onClick={() => void revokeGrant(g)}>
+                    Revoke
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {requests.length > 0 && (
+        <>
+          <h4>Requests waiting</h4>
+          <ul>
+            {requests.map((r) => (
+              <li key={r.id}>
+                <code>{r.capability}</code> <span class="muted">({scopeOf(r.params)})</span>
+                {r.reason && <span class="muted"> — “{r.reason}”</span>}
+                {' '}
+                <button type="button" class="button buttonCompact" disabled={busy === r.id} onClick={() => void decide(r, 'approve')}>
+                  Approve
+                </button>{' '}
+                <button type="button" class="buttonSecondary buttonCompact" disabled={busy === r.id} onClick={() => void decide(r, 'deny')}>
+                  Refuse
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {staged && requests.length === 0 && (
+        <p class="muted">
+          An imported agent is unrecognized until approved and holds no grants; this is its review
+          screen — approve the import above, then grant what you choose.
+        </p>
+      )}
+    </section>
   );
 }
 

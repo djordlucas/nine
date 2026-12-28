@@ -6,14 +6,13 @@ import { api, authRequired, get, signOut } from '../api/client';
 import { streamState } from '../api/events';
 import { cycleTheme, theme } from '../theme';
 import { attentionEvents, loadAttention } from '../inbox';
-import { headerSlot } from '../headerSlot';
 import { useLive } from '../live';
 import { Icon } from './Icon';
 import styles from './Shell.module.css';
 
 /**
  * The frame around every section: the section header is the app's one bar —
- * brand, title, section links, and the controls at the right. Under 768px the
+ * brand, section links, and the controls at the right. Under 768px the
  * links collapse into a bottom tab bar.
  */
 export function Shell({ children }: { children: ComponentChildren }) {
@@ -38,16 +37,15 @@ export function Shell({ children }: { children: ComponentChildren }) {
       </a>
 
       <div class={styles.main}>
-        {/* The section header is the app's one bar: brand, the big title, the
-           section links, the page's extras, and the controls at the right.
-           (The old separate top bar is gone; on a phone the links collapse
-           into the bottom tab bar.) */}
+        {/* The section header is the app's one bar: brand, the section links
+           and the controls at the right — the links are named, so no section
+           title beside them. (The old separate top bar is gone; on a phone
+           the links collapse into the bottom tab bar.) */}
         <header class={styles.header}>
           <a class={styles.brand} href="/">
             Nine
             {instance && <span class={styles.instance} title="This instance's name">{instance}</span>}
           </a>
-          <h1>{current.label}</h1>
           <nav class={styles.headNav} aria-label="Sections">
             {sections.map((s) => (
               <a
@@ -63,7 +61,6 @@ export function Shell({ children }: { children: ComponentChildren }) {
               </a>
             ))}
           </nav>
-          {headerSlot.value && <div class={styles.headerSlot}>{headerSlot.value}</div>}
           <div class={styles.headerFoot}>
             <LiveState />
             <Controls />
