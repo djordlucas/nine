@@ -857,11 +857,17 @@ export class Client {
   }
 
   /** DecideCapability settles a capability request or revokes a grant. */
-  async decideCapability(id: string, action: string): Promise<string> {
-    await this.send(newGrantsDecideMsg(id, action));
+  async decideCapability(id: string, action: string, agentID = ""): Promise<string> {
+    await this.send(newGrantsDecideMsg(id, action, agentID));
     const reply = await this.recv();
     await expectReply(reply, TypeGrantsDecide);
     return reply.text ?? "";
+  }
+
+  // decideCapabilityAgent applies a per-agent grant action (§7a: the workspace
+  // capability's grant/deny/revoke); the request id is unused and empty.
+  async decideCapabilityAgent(agentID: string, action: string): Promise<string> {
+    return this.decideCapability("", action, agentID);
   }
 
   // --- Board operator CRUD ---

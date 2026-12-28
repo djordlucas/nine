@@ -517,6 +517,18 @@ export const migrations: migrationStep[] = [
       addColumnIfMissing(q, "agents", "context", "TEXT NOT NULL DEFAULT ''");
     },
   },
+
+  // 28 → 29: grants are registry state keyed by agent ID
+  // (adr/agent-db-consolidation.md §7a): the operator's decisions about this
+  // daemon, never a property that travels with an exported agent. '' is the
+  // pre-keying daemon-wide tier (dormant since the toolvm removal) and the
+  // request-approved grants still carry their requester's roster agent.
+  {
+    name: "capability_grants_agent_id",
+    fn: (q) => {
+      addColumnIfMissing(q, "capability_grants", "agent_id", "TEXT NOT NULL DEFAULT ''");
+    },
+  },
 ];
 
 // goalPlanRoutine is one routine entry of a stored session_plans.routines JSON

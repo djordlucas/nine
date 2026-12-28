@@ -11,6 +11,7 @@ declare module "./commands.js" {
   interface CLI {
     grants(cfg: Config, all: boolean): Promise<Error | null>;
     grantsDecide(cfg: Config, action: string, id: string): Promise<Error | null>;
+    grantsWorkspace(cfg: Config, action: string, agentID: string): Promise<Error | null>;
   }
 }
 
@@ -50,6 +51,25 @@ patchClass(() => CLI, "grantsDecide", async function (this: CLI, cfg: Config, ac
   }
   try {
     const text = await cl.decideCapability(id, action);
+    goFprintln(this.out, text);
+    return null;
+  } finally {
+    done();
+  }
+});
+
+// grantsWorkspace applies a per-agent workspace grant action (§4/§7a):
+// grant, deny or revoke one agent's access to the operator's workspace.
+patchClass(() => CLI, "grantsWorkspace", async function (this: CLI, cfg: Config, action: string, agentID: string): Promise<Error | null> {
+  if (agentID === "" || (action !== "grant" && action !== "deny" && action !== "revoke")) {
+    return new Error("usage: nine grants workspace grant|deny|revoke <agent-id>");
+  }
+  const [cl, done, err] = await this.dialDaemon(cfg);
+  if (err !== null || cl === null) {
+    return err;
+  }
+  try {
+    const text = await cl.decideCapabilityAgent(agentID, action);
     goFprintln(this.out, text);
     return null;
   } finally {

@@ -296,6 +296,10 @@ export class AgentBuilder {
   // agentMemory resolves a session id to the per-agent store its loop should
   // use (adr/agents-concept.md A4); null = the single shared LoopConfig.memory.
   agentMemory: ((sessionID: string) => Store | null) | null = null;
+  // workspaceAccess decides, per session, whether the agent it runs from may
+  // reach the operator's workspace (adr/agent-db-consolidation.md §4). Null
+  // grants it — the single-store layouts and the eval harness.
+  workspaceAccess: ((sessionID: string) => boolean) | null = null;
 
   // toolVecs caches per-tool description embeddings, keyed by the embedded text
   // (name and description), so the context builder can rank tools by relevance
@@ -410,6 +414,13 @@ export class AgentBuilder {
   // skills and journal are the agent's own.
   setAgentMemory(fn: (sessionID: string) => Store | null): void {
     this.agentMemory = fn;
+  }
+
+  // setWorkspaceAccess installs the per-session workspace capability check
+  // (§4): build() strips the workspace from a session whose agent is denied
+  // it — the loop then has no workspace tools at all.
+  setWorkspaceAccess(fn: (sessionID: string) => boolean): void {
+    this.workspaceAccess = fn;
   }
 
   // Roles exposes the builder's role registry (read-side: Resolve/LeafRoles).
@@ -569,6 +580,13 @@ export class AgentBuilder {
       if (st != null) {
         lc.memory = st;
       }
+    }
+    // Workspace access is a per-agent capability (§4): a denied agent's loop
+    // gets no workspace at all — no index, no root to confine to — so the
+    // agent's file system is exactly its database.
+    if (this.workspaceAccess != null && !this.workspaceAccess(agentID)) {
+      lc.workspace = null;
+      lc.workspaceRoot = "";
     }
     const d = newDispatcher();
 

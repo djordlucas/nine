@@ -384,8 +384,10 @@ export function newHumanInputAnswerMsg(agentID: string, requestID: string, answe
   return { type: TypeHumanInputAnswer, agent_id: agentID, request_id: requestID, answer };
 }
 
-export function newGrantsDecideMsg(id: string, action: string): Msg {
-  return { type: TypeGrantsDecide, request_id: id, text: action };
+export function newGrantsDecideMsg(id: string, action: string, agentID = ""): Msg {
+  // agent_id names the agent for the per-agent actions (§7a: workspace grant,
+  // deny, revoke); "" decides a capability request by id.
+  return { type: TypeGrantsDecide, request_id: id, text: action, agent_id: agentID };
 }
 
 export function newThinkingMsg(agentID: string, llmCallN: number, think: boolean): Msg {

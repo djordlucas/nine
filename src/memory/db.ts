@@ -702,6 +702,7 @@ export function initSchema(d: db): void {
 			capability TEXT NOT NULL,
 			params     TEXT,
 			request_id TEXT,
+			agent_id   TEXT NOT NULL DEFAULT '',
 			created_at TEXT NOT NULL DEFAULT ${nowExpr}
 		)`,
     `CREATE INDEX IF NOT EXISTS capability_grants_source ON capability_grants(source)`,

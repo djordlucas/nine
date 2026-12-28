@@ -5,6 +5,7 @@ import {
   CapabilityRequestDenied,
 } from "../memory/capabilities.js";
 import type { Store } from "../memory/db.js";
+import { applyWorkspaceAction } from "./agent_workspace.js";
 import * as protocol from "../protocol/index.js";
 
 // The capability surface (grants_list, the API's /capabilities, the web Inbox)
@@ -34,6 +35,7 @@ export class CapabilityService {
         capability: g.capability,
         params: g.params,
         request_id: g.request_id,
+        agent_id: g.agent_id,
         created_at: g.created_at,
       });
     }
@@ -51,6 +53,12 @@ export class CapabilityService {
       });
     }
     return out;
+  }
+
+  // workspace applies an operator's per-agent workspace decision (§4, §7a):
+  // grant, deny or revoke one agent's access to the operator's workspace.
+  workspace(agentID: string, action: string): string {
+    return applyWorkspaceAction(this.store, agentID, action);
   }
 
   // Decide settles a request ("approve"/"deny") or revokes a grant ("revoke"). The

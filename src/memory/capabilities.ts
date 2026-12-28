@@ -52,6 +52,9 @@ export interface CapabilityGrant {
   capability: string;
   params?: string; // omitempty
   request_id?: string; // omitempty
+  // agent_id keys the grant to one roster agent (adr/agent-db-consolidation.md
+  // §7a); '' is the pre-keying daemon-wide tier.
+  agent_id?: string; // omitempty
   created_at: string;
 }
 
@@ -213,13 +216,14 @@ patchClass(() => Store, "capabilityRequestDecide", function (this: Store, id: st
         .scan() as [string, string | null]; // sql.NullString
       const params = paramsRaw ?? "";
       tx.exec(
-        `INSERT INTO capability_grants(id, source, capability, params, request_id, created_at)
-			 VALUES(?,?,?,?,?,?)`,
+        `INSERT INTO capability_grants(id, source, capability, params, request_id, agent_id, created_at)
+			 VALUES(?,?,?,?,?,?,?)`,
         grantID,
         GrantSourceApproved,
         capability,
         nullIfEmpty(params),
         id,
+        agentID,
         now,
       );
     }
@@ -241,7 +245,7 @@ patchClass(() => Store, "capabilityRequestDecide", function (this: Store, id: st
 // operator reading it sees what they conferred before what the file did.
 patchClass(() => Store, "capabilityGrantList", function (this: Store,): CapabilityGrant[] | null {
   const rows = this.db.query(
-    `SELECT id, source, capability, params, request_id, created_at
+    `SELECT id, source, capability, params, request_id, agent_id, created_at
 		 FROM capability_grants
 		 ORDER BY CASE source WHEN 'approved' THEN 0 WHEN 'config' THEN 1 ELSE 2 END,
 		          capability, id`,
@@ -249,12 +253,13 @@ patchClass(() => Store, "capabilityGrantList", function (this: Store,): Capabili
   let out: CapabilityGrant[] | null = null;
   try {
     while (rows.next()) {
-      const [id, source, capability, params, reqID, createdAt] = rows.scan() as [
+      const [id, source, capability, params, reqID, agentID, createdAt] = rows.scan() as [
         string,
         string,
         string,
         string | null, // sql.NullString
         string | null,
+        string,
         string,
       ];
       const g: CapabilityGrant = { id, source, capability, created_at: createdAt };
@@ -262,6 +267,7 @@ patchClass(() => Store, "capabilityGrantList", function (this: Store,): Capabili
       if (p !== "") g.params = p; // omitempty
       const r = reqID ?? "";
       if (r !== "") g.request_id = r; // omitempty
+      if (agentID !== "") g.agent_id = agentID; // omitempty
       (out ??= []).push(g);
     }
     const err = rows.err();
@@ -352,4 +358,105 @@ function scanCapabilityRequest(row: scannable): CapabilityRequest {
 // binds as NULL, anything else as the string. better-sqlite3 binds null as NULL.
 function nullIfEmpty(s: string): string | null {
   return s === "" ? null : s;
+}
+
+// --- agent-scoped grants (adr/agent-db-consolidation.md §7a) ---
+//
+// Grants are operator decisions about this daemon, keyed by roster agent ID in
+// the registry — never in the agent database, so they never travel with an
+// export. The workspace capability (§4) is the first enforced one: row sources
+// follow the existing doctrine — a `default` row is the daemon's baseline
+// (rewritten only where absent), an `approved` row is the operator's durable
+// word and overrides it.
+
+declare module "./db.js" {
+  interface Store {
+    // capabilityGrantUpsertAgent writes or replaces one agent's grant of a
+    // capability (source decided by the caller).
+    capabilityGrantUpsertAgent(id: string, agentID: string, source: string, capability: string, params: string): void;
+    // capabilityGrantDeleteAgent removes one agent's grant rows of a
+    // capability (optionally one source); true when anything was removed.
+    capabilityGrantDeleteAgent(agentID: string, capability: string, source: string): boolean;
+    // capabilityGrantGetAgent returns one agent's effective grant of a
+    // capability: the approved row when one exists, else any other row.
+    capabilityGrantGetAgent(agentID: string, capability: string): [CapabilityGrant, boolean];
+    // capabilityGrantExistsAgent reports whether the agent holds any row for
+    // the capability.
+    capabilityGrantExistsAgent(agentID: string, capability: string): boolean;
+  }
+}
+
+// CapabilityGrantUpsertAgent writes or replaces one agent's grant row.
+patchClass(() => Store, "capabilityGrantUpsertAgent", function (this: Store,
+  id: string,
+  agentID: string,
+  source: string,
+  capability: string,
+  params: string,
+): void {
+  this.db.exec(
+    `INSERT INTO capability_grants(id, source, capability, params, agent_id, created_at)
+     VALUES(?,?,?,?,?,?)
+     ON CONFLICT(id) DO UPDATE SET
+       source=excluded.source, params=excluded.params, agent_id=excluded.agent_id`,
+    id,
+    source,
+    capability,
+    nullIfEmpty(params),
+    agentID,
+    rfc3339Now(),
+  );
+});
+
+// CapabilityGrantDeleteAgent removes one agent's rows for a capability;
+// source '' means every source. ok=false when there was nothing to remove.
+patchClass(() => Store, "capabilityGrantDeleteAgent", function (this: Store,
+  agentID: string,
+  capability: string,
+  source: string,
+): boolean {
+  let q = `DELETE FROM capability_grants WHERE agent_id = ? AND capability = ?`;
+  const args: unknown[] = [agentID, capability];
+  if (source !== "") {
+    q += ` AND source = ?`;
+    args.push(source);
+  }
+  const res = this.db.exec(q, ...args);
+  return res.rowsAffected() > 0;
+});
+
+// CapabilityGrantGetAgent returns the effective grant: the operator's approved
+// row wins over the daemon's baseline rows.
+patchClass(() => Store, "capabilityGrantGetAgent", function (this: Store,
+  agentID: string,
+  capability: string,
+): [CapabilityGrant, boolean] {
+  const grants = this.capabilityGrantList() ?? [];
+  let baseline: CapabilityGrant | null = null;
+  for (const g of grants) {
+    if ((g.agent_id ?? "") !== agentID || g.capability !== capability) {
+      continue;
+    }
+    if (g.source === GrantSourceApproved) {
+      return [g, true];
+    }
+    if (baseline === null) {
+      baseline = g;
+    }
+  }
+  return baseline !== null ? [baseline, true] : [zeroGrant(), false];
+});
+
+// CapabilityGrantExistsAgent reports whether any row exists for the pair.
+patchClass(() => Store, "capabilityGrantExistsAgent", function (this: Store,
+  agentID: string,
+  capability: string,
+): boolean {
+  const grants = this.capabilityGrantList() ?? [];
+  return grants.some((g) => (g.agent_id ?? "") === agentID && g.capability === capability);
+});
+
+// zeroGrant is the zero CapabilityGrant returned on a miss.
+function zeroGrant(): CapabilityGrant {
+  return { id: "", source: "", capability: "", created_at: "" };
 }

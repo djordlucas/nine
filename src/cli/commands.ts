@@ -133,8 +133,15 @@ export class CLI {
             if (args.length > 2) id = args[2]!;
             return this.grantsDecide(cfg, args[1]!, id);
           }
+          case "workspace": {
+            let action = "";
+            let agentID = "";
+            if (args.length > 2) action = args[2]!;
+            if (args.length > 3) agentID = args[3]!;
+            return this.grantsWorkspace(cfg, action, agentID);
+          }
           default:
-            return new Error("usage: nine grants [list [--all]|approve <id>|deny <id>|revoke <id>]");
+            return new Error("usage: nine grants [list [--all]|approve <id>|deny <id>|revoke <id>|workspace grant|deny|revoke <agent-id>]");
         }
       case "workflows":
         return this.workflows(cfg);

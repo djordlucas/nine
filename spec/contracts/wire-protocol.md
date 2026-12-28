@@ -98,7 +98,7 @@ Msg {
 | `process_control` | `agent_id` = process id, `text` = `start` \| `stop` (both **required**) | start or stop a process as the operator, who may start any; a start is refused at `[processes] max_running` |
 | `process_send` | `agent_id` = process id, `text` = message (both **required**) | give a running live process the operator's message as its next trigger, labelled `[From the operator: …]`; refused when it cannot take it now |
 | `grants_list` | — | the generated tier's capability ceiling and the requests to widen it |
-| `grants_decide` | `request_id`, `text` | settle a capability request (`approve`/`deny`) or revoke a grant (`revoke`). Both fields are required: a decision with no id, or an id with no verb, **MUST NOT** resolve to a default |
+| `grants_decide` | `request_id`, `text` | settle a capability request (`approve`/`deny`) or revoke a grant (`revoke`). Both fields are required: a decision with no id, or an id with no verb, **MUST NOT** resolve to a default. With `agent_id` set, the action is a per-agent grant decision instead (adr/agent-db-consolidation.md §7a): `grant`/`deny`/`revoke` the named agent's `workspace` capability (§4), and the request id is ignored |
 | `list_skills` | — | the skill catalog, without bodies |
 | `skill_get` | `text` = skill name (**required**) | one skill with its body |
 | `skill_create` | `text` = JSON `{name, description, tags, content}` (**required**) | write a new skill into the catalog — operator-only, never an agent tool (adr/agents-concept.md A8, Q23); a name owned by a builtin or user source file is refused |
@@ -155,7 +155,7 @@ uses it for `nine workflow fail` when the daemon is up and for diagnostics.
 | `status` / `list_*` | `text` = JSON payload | the requested read (StatusInfo / array) |
 | `plugins_list` / `plugins_reload` / `plugin_install` | `text` = JSON `[]PluginStatus` | the plugin roster (each: `name`, `source`, `loaded`, `tools`, `error`) |
 | `tools_list` / `tools_reload` | `text` = JSON `[]` / an error | stubs; see R-PROTO.4a |
-| `grants_list` | `text` = JSON `CapabilityState` | grants in force, each with its `source`, plus every capability request and its status (plugin.md) |
+| `grants_list` | `text` = JSON `CapabilityState` | grants in force, each with its `source` and `agent_id` (per-agent grants, adr/agent-db-consolidation.md §7a), plus every capability request and its status (plugin.md) |
 | `grants_decide` | `text` = a sentence | what the decision did, including whether it took effect without a restart |
 | `tool_delete` | `text` = a sentence | the tool deleted |
 | `process_list` / `process_show` | `text` = JSON `[]ProcessInfo` / `ProcessInfo` | id, tool, mode, state, `stopped_by`, trigger, session, goal, pipe, budget use and reset, failures, recent activity (show only) |

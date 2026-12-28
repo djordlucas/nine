@@ -107,7 +107,10 @@ Prerequisite: at least two stored agents with running sessions; a
 | 4.3 | Two agents with identical schedule configs | Each fires independently from its own database |
 | 4.4 | `[[process]]` after the change | Only resource caps and `authoritative` remain in `nine.toml`; per-process tool and schedule settings live in the agent database |
 
-## T5 — Grants: registry state, fail-closed (§7a/§4, ahead)
+## T5 — Grants: registry state, fail-closed (§7a/§4, phase 4)
+
+The wire surface is `nine grants workspace grant|deny|revoke <agent-id>` (or
+`grants_decide` with `agent_id`); the REST decide verb stays request-based.
 
 | # | Test | Expected |
 |---|------|----------|

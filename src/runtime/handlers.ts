@@ -1557,7 +1557,13 @@ export async function handleGrantsDecide(d: Daemon, enc: MsgEncoder, r: protocol
   }
   let text: string;
   try {
-    text = await d.grants.decide(undefined, r.id, r.action);
+    if ((r.agentID ?? "") !== "") {
+      // Per-agent grant actions (§7a): the workspace capability's
+      // grant/deny/revoke name an agent, not a request.
+      text = d.grants.workspace(r.agentID!, r.action);
+    } else {
+      text = await d.grants.decide(undefined, r.id, r.action);
+    }
   } catch (err) {
     enc.encode(protocol.newErrorMsg(errMsg(err)));
     return;
