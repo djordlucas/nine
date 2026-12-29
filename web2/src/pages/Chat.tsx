@@ -343,6 +343,7 @@ export function Chat({
     <div class={styles.chat}>
       <div class={styles.headWrap}>
       <header class={styles.head}>
+        <div class={styles.headTitle}>
         <div class={styles.title}>
           {ro ? (
             <h2>{title}</h2>
@@ -360,6 +361,8 @@ export function Chat({
             {[info?.role, reaped ? 'finished' : sock === 'open' ? '' : sock === 'connecting' ? 'connecting…' : 'reconnecting…'].filter(Boolean).join(' · ')}
           </span>
         </div>
+        </div>
+        <div class={styles.headControls}>
         <div class={styles.actions}>
           {!ro && (
             <>
@@ -556,6 +559,7 @@ export function Chat({
             )}
           </div>
         </details>
+        </div>
       </header>
 
       {panel && <ContextPanel id={id} model={llm.model} provider={llm.provider} context={chat.context ?? contextNow} />}
