@@ -7,7 +7,7 @@
 .row {
   display: block;
   height: 14px;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--surface-2);
   animation: loading-pulse 1.2s ease-in-out infinite;
 }

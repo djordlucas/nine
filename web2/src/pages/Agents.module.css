@@ -45,7 +45,7 @@
   gap: 3px;
   padding: 0 5px;
   border: 2px solid currentColor;
-  border-radius: 0;
+  border-radius: var(--radius);
   font-size: var(--text-2xs);
   font-weight: 700;
   line-height: 16px;
@@ -144,7 +144,7 @@
   min-height: 32px;
   padding: 0;
   border: none;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: none;
   color: var(--text-2);
   cursor: pointer;
@@ -234,7 +234,7 @@
   border: 2px solid var(--edge);
   background: var(--surface);
   color: var(--text);
-  border-radius: 0;
+  border-radius: var(--radius);
   box-shadow: var(--shadow-lg);
 }
 
@@ -270,7 +270,7 @@
   gap: 2px;
   padding: var(--space-2) var(--space-3);
   border: 2px solid var(--edge);
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -329,7 +329,7 @@
   min-height: 32px;
   padding: 0;
   border: none;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: none;
   color: var(--text-2);
   cursor: pointer;
@@ -354,7 +354,7 @@
   align-self: flex-start;
   padding: 2px var(--space-2);
   border: 2px solid var(--edge);
-  border-radius: 0;
+  border-radius: var(--radius);
   font-size: var(--text-xs);
   color: var(--text-2);
   text-transform: capitalize;
@@ -387,7 +387,7 @@
 .ctxBar {
   display: block;
   height: 6px;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--surface-2);
   border: 2px solid var(--border);
   overflow: hidden;
@@ -412,7 +412,7 @@
   margin-left: var(--space-1);
   padding: 0;
   border: none;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: none;
   color: var(--text-2);
   cursor: pointer;

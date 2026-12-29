@@ -7,7 +7,9 @@
   --bg: #f6f4ee;
   --surface: #ffffff;
   --surface-2: #eceae2;
-  --border: #141414;
+  /* Paler than the ink so outlines read as rules, not walls; the hard
+     offset shadows keep their ink and carry the brutalist punch. */
+  --border: #45423c;
   --edge: var(--border);
   --ink: #141414;
   --ink-text: #f6f4ee;
@@ -35,9 +37,9 @@
   --space-5: 24px;
   --space-6: 32px;
 
-  --radius: 0;
-  --radius-lg: 0;
-  --radius-full: 0;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --radius-full: 999px;
   --shadow-sm: 3px 3px 0 var(--ink);
   --shadow-md: 5px 5px 0 var(--ink);
   --shadow-lg: 8px 8px 0 var(--ink);
@@ -64,7 +66,7 @@
   --bg: #121212;
   --surface: #1b1b1b;
   --surface-2: #262626;
-  --border: #f2f0ea;
+  --border: #b3afa4;
   --edge: var(--border);
   --ink: #f2f0ea;
   --ink-text: #121212;
@@ -89,7 +91,7 @@
     --bg: #121212;
     --surface: #1b1b1b;
     --surface-2: #262626;
-    --border: #f2f0ea;
+    --border: #b3afa4;
     --edge: var(--border);
     --ink: #f2f0ea;
     --ink-text: #121212;
@@ -221,7 +223,7 @@ samp {
 .card {
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius);
   padding: var(--space-4);
   box-shadow: var(--shadow-sm);
 }
@@ -237,7 +239,7 @@ samp {
   min-height: var(--touch);
   padding: 0 var(--space-4);
   border: 2px solid var(--ink);
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--accent);
   box-shadow: 3px 3px 0 var(--ink);
   color: var(--accent-text);
@@ -327,7 +329,7 @@ samp {
   width: 100%;
   padding: 0 var(--space-3);
   border: 2px solid var(--ink);
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 
@@ -366,7 +368,7 @@ textarea.input {
   place-content: center;
   text-align: center;
   border: 2px dashed var(--border);
-  border-radius: 0;
+  border-radius: var(--radius);
   color: var(--text-2);
   font-size: var(--text-sm);
   text-transform: uppercase;

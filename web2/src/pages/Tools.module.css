@@ -22,7 +22,7 @@
   margin: 0;
   padding: var(--space-2) var(--space-3);
   background: var(--surface-2);
-  border-radius: 0;
+  border-radius: var(--radius);
   max-height: 360px;
   overflow: auto;
 }

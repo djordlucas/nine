@@ -71,7 +71,7 @@
   padding: 0;
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius);
   overflow: hidden;
 }
 
@@ -85,7 +85,7 @@
   align-items: baseline;
   gap: 2px var(--space-2);
   padding: 11px var(--space-3);
-  border-radius: 0;
+  border-radius: var(--radius);
   color: inherit;
   font-size: var(--text-sm);
   text-decoration: none;

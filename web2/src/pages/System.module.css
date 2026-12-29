@@ -16,7 +16,7 @@
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
@@ -115,7 +115,7 @@
   font-family: var(--mono);
   font-size: 13px;
   line-height: 1.6;
-  border-radius: 0;
+  border-radius: var(--radius);
 }
 
 /* The copy-id button beside a session id. */
@@ -127,7 +127,7 @@
   margin-left: var(--space-1);
   padding: 0;
   border: none;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: none;
   color: var(--text-2);
   cursor: pointer;
