@@ -15,8 +15,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: var(--space-2) 0 var(--space-1);
+  gap: 0;
+  padding: var(--space-1) 0;
   background: var(--surface);
   border-bottom: 2px solid var(--border);
 }
@@ -35,8 +35,8 @@
 }
 
 .headTitle .title h2 {
-  font-size: var(--text-md);
-  line-height: 1.2;
+  font-size: var(--text-sm);
+  line-height: 1.1;
 }
 
 /* Row two: the controls, centered under the title. */
@@ -45,7 +45,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1) var(--space-2);
+  gap: 0 var(--space-1);
   width: 100%;
 }
 
@@ -59,8 +59,8 @@
   align-items: center;
   gap: var(--space-1);
   color: var(--text-2);
-  font-size: var(--text-2xs);
-  line-height: 1.2;
+  font-size: 10px;
+  line-height: 1.1;
 }
 
 .back {
@@ -141,15 +141,15 @@
   flex-direction: column;
   gap: 0;
   width: auto;
-  min-width: 30px;
+  min-width: 28px;
   min-height: 0;
-  padding: 2px 6px 1px;
+  padding: 1px 4px 0;
 }
 
 .hact::after {
   content: attr(data-label);
-  font-size: 10px;
-  line-height: 1.1;
+  font-size: 9px;
+  line-height: 1;
   color: var(--text-2);
 }
 
@@ -1164,7 +1164,7 @@
   .head {
     position: static;
     flex: none;
-    padding: var(--space-2) var(--space-3) var(--space-1);
+    padding: var(--space-1) var(--space-2) 2px;
   }
 
   .timeline {

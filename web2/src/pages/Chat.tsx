@@ -375,7 +375,7 @@ export function Chat({
                 title={attaching ? 'Uploading…' : 'Attach a file: it is uploaded to the workspace and named in your message'}
                 onClick={() => fileInput.current?.click()}
               >
-                <Icon name="filePlus" size={16} />
+                <Icon name="filePlus" size={14} />
               </button>
               <input
                 ref={fileInput}
@@ -397,7 +397,7 @@ export function Chat({
                 title={think ? 'Think: on for the next message' : 'Think: reason before answering the next message'}
                 onClick={() => setThink(!think)}
               >
-                <Icon name="brain" size={16} />
+                <Icon name="brain" size={14} />
               </button>
               {info?.plan_mode && (
                 <PlanButton id={id} mode={info.plan_mode} onChange={(plan_mode) => setInfo((i) => ({ ...(i ?? {}), plan_mode }))} onError={setFormError} bare />
@@ -409,7 +409,7 @@ export function Chat({
                 aria-label="Self-reflection sub-process"
                 title="Open this agent's self-reflection sub-process (reflect-<id>) in the agent view"
               >
-                <Icon name="journal" size={16} />
+                <Icon name="journal" size={14} />
               </a>
             </>
           )}
@@ -422,12 +422,12 @@ export function Chat({
             title={panel ? 'Hide the context' : 'Context: what the next model call would be shown'}
             onClick={() => setPanel(!panel)}
           >
-            <Icon name="context" size={16} />
+            <Icon name="context" size={14} />
           </button>
           {!ro && (
             <>
               <button type="button" class={`${detail.action} ${detail.iconAction} ${styles.hact}`} data-label="End" aria-label="End session" title="End session" onClick={endSession}>
-                <Icon name="power" size={16} />
+                <Icon name="power" size={14} />
               </button>
               <button
                 type="button"
@@ -437,7 +437,7 @@ export function Chat({
                 title="Delete this conversation"
                 onClick={remove}
               >
-                <Icon name="trash" size={16} />
+                <Icon name="trash" size={14} />
               </button>
             </>
           )}
@@ -452,7 +452,7 @@ export function Chat({
             title={boardOpen ? 'Hide the board' : 'Show the board'}
             onClick={onToggleBoard}
           >
-            <Icon name="board" size={16} />
+            <Icon name="board" size={14} />
           </button>
         )}
         {!ro && chat.busy && (
@@ -464,7 +464,7 @@ export function Chat({
             title="Stop the conversation"
             onClick={cancel}
           >
-            <Icon name="stop" size={16} />
+            <Icon name="stop" size={14} />
           </button>
         )}
         {/* A phone has no room for the icon row, so the same actions live in a
@@ -484,7 +484,7 @@ export function Chat({
                     closeMenu();
                   }}
                 >
-                  <Icon name="filePlus" size={16} /> Attach
+                  <Icon name="filePlus" size={14} /> Attach
                 </button>
                 <button
                   type="button"
@@ -495,7 +495,7 @@ export function Chat({
                     closeMenu();
                   }}
                 >
-                  <Icon name="brain" size={16} /> Think
+                  <Icon name="brain" size={14} /> Think
                 </button>
                 {info?.plan_mode && (
                   <PlanButton id={id} mode={info.plan_mode} onChange={(plan_mode) => setInfo((i) => ({ ...(i ?? {}), plan_mode }))} onError={setFormError} />
@@ -504,7 +504,7 @@ export function Chat({
                   href={`/system/reflections?agent=${encodeURIComponent(id)}`}
                   onClick={closeMenu}
                 >
-                  <Icon name="journal" size={16} /> Reflections
+                  <Icon name="journal" size={14} /> Reflections
                 </a>
                 {chat.busy && (
                   <button
@@ -516,7 +516,7 @@ export function Chat({
                       closeMenu();
                     }}
                   >
-                    <Icon name="stop" size={16} /> Stop
+                    <Icon name="stop" size={14} /> Stop
                   </button>
                 )}
               </>
@@ -530,7 +530,7 @@ export function Chat({
                 closeMenu();
               }}
             >
-              <Icon name="context" size={16} /> Context
+              <Icon name="context" size={14} /> Context
             </button>
             {!ro && (
               <>
@@ -542,7 +542,7 @@ export function Chat({
                     closeMenu();
                   }}
                 >
-                  <Icon name="power" size={16} /> End session
+                  <Icon name="power" size={14} /> End session
                 </button>
                 <button
                   type="button"
@@ -553,7 +553,7 @@ export function Chat({
                     closeMenu();
                   }}
                 >
-                  <Icon name="trash" size={16} /> Delete
+                  <Icon name="trash" size={14} /> Delete
                 </button>
               </>
             )}
@@ -1203,7 +1203,7 @@ function PlanButton(props: { id: string; mode: string; onChange: (mode: string) 
         title={`${PLAN_HELP[props.mode] ?? `Plan: ${props.mode}`}. Click for ${next}.`}
         onClick={() => void change()}
       >
-        <Icon name="plan" size={16} />
+        <Icon name="plan" size={14} />
       </button>
     );
   }
@@ -1217,7 +1217,7 @@ function PlanButton(props: { id: string; mode: string; onChange: (mode: string) 
       title={`${PLAN_HELP[props.mode] ?? `Plan: ${props.mode}`}. Click for ${next}.`}
       onClick={() => void change()}
     >
-      <Icon name="plan" size={16} /> Plan
+      <Icon name="plan" size={14} /> Plan
     </button>
   );
 }
