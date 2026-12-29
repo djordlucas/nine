@@ -365,8 +365,9 @@ export function Chat({
             <>
               <button
                 type="button"
-                class={`${detail.action} ${detail.iconAction}`}
+                class={`${detail.action} ${detail.iconAction} ${styles.hact}`}
                 disabled={attaching}
+                data-label="Attach"
                 aria-label="Attach a file"
                 title={attaching ? 'Uploading…' : 'Attach a file: it is uploaded to the workspace and named in your message'}
                 onClick={() => fileInput.current?.click()}
@@ -386,8 +387,9 @@ export function Chat({
               />
               <button
                 type="button"
-                class={`${detail.action} ${detail.iconAction}`}
+                class={`${detail.action} ${detail.iconAction} ${styles.hact}`}
                 aria-pressed={think}
+                data-label="Think"
                 aria-label="Think"
                 title={think ? 'Think: on for the next message' : 'Think: reason before answering the next message'}
                 onClick={() => setThink(!think)}
@@ -398,10 +400,11 @@ export function Chat({
                 <PlanButton id={id} mode={info.plan_mode} onChange={(plan_mode) => setInfo((i) => ({ ...(i ?? {}), plan_mode }))} onError={setFormError} bare />
               )}
               <a
-                class={`${detail.action} ${detail.iconAction}`}
-                href={`/system/reflections?agent=${encodeURIComponent(id)}`}
-                aria-label="Self-reflection"
-                title="This agent's reflections — what its reflection turns concluded"
+                class={`${detail.action} ${detail.iconAction} ${styles.hact}`}
+                href={`/conversations/reflect-${encodeURIComponent(id)}`}
+                data-label="Reflect"
+                aria-label="Self-reflection sub-process"
+                title="Open this agent's self-reflection sub-process (reflect-<id>) in the agent view"
               >
                 <Icon name="journal" size={16} />
               </a>
@@ -409,8 +412,9 @@ export function Chat({
           )}
           <button
             type="button"
-            class={`${detail.action} ${detail.iconAction}`}
+            class={`${detail.action} ${detail.iconAction} ${styles.hact}`}
             aria-expanded={panel}
+            data-label="Context"
             aria-label="Context"
             title={panel ? 'Hide the context' : 'Context: what the next model call would be shown'}
             onClick={() => setPanel(!panel)}
@@ -419,12 +423,13 @@ export function Chat({
           </button>
           {!ro && (
             <>
-              <button type="button" class={`${detail.action} ${detail.iconAction}`} aria-label="End session" title="End session" onClick={endSession}>
+              <button type="button" class={`${detail.action} ${detail.iconAction} ${styles.hact}`} data-label="End" aria-label="End session" title="End session" onClick={endSession}>
                 <Icon name="power" size={16} />
               </button>
               <button
                 type="button"
-                class={`${detail.action} ${detail.iconAction} ${detail.danger}`}
+                class={`${detail.action} ${detail.iconAction} ${styles.hact} ${detail.danger}`}
+                data-label="Delete"
                 aria-label="Delete"
                 title="Delete this conversation"
                 onClick={remove}
@@ -437,8 +442,9 @@ export function Chat({
         {hasBoard && onToggleBoard && (
           <button
             type="button"
-            class={`${detail.action} ${detail.iconAction} ${styles.boardBtn}`}
+            class={`${detail.action} ${detail.iconAction} ${styles.hact} ${styles.boardBtn}`}
             aria-expanded={boardOpen}
+            data-label="Board"
             aria-label="Board"
             title={boardOpen ? 'Hide the board' : 'Show the board'}
             onClick={onToggleBoard}
@@ -449,7 +455,8 @@ export function Chat({
         {!ro && chat.busy && (
           <button
             type="button"
-            class={`${detail.action} ${detail.iconAction} ${detail.danger} ${styles.stopBtn}`}
+            class={`${detail.action} ${detail.iconAction} ${styles.hact} ${detail.danger} ${styles.stopBtn}`}
+            data-label="Stop"
             aria-label="Stop the conversation"
             title="Stop the conversation"
             onClick={cancel}
@@ -1184,8 +1191,9 @@ function PlanButton(props: { id: string; mode: string; onChange: (mode: string) 
     return (
       <button
         type="button"
-        class={`${detail.action} ${detail.iconAction}`}
+        class={`${detail.action} ${detail.iconAction} ${styles.hact}`}
         data-mode={props.mode}
+        data-label="Plan"
         disabled={busy}
         aria-label={`Plan: ${props.mode}`}
         title={`${PLAN_HELP[props.mode] ?? `Plan: ${props.mode}`}. Click for ${next}.`}

@@ -102,6 +102,28 @@
   gap: var(--space-2);
 }
 
+/* Every icon action in the chat header carries a small label under its icon,
+   so the row reads at a glance. */
+.hact {
+  flex-direction: column;
+  gap: 1px;
+  width: auto;
+  min-width: 32px;
+  padding: 3px var(--space-2) 2px;
+}
+
+.hact::after {
+  content: attr(data-label);
+  font-size: var(--text-2xs);
+  line-height: 1;
+  color: var(--text-2);
+}
+
+.hact[aria-expanded='true']::after,
+.hact[aria-pressed='true']::after {
+  color: var(--text);
+}
+
 
 /* The conversation's controls are the shared icon actions
    (components/Detail.module.css); Context, while its panel is open, is light
