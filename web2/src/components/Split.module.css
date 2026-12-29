@@ -10,7 +10,10 @@
 .list {
   position: sticky;
   top: 0;
-  max-height: calc(100dvh - 120px);
+  /* Capped so the list plus the section header and content padding fit the
+     viewport exactly — a looser cap leaves .main a few pixels of phantom
+     overflow and a scrollbar that appears for no reason. */
+  max-height: calc(100dvh - 136px);
   overflow-y: auto;
   /* The gutter is reserved whether or not the bar shows, so folding rows
      (e.g. sub-agents) never changes the list's width. */

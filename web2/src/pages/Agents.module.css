@@ -188,69 +188,43 @@
   }
 }
 
-/* The activity pane: the agent's chat in the middle — a little narrower to
-   leave the side panel room within the page's 10% side padding — and the
-   agent's specifics in the panel on the right. */
+/* The activity pane is one full-width column: the chat uses all the room the
+   pane has. A process's details are a button pop-up (below), never a column
+   that narrows the chat. */
 .activity {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(230px, 280px);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
+}
+
+/* The back-to-list link and the process details button share one row above
+   the chat. */
+.activityHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.backRow {
+  justify-self: start;
 }
 
 .activityMain {
   min-width: 0;
 }
 
-/* The back-to-list link spans the activity grid, above the chat and panel;
-   it hugs the left edge instead of stretching across the row. */
-.backRow {
-  grid-column: 1 / -1;
-  justify-self: start;
-}
-
+/* The process details pop-up: a card under the activity's head row, the same
+   shape as the chat's context pop-up. It scrolls on its own when long. */
 .activitySide {
-  position: sticky;
-  top: 0;
-  max-height: calc(100dvh - 125px);
+  max-height: calc(100dvh - 200px);
   overflow-y: auto;
-  padding: var(--space-2);
-  background: var(--surface);
-  border: 2px solid var(--edge);
-  border-radius: 0;
 }
 
-/* Below 1200px the pane is too narrow for chat and panel side by side — the
-   composer overflowed its frame — so the details drop under the activity. */
-@media (max-width: 1199px) {
-  .activity {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .activitySide {
-    position: static;
-    max-height: none;
-    overflow: visible;
-  }
-}
-
-/* On a phone the chat comes first; the details — and the orchestrator's
-   board — sit behind a toggle below it. On a desktop the toggle is hidden
-   and the panel always shows beside the chat. */
 .sideToggle {
-  display: none;
-}
-
-@media (max-width: 767px) {
-  .sideToggle {
-    display: inline-flex;
-    align-self: start;
-    justify-self: start;
-  }
-
-  .activitySide.sideHidden {
-    display: none;
-  }
+  display: inline-flex;
+  align-self: start;
+  justify-self: start;
 }
 
 /* The New agent pop-up: a native dialog over a dimmed page, like Confirm's. */

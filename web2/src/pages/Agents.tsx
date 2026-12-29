@@ -44,9 +44,9 @@ function writeCollapsed(s: Set<string>) {
 /**
  * Agents (adr/web-ui.md §5): every agent the runtime runs — conversations,
  * processes, goals — in one list beside its activity. Every agent opens the
- * same activity shape (the chat); what is specific to a goal or process sits
- * in the panel on the right. On a desktop the list sits beside the pane, on a
- * phone it gives way to it. /processes/… deep links open the process here.
+ * same activity shape (the chat, full width); what is specific to a process
+ * sits behind a details button pop-up. On a desktop the list sits beside the
+ * pane, on a phone it gives way to it. /processes/… deep links open here.
  */
 export function Agents() {
   const { params } = useRoute();
@@ -74,7 +74,9 @@ export function Agents() {
   );
 }
 
-/** The activity pane: the agent's chat in the middle, its specifics on the right. */
+/** The activity pane: the agent's chat across the full pane width; a process's
+ * details sit behind a button pop-up (the same shape as the chat's context
+ * pop-up), never in a column that narrows the chat. */
 function Activity({ id, isProcess, onRenamed }: { id: string; isProcess: boolean; onRenamed: () => void }) {
   // The list carries the roster's fields; the single-agent GET does not.
   const { data: conv } = useLive(
@@ -86,33 +88,36 @@ function Activity({ id, isProcess, onRenamed }: { id: string; isProcess: boolean
     ['turn_start', 'turn_end'],
     `${id}:${isProcess}`,
   );
-  // The board is local to the session; it rides on the right of an
-  // orchestrator agent (the role that posts to it).
+  // The board is local to the session; it rides as a pop-up from the chat's
+  // header of an orchestrator agent (the role that posts to it).
   const orchestrator = !isProcess && (!conv?.role || conv.role === 'orchestrator');
-  // On a phone the chat comes first and the details sit behind a toggle below
-  // it; on a desktop the panel is always beside the chat.
-  const [showSide, setShowSide] = useState(false);
+  // A process's details are a button pop-up above the chat, like the chat's
+  // own context pop-up — the chat keeps the pane's full width.
+  const [showDetails, setShowDetails] = useState(false);
+  const [showBoard, setShowBoard] = useState(false);
   return (
     <div class={styles.activity}>
-      <a class={`${detail.back} ${styles.backRow}`} href="/conversations" aria-label="All agents">‹</a>
+      <div class={styles.activityHead}>
+        <a class={`${detail.back} ${styles.backRow}`} href="/conversations" aria-label="All agents">‹</a>
+        {isProcess && (
+          <button type="button" class={`buttonSecondary ${styles.sideToggle}`} aria-expanded={showDetails} onClick={() => setShowDetails((s) => !s)}>
+            {showDetails ? 'Hide details' : 'Details'}
+          </button>
+        )}
+      </div>
+      {isProcess && showDetails && (
+        <section class={`card ${styles.activitySide}`} aria-label="Process details">
+          <ProcessPanel id={id} />
+        </section>
+      )}
       <div class={styles.activityMain}>
         {!isProcess && <CapRequests agent={id} />}
         {isProcess ? (
           <ProcessChat id={id} />
         ) : (
-          <Chat id={id} onRenamed={onRenamed} hasBoard={orchestrator} boardOpen={showSide} onToggleBoard={() => setShowSide((s) => !s)} />
+          <Chat id={id} onRenamed={onRenamed} hasBoard={orchestrator} boardOpen={showBoard} onToggleBoard={() => setShowBoard((s) => !s)} />
         )}
       </div>
-      {isProcess && (
-        <>
-          <button type="button" class={`buttonSecondary ${styles.sideToggle}`} aria-expanded={showSide} onClick={() => setShowSide((s) => !s)}>
-            {showSide ? 'Hide details' : 'Details'}
-          </button>
-          <aside class={`${styles.activitySide} ${showSide ? '' : styles.sideHidden}`} aria-label="Process details">
-            <ProcessPanel id={id} />
-          </aside>
-        </>
-      )}
     </div>
   );
 }
