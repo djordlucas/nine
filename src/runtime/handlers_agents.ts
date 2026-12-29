@@ -30,6 +30,7 @@ import { createHash } from "node:crypto";
 
 import { HostAbiVersion, adoptLoop, sha256Of } from "./loop_blob.js";
 import "../memory/loop_blobs.js";
+import "../memory/loop_sources.js";
 import { loopCompiler } from "../toolchain/javy.js";
 import { patchClass } from "../util/patch.js";
 

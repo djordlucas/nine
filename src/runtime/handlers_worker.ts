@@ -22,8 +22,12 @@
 // emitProgress relies on the same single-read atomicity).
 
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { execFile as execFileCb } from "node:child_process";
+import { promisify } from "node:util";
 import type { Socket } from "node:net";
 import path from "node:path";
+
+const execFileAsync = promisify(execFileCb);
 
 import type { Dispatcher } from "../agent/dispatcher.js";
 import { BoardQueued, BoardRunning, type BoardTaskPatch } from "../memory/board.js";
@@ -252,17 +256,24 @@ async function waitPidExit(pid: number, budgetMs: number): Promise<boolean> {
   return !pidAlive(pid);
 }
 
-// pidLooksLikeWorker is the pid-reuse guard for the boot sweep: on Linux the
-// cmdline of a real worker child always contains its `-worker` subcommand. When
-// /proc is unreadable (non-Linux) it stays permissive and returns true.
+// pidLooksLikeWorker is the pid-reuse guard for the boot sweep: the cmdline of
+// a real worker child always contains its `-worker` subcommand. Linux reads it
+// from /proc; elsewhere (macOS) it falls back to `ps`. Only when both fail is
+// it permissive — a sweep that cannot tell must not kill an innocent process,
+// but on a host with neither /proc nor ps there is nothing to guard with.
 async function pidLooksLikeWorker(pid: number): Promise<boolean> {
-  let raw: Buffer;
   try {
-    raw = await readFile(`/proc/${pid}/cmdline`);
+    const raw = await readFile(`/proc/${pid}/cmdline`);
+    return raw.toString("utf8").replace(/\0/g, " ").includes("-worker");
+  } catch {
+    // no /proc (non-Linux): ask ps for the command line
+  }
+  try {
+    const { stdout } = await execFileAsync("ps", ["-p", String(pid), "-o", "command="], { timeout: 2000 });
+    return stdout.includes("-worker");
   } catch {
     return true;
   }
-  return raw.toString("utf8").replace(/\0/g, " ").includes("-worker");
 }
 
 // requeueOrphanClaims puts board tasks claimed by dead agent-workers back to

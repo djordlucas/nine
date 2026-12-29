@@ -17,14 +17,22 @@
 //   - node:wasi's WASI constructor takes stdio as file descriptors instead of
 //     file paths, so callers pass a connected socket fd directly (main.ts)
 //     instead of wasmtime's FIFO paths.
-//   - wasip2 components cannot run on this Node.js: V8 13.6 exposes no
+//   - wasip2 components cannot run in-process on this Node.js: V8 exposes no
 //     WebAssembly.Component (the component-model JS API) and node:wasi has
-//     only preview1 bindings — see runComponent.
+//     only preview1 bindings. They run out-of-process through the
+//     component-model CLI (@bytecodealliance/jco) — see runComponent — with
+//     the caller's stdio file descriptors attached to the child, so the
+//     module's stdio is still the daemon socket itself.
 //
 // Error text mirrors the Go mapping: wasmtime errors → "wasm host: <msg>",
 // traps → "wasm trap: <msg>", clean proc_exit(0) → nil, non-zero proc_exit →
 // "wasm host: Exited with i32 exit status N" (wasmtime's I32Exit message).
 
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { WASI } from "node:wasi";
 
 // The repo's tsconfig lib is ES2022, and TypeScript keeps the WebAssembly
@@ -324,19 +332,56 @@ function runCore(moduleBytes: Uint8Array, opts: CoreRunOptions): number {
   }
 }
 
+// jcoRunner resolves the component-model runner CLI shipped by
+// @bytecodealliance/jco (a runtime dependency): its dist/jco.js is spawned as
+// `node jco.js run <module.wasm> [args…]` with the caller's stdio fds, so the
+// component's WASI stdio is the same socket/fd the in-process wasip1 path
+// gets. Throws the loud error when the package is not installed.
+function jcoRunner(): string {
+  try {
+    const req = createRequire(import.meta.url);
+    // The package's exports map does not expose the CLI (bin: dist/jco.js),
+    // so resolve the package entry and take the sibling CLI file.
+    const entry = req.resolve("@bytecodealliance/jco");
+    return path.join(path.dirname(entry), "jco.js");
+  } catch {
+    throw new Error(
+      "wasm host: wasip2 components need the component-model runtime @bytecodealliance/jco (npm install @bytecodealliance/jco); this Node.js (" +
+        `V8 ${process.versions.v8}) has no WebAssembly.Component in-process; use the wasip1 module (agent-wasip1.wasm) for in-process runs`,
+    );
+  }
+}
+
 // runComponent is the wasip2 path (Go: wasmtime_component_linker_add_wasip2 +
 // wasi:cli/run@0.2.12#run). The bundled agent-wasip2.wasm is a component-model
-// binary (header layer version 0x0d) importing the wasi:*@0.2.x interfaces.
-// This Node.js (V8 13.6) exposes no WebAssembly.Component — the component
-// bytes do not even validate — and node:wasi implements preview1 only, so
-// components cannot be instantiated here at all. wasmtime handled them in
-// the Go runner; in Node this needs a component-model runtime (wanted npm:
-// @bytecodealliance/jco or wasm-tools) or a Node with component-model
-// support. Fail loudly rather than silently mis-running the module.
-function runComponent(): never {
-  throw new Error(
-    `wasm host: wasip2 components are not runnable on this Node.js (V8 ${process.versions.v8} has no WebAssembly.Component and node:wasi implements preview1 only); use the wasip1 module (agent-wasip1.wasm)`,
-  );
+// binary importing the wasi:*@0.2.x interfaces; Node cannot instantiate it
+// in-process, so it runs as a `jco run` child with the caller's stdio fds
+// attached — the module's stdin/stdout is the daemon socket exactly as in
+// the wasip1 path. The linear-memory cap has no jco equivalent (jco exposes
+// none), so it applies to wasip1 only. Returns the WASI exit code like
+// runCore; traps and non-zero exits surface through the child's stderr and
+// exit status.
+async function runComponent(moduleBytes: Uint8Array, opts: CoreRunOptions): Promise<number> {
+  const jco = jcoRunner();
+  const dir = await mkdtemp(path.join(os.tmpdir(), "nine-wasip2-"));
+  try {
+    const wasmPath = path.join(dir, "module.wasm");
+    await writeFile(wasmPath, moduleBytes, { mode: 0o600 });
+    // argv[0] is the program name for wasip1; jco supplies its own argv[0]
+    // (the module path), so pass the caller's args after it.
+    const args = opts.args.slice(1);
+    const code: number = await new Promise((resolve, reject) => {
+      const p = spawn(process.execPath, [jco, "run", wasmPath, ...args], {
+        stdio: [opts.stdinFd, opts.stdoutFd, opts.stderrFd],
+        env: opts.env,
+      });
+      p.on("error", (err) => reject(new Error(`wasm host: ${errText(err)}`)));
+      p.on("close", (c) => resolve(c ?? 0));
+    });
+    return code;
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 // run is the port of wasmhost.Run: instantiate the module and run it to
@@ -364,7 +409,18 @@ export async function runWithLimit(
   memLimitBytes: number,
   ...args: string[]
 ): Promise<void> {
-  if (format === "wasip2") runComponent();
+  if (format === "wasip2") {
+    const code = await runComponent(moduleBytes, {
+      stdinFd,
+      stdoutFd,
+      stderrFd: 2, // wasi_config_inherit_stderr
+      args: args.length > 0 ? args : ["agent"],
+      env: process.env, // wasi_config_inherit_env
+      memLimitBytes: 0, // no jco equivalent; wasip1-only
+    });
+    if (code === 0) return;
+    throw new Error(`wasm host: Exited with i32 exit status ${code}`);
+  }
   // cArgv: args[0] is the program name; without args argv is ["agent"].
   const argv = args.length > 0 ? args : ["agent"];
   const code = runCore(moduleBytes, {
@@ -400,7 +456,15 @@ export async function runInheritWithLimit(
     // Go returns (1, "wasm host: ...") for a wasmtime error without an exit
     // status on this path.
     try {
-      runComponent();
+      const code = await runComponent(moduleBytes, {
+        stdinFd: 0,
+        stdoutFd: 1,
+        stderrFd: 2,
+        args: ["main"], // make_wasi_inherit's argv
+        env: {}, // make_wasi_inherit does not inherit the environment
+        memLimitBytes: 0,
+      });
+      return [code, null];
     } catch (err) {
       return [1, err instanceof Error ? err : new Error(String(err))];
     }

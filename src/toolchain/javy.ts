@@ -55,6 +55,21 @@ export async function javyVersion(bin: string): Promise<string> {
   }
 }
 
+// javyCompileSubcommand is the subcommand that builds JS to wasm: javy v9
+// renamed `compile` to `build` (older releases only have `compile`). Detected
+// once per process and cached.
+let compileSubcommand: string | null = null;
+async function javyCompileSubcommandOf(bin: string): Promise<string> {
+  if (compileSubcommand !== null) return compileSubcommand;
+  try {
+    const { stdout } = await runJavy(bin, ["--help"]);
+    compileSubcommand = /\n\s*build\s/.test(stdout) ? "build" : "compile";
+  } catch {
+    compileSubcommand = "compile";
+  }
+  return compileSubcommand;
+}
+
 // LoopCompileFn compiles JS source to a wasm blob. The daemon's write path
 // and the MCP server both call compileLoopJS; tests swap the module hook.
 export type LoopCompileFn = (source: string) => Promise<{ bytes: Uint8Array; toolchain: string }>;
@@ -69,7 +84,8 @@ export const compileLoopJS: LoopCompileFn = async (source: string): Promise<{ by
     const entry = path.join(dir, "entry.js");
     const out = path.join(dir, "entry.wasm");
     await writeFile(entry, source, { mode: 0o600 });
-    await runJavy(bin, ["compile", entry, "-o", out], { cwd: dir });
+    const sub = await javyCompileSubcommandOf(bin);
+    await runJavy(bin, [sub, entry, "-o", out], { cwd: dir });
     const bytes = new Uint8Array(await readFile(out));
     const version = await javyVersion(bin);
     return { bytes, toolchain: version === "" ? "javy" : version };

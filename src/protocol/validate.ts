@@ -64,7 +64,13 @@ const clientMsgSpecs: Map<MsgType, ClientMsgSpec> = new Map<MsgType, ClientMsgSp
   [TypeToolRestore, { required: [needToolName, needText] }],
   [TypePluginCall, { required: [needToolName] }],
   [TypeHumanInputAnswer, { required: [needRequestID] }],
-  [TypeGrantsDecide, { required: [needRequestID, needText] }],
+  [TypeGrantsDecide, {
+    required: [needRequestID, needText],
+    // The per-agent form (§7a: workspace grant/deny/revoke) names the agent
+    // instead of a request id.
+    satisfiedBy: (m) => (m.agent_id ?? "") !== "" && (m.text ?? "") !== "",
+    altDesc: "agent_id with the action as text",
+  }],
   [TypeGoalCreate, { required: [needText] }],
   [TypeGoalDelete, { required: [needText] }],
   [TypeGoalSetStatus, { required: [needID, needText] }],

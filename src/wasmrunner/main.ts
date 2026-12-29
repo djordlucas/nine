@@ -204,7 +204,7 @@ async function runListen(listenPath: string): Promise<Error | null> {
   }
 }
 
-async function run(socketPath: string, moduleArgs: string[]): Promise<Error | null> {
+async function run(socketPath: string, moduleArgs: string[], forwardPid = false): Promise<Error | null> {
   const conn = net.connect(socketPath);
   try {
     await new Promise<void>((resolve, reject) => {
@@ -215,7 +215,7 @@ async function run(socketPath: string, moduleArgs: string[]): Promise<Error | nu
     return new Error(`dial daemon socket: ${errText(err)}`);
   }
   try {
-    return await bridge(conn, moduleArgs);
+    return await bridge(conn, moduleArgs, forwardPid);
   } finally {
     conn.destroy();
   }
@@ -234,7 +234,7 @@ async function run(socketPath: string, moduleArgs: string[]): Promise<Error | nu
 // the socket's own buffering replacing the FIFO pumps. wasi.start() blocks
 // the event loop while the module runs, which is fine: nothing else in this
 // process needs the loop, the module itself owns the socket.
-async function bridge(conn: net.Socket, moduleArgs: string[] | null): Promise<Error | null> {
+async function bridge(conn: net.Socket, moduleArgs: string[] | null, forwardPid = false): Promise<Error | null> {
   try {
     // 1. Handshake: the daemon passes the module over stdin.
     const hs = await readHandshake();
@@ -251,7 +251,14 @@ async function bridge(conn: net.Socket, moduleArgs: string[] | null): Promise<Er
     const memLimitBytes = (hs.max_memory_mb ?? 0) * 1024 * 1024;
     // The agent identity flags are forwarded to the module as its WASI argv
     // (moduleArgs is null in listen mode; host.run defaults argv to ["agent"]).
-    await instantiateAndRun(hs.format, moduleBytes, fd, fd, memLimitBytes, moduleArgs ?? []);
+    const args = moduleArgs ?? [];
+    // wasip1 modules define -pid (the runner's own, since a WASI module's
+    // os.Getpid is 0); the wasip2 component build does not, so it is only
+    // appended for wasip1.
+    if (forwardPid && hs.format !== "wasip2") {
+      args.push("--pid", String(process.pid));
+    }
+    await instantiateAndRun(hs.format, moduleBytes, fd, fd, memLimitBytes, args);
     return null;
   } catch (err) {
     return err instanceof Error ? err : new Error(String(err));
@@ -319,11 +326,11 @@ async function main(): Promise<void> {
   }
   // Under wasip2 the module's os.Getpid() is 0 (WASI exposes no pid), so in
   // agent mode the runner forwards its own — the daemon requires a pid on
-  // register. Tool modules get no --pid: they are model-written and may not
-  // parse it.
-  if (!tool) {
-    moduleArgs.push("--pid", String(process.pid)); // os.Getpid()
-  }
+  // register. The shipped wasip2 component build does not define the -pid
+  // flag (its flag set is smaller), so --pid is appended only for wasip1,
+  // after the handshake reveals the format (see bridge). Tool modules get no
+  // --pid: they are model-written and may not parse it.
+  const forwardPid = !tool;
   let err: Error | null;
   if (oneshot) {
     err = await runOneshot();
@@ -337,9 +344,9 @@ async function main(): Promise<void> {
     if (input !== undefined && input !== "") {
       toolArgs.push(input);
     }
-    err = await run(socket, toolArgs);
+    err = await run(socket, toolArgs, false);
   } else {
-    err = await run(socket, moduleArgs);
+    err = await run(socket, moduleArgs, forwardPid);
   }
   if (err) {
     await writeStderr(`nine-wasm-runner: ${errText(err)}\n`);

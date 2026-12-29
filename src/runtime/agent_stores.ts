@@ -4,6 +4,7 @@ import { DBEntry, type DBFile } from "../backup/backup.js";
 import { log } from "../util/logger.js";
 import { provisionNewAgentDatabase, recordAgentVersionBestEffort } from "./agent_identity.js";
 import { writeWorkspaceBaseline } from "./agent_workspace.js";
+import { provisionStockLoopForAgent } from "./loop_blob.js";
 import { AgentStores, DefaultAgentID, type SessionIndexEntry } from "../memory/agent_stores.js";
 import { AgentActive, type Agent as MemoryAgent, AgentPatch, AgentVersion } from "../memory/agents.js";
 import type { BoardTask, BoardTaskPatch } from "../memory/board.js";
@@ -45,6 +46,18 @@ export class agentStoreRouter {
   // noteOpen records an agent store as open (called from storeFor's lazy open).
   noteOpen(agentID: string, st: MemoryStore): void {
     this.openStores.set(agentID, st);
+  }
+
+  // openAgentStore opens the agent's database and records it as open, so a
+  // synchronous storeFor right after resolves to the agent's store instead of
+  // falling back to the registry. The conversation-creation path calls this
+  // (after writing the session index) before building the worker, whose loop
+  // binds its memory store at build time — without it the session's writes
+  // (skills, memory, journal) would land in the registry's nine.db.
+  async openAgentStore(agentID: string): Promise<MemoryStore> {
+    const st = await this.mgr.agentStore(agentID);
+    this.noteOpen(agentID, st);
+    return st;
   }
 
   // eachOpenStore yields every agent store the manager or this router has
@@ -95,6 +108,21 @@ export class agentStoreRouter {
         (st) => this.noteOpen(agentID, st),
         () => {},
       );
+      return this.mgr.registry();
+    }
+    // A process's live session (a config-declared watcher's session id is its
+    // process id) is not in the session index: route it by the process row's
+    // owner, so its board, memory and journal resolve to the owning agent's
+    // database (§1/§6) instead of falling through to the registry.
+    const procs = this.processesOfSession(sessionID) ?? [];
+    const p = procs[0];
+    if (p !== undefined) {
+      const owner = this.processOwnerAgent(p);
+      const st = this.openStores.get(owner) ?? this.mgr.openStoreMap().get(owner);
+      if (st !== undefined) {
+        return st;
+      }
+      return this.ownerStore(owner);
     }
     return this.mgr.registry();
   }
@@ -213,6 +241,8 @@ export class agentStoreRouter {
     const st = this.openStores.get(DefaultAgentID) ?? this.mgr.openStoreMap().get(DefaultAgentID);
     return st ?? this.mgr.registry();
   }
+
+
   boardTaskList(s: string, l: number, o: number): BoardTask[] | null {
     const out: BoardTask[] = [];
     for (const st of this.eachOpenStore()) {
@@ -609,6 +639,10 @@ export class agentStoreRouter {
     // import gets none (§8: the operator grants what they choose).
     if (a.status === AgentActive) {
       writeWorkspaceBaseline(this.mgr.registry(), a.id);
+      // §2: a new agent on a build with a bundled module gets the stock loop.
+      void provisionStockLoopForAgent(this.mgr, a.id).catch((err: unknown) => {
+        log.warn("provision stock loop", "agent", a.id, "err", err);
+      });
     }
     return a;
   }
@@ -617,6 +651,9 @@ export class agentStoreRouter {
     provisionNewAgentDatabase(this.mgr, a.id, a.version);
     if (a.status === AgentActive) {
       writeWorkspaceBaseline(this.mgr.registry(), a.id);
+      void provisionStockLoopForAgent(this.mgr, a.id).catch((err: unknown) => {
+        log.warn("provision stock loop", "agent", a.id, "err", err);
+      });
     }
     return a;
   }
@@ -950,6 +987,13 @@ export class agentStoreRouter {
   // a conversation is created).
   sessionIndexSet(id: string, agentID: string): void {
     this.mgr.registry().sessionIndexSet(id, agentID, "active");
+  }
+
+  // sessionIndexGet reads a session's agent back from the registry index — the
+  // reverse routing handleBoardCreate needs to send a post naming a
+  // conversation to that conversation's agent's board (§6).
+  sessionIndexGet(id: string): [string, boolean] {
+    return this.mgr.registry().sessionIndexGet(id);
   }
 
   // --- backup: every db, each VACUUM INTO its own file (Q33) ---
