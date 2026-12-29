@@ -9,7 +9,7 @@
   --surface-2: #eceae2;
   /* Paler than the ink so outlines read as rules, not walls; the hard
      offset shadows keep their ink and carry the brutalist punch. */
-  --border: #45423c;
+  --border: #6e6a61;
   --edge: var(--border);
   --ink: #141414;
   --ink-text: #f6f4ee;
@@ -66,7 +66,7 @@
   --bg: #121212;
   --surface: #1b1b1b;
   --surface-2: #262626;
-  --border: #b3afa4;
+  --border: #8f8b81;
   --edge: var(--border);
   --ink: #f2f0ea;
   --ink-text: #121212;
@@ -91,7 +91,7 @@
     --bg: #121212;
     --surface: #1b1b1b;
     --surface-2: #262626;
-    --border: #b3afa4;
+    --border: #8f8b81;
     --edge: var(--border);
     --ink: #f2f0ea;
     --ink-text: #121212;

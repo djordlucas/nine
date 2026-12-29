@@ -177,6 +177,7 @@ type Row = {
   name: string;
   meta: string;
   age?: string;
+  ageSeconds?: number;
   href: string;
   state?: string;
   badge?: string;
@@ -415,6 +416,8 @@ function Roster({
             : c.updated_at
               ? ago(c.updated_at)
               : undefined,
+        ageSeconds:
+          c.age_seconds ?? (c.updated_at ? Math.floor((Date.now() - new Date(c.updated_at).getTime()) / 1000) : undefined),
         href: `/conversations/${encodeURIComponent(id)}`,
         status: c.status,
         planMode: c.plan_mode,
@@ -444,6 +447,18 @@ function Roster({
     (chip === 'goal' && r.type === 'goal');
   const visible = rows.filter((r) => (!r.parent || !collapsed.has(r.parent)) && chipOk(r) && textOk(r));
   const hasKids = (r: Row) => (subs.get(r.id)?.size ?? 0) > 0;
+
+  // Conversations idle for more than two days fold behind an "Older" button —
+  // unless the operator is filtering, when every match should show.
+  const TWO_DAYS_S = 2 * 24 * 60 * 60;
+  const filtering = filter.trim() !== '' || chip !== 'all';
+  const oldIds = new Set(
+    rows.filter((r) => !filtering && r.type === 'conversation' && !r.current && (r.ageSeconds ?? 0) > TWO_DAYS_S).map((r) => r.id),
+  );
+  const isFolded = (r: Row) => oldIds.has(r.id) || (r.parent !== undefined && oldIds.has(r.parent));
+  const [showOlder, setShowOlder] = useState(false);
+  const recent = visible.filter((r) => !isFolded(r));
+  const older = visible.filter(isFolded);
 
   // Row actions: rename, copy link, delete a conversation; start/stop a process.
   const removeConversation = async (r: Row) => {
@@ -496,51 +511,14 @@ function Roster({
   // Processes and goals under one label, conversations and sub-agents under
   // another; the list is ordered so each group is one run.
   const groupOf = (r: Row) => (r.type === 'process' || r.type === 'goal' ? 'Processes' : 'Conversations');
-  const groupCounts = visible.reduce((m, r) => {
+  const groupCounts = recent.reduce((m, r) => {
     const g = groupOf(r);
     m.set(g, (m.get(g) ?? 0) + 1);
     return m;
   }, new Map<string, number>());
 
-  return (
-    <nav class={split.list} aria-label="Agents">
-      <ListHead>
-        <FilterBar
-          search={filter}
-          onSearch={setFilter}
-          searchLabel="Filter agents"
-          searchPlaceholder=""
-          options={chips.map(([v, label]) => ({ value: v, label, count: chipCounts.get(v) ?? 0 }))}
-          value={chip}
-          onChange={setChip}
-          optionsLabel="Filter by type"
-          optionsLayout="dropdown"
-          actions={
-            <button type="button" class="button buttonCompact" onClick={() => { setAgentPick(null); setPicking(true); }} disabled={busy}>
-              run
-            </button>
-          }
-        />
-      </ListHead>
-      {error && <ErrorBox message={error} />}
-      {loadError && <ErrorBox message={loadError} onRetry={() => setRetries((n) => n + 1)} />}
-      {procs.error && <ErrorBox message={procs.error} onRetry={() => setRetries((n) => n + 1)} />}
-      {!data && !procs.data && !loadError && !procs.error && <Loading />}
-      {data && procs.data && rows.length === 0 && (
-        <p class="empty">
-          No agents yet. Start one, or <a href="/builder/agents">author one in the Builder</a>.
-        </p>
-      )}
-      {rows.length > 0 && visible.length === 0 && <p class="empty">No agent matches.</p>}
-      {visible.length > 0 && (
-        <ul>
-          {visible.map((r, i) => (
-            <Fragment key={`${r.type}:${r.id}`}>
-              {groupOf(r) !== (i > 0 ? groupOf(visible[i - 1]) : null) && (
-                <li class={styles.groupHead}>
-                  {groupOf(r)} · {groupCounts.get(groupOf(r))}
-                </li>
-              )}
+  // One roster row, shared by the main list and the "Older" fold.
+  const rowFrag = (r: Row) => (
               <li>
                 <div class={styles.rowLine}>
                   <a
@@ -650,10 +628,70 @@ function Roster({
                 </span>
               </div>
               </li>
+  );
+
+  return (
+    <nav class={split.list} aria-label="Agents">
+      <ListHead>
+        <FilterBar
+          search={filter}
+          onSearch={setFilter}
+          searchLabel="Filter agents"
+          searchPlaceholder=""
+          options={chips.map(([v, label]) => ({ value: v, label, count: chipCounts.get(v) ?? 0 }))}
+          value={chip}
+          onChange={setChip}
+          optionsLabel="Filter by type"
+          optionsLayout="dropdown"
+          actions={
+            <button type="button" class="button buttonCompact" onClick={() => { setAgentPick(null); setPicking(true); }} disabled={busy}>
+              run
+            </button>
+          }
+        />
+      </ListHead>
+      {error && <ErrorBox message={error} />}
+      {loadError && <ErrorBox message={loadError} onRetry={() => setRetries((n) => n + 1)} />}
+      {procs.error && <ErrorBox message={procs.error} onRetry={() => setRetries((n) => n + 1)} />}
+      {!data && !procs.data && !loadError && !procs.error && <Loading />}
+      {data && procs.data && rows.length === 0 && (
+        <p class="empty">
+          No agents yet. Start one, or <a href="/builder/agents">author one in the Builder</a>.
+        </p>
+      )}
+      {rows.length > 0 && visible.length === 0 && <p class="empty">No agent matches.</p>}
+      {recent.length > 0 && (
+        <ul>
+          {recent.map((r, i) => (
+            <Fragment key={`${r.type}:${r.id}`}>
+              {groupOf(r) !== (i > 0 ? groupOf(recent[i - 1]) : null) && (
+                <li class={styles.groupHead}>
+                  {groupOf(r)} · {groupCounts.get(groupOf(r))}
+                </li>
+              )}
+              {rowFrag(r)}
             </Fragment>
           ))}
         </ul>
       )}
+      {older.length > 0 &&
+        (showOlder ? (
+          <ul>
+            <li class={styles.groupHead}>Older · {older.length}</li>
+            {older.map((r) => (
+              <Fragment key={`${r.type}:${r.id}`}>{rowFrag(r)}</Fragment>
+            ))}
+            <li>
+              <button type="button" class={`buttonGhost ${styles.olderBtn}`} onClick={() => setShowOlder(false)}>
+                Hide older
+              </button>
+            </li>
+          </ul>
+        ) : (
+          <button type="button" class={`buttonGhost ${styles.olderBtn}`} onClick={() => setShowOlder(true)}>
+            Older · {older.length} ›
+          </button>
+        ))}
       <dialog
         ref={picker}
         class={styles.dialog}
