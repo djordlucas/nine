@@ -29,7 +29,6 @@ const views = [
   { path: '/data/files', label: 'Files' },
   { path: '/data/database', label: 'Database' },
   { path: '/data/sql', label: 'SQL' },
-  { path: '/data/self-model', label: 'Self-model' },
   { path: '/data/memory', label: 'Memory' },
 ];
 
@@ -54,7 +53,6 @@ export function Data() {
       {view === '/data/files' && <Files file={query.file} dir={query.file !== undefined ? parent(query.file) : (query.dir ?? '')} />}
       {view === '/data/database' && <Database table={param(params.table as string | undefined)} />}
       {view === '/data/sql' && <Sql />}
-      {view === '/data/self-model' && <SelfModel />}
       {view === '/data/memory' && <Memory memoryKey={query.key} />}
     </div>
   );
@@ -842,34 +840,6 @@ function Sql() {
           <Grid columns={result.columns} rows={result.rows} label="Result" />
         </>
       )}
-    </section>
-  );
-}
-
-/**
- * What Nine holds about itself, as every turn's self-model block carries it.
- * Read-only: it is the agent's own, changed by reflection and its memory_set.
- */
-function SelfModel() {
-  const { data, error } = useLive(async () => (await get(api.GET('/self-model'), 'the self-model')).entries, ['turn_end']);
-  return (
-    <section class={`card ${styles.self}`} aria-labelledby="self-h">
-      <h2 id="self-h">Self-model</h2>
-      <p class="muted">
-        What Nine holds about itself, in the <code>self/</code> keys every turn shows the model. Reflection and Nine's own
-        memory writes change it; it is read-only here.
-      </p>
-      {error && <p class="error">{error}</p>}
-      {!data && !error && <Loading />}
-      {data && data.length === 0 && <p class="empty">Nothing yet. The first start seeds an identity, and reflection adds to it.</p>}
-      {data?.map((e) => (
-        <section key={e.key} class={styles.selfKey} aria-label={e.key}>
-          <h3>
-            <code>{e.key}</code>
-          </h3>
-          <Markdown text={e.value} />
-        </section>
-      ))}
     </section>
   );
 }

@@ -16,4 +16,5 @@ export const unused: Record<string, string> = {
   getHealth: 'The API server’s liveness probe for a load balancer; the UI learns reachability from /auth/session.',
   llmComplete: 'One-shot LLM completion for external agents (adr/agent-processes.md P2); the UI drives turns through conversations, never raw completions.',
   patchProcess: 'Process definitions are edited from the CLI (`nine process update`); the Agents page shows the roster, and its process detail has no editor yet (adr/web-ui.md §8).',
+  getSelfModel: 'The self-model is per agent now: each agent’s definition carries it (Builder) and its reflections show under System → Reflections; the daemon-global GET /self-model view was removed with the global self-reflection.',
 };

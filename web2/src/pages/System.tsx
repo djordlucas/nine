@@ -393,8 +393,12 @@ function SessionDetail(props: { id: string; session?: Session; loaded: boolean; 
 }
 
 function Reflections() {
-  const [agent, setAgent] = useState('self-reflection');
-  const [asked, setAsked] = useState('self-reflection');
+  // Per-agent: the view opens on ?agent=<id> (the chat header's Reflections
+  // button links here); there is no daemon-global self-reflection anymore.
+  const { query } = useLocation();
+  const initial = typeof query.agent === 'string' ? query.agent : '';
+  const [agent, setAgent] = useState(initial);
+  const [asked, setAsked] = useState(initial);
   // Known sessions, as suggestions for the reflecting-session field.
   const { data: sessions } = useLive(async () => (await get(api.GET('/sessions', { params: { query: { limit: 1000 } } }), 'sessions')).data ?? [], []);
   const { data, error } = useLive(
@@ -412,17 +416,16 @@ function Reflections() {
           Reflections
         </h2>
       </header>
-      <p class="muted">What a reflecting session concluded, newest first. Nine reflects on itself as self-reflection; a process may reflect in its own session.</p>
+      <p class="muted">What an agent's reflection turns concluded, newest first. Reflection is per agent — each reflects in its own session; pick one.</p>
       <form
         class={styles.agent}
         onSubmit={(e) => {
           e.preventDefault();
-          setAsked(agent.trim() || 'self-reflection');
+          setAsked(agent.trim());
         }}
       >
-        <input class="input" aria-label="Reflecting session" list="reflection-sessions" placeholder="self-reflection" value={agent} onInput={(e) => setAgent(e.currentTarget.value)} />
+        <input class="input" aria-label="Reflecting agent" list="reflection-sessions" placeholder="agent or session id" value={agent} onInput={(e) => setAgent(e.currentTarget.value)} />
         <datalist id="reflection-sessions">
-          <option value="self-reflection" />
           {(sessions ?? []).map((x) => (
             <option key={x.id} value={x.id}>
               {x.name || x.id}

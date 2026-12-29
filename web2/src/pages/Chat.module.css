@@ -111,6 +111,12 @@
   color: var(--text);
 }
 
+/* Think, while on for the next message, reads as the active toggle. */
+.actions [aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--accent);
+}
+
 .timeline {
   list-style: none;
   margin: 0;

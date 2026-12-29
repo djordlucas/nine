@@ -77,6 +77,41 @@ export function Chat({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sock, setSock] = useState<SocketState>('connecting');
   const [panel, setPanel] = useState(false);
+  // The composer's control buttons live in the header now; their state lives
+  // here so the header buttons and the composer share it.
+  const [think, setThink] = useState(false);
+  const [attachments, setAttachments] = useState<string[]>([]);
+  const [attaching, setAttaching] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
+  // Attach a file: upload it into the workspace and name it in the message, so
+  // the agent can read it with its file tools.
+  const attach = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setAttaching(true);
+    setFormError(null);
+    try {
+      for (const f of files) {
+        const path = `uploads/${Date.now()}-${f.name.replace(/[^\w.\-]+/g, '_')}`;
+        const { error: err } = await api.PUT('/workspace/file', {
+          params: { query: { path } },
+          body: f as unknown as string,
+          bodySerializer: (b: unknown) => b as BodyInit,
+          headers: { 'Content-Type': 'application/octet-stream' },
+        });
+        if (err) throw new Error(errorMessage(err, `Could not upload ${f.name}.`));
+        setAttachments((a) => [...a, path]);
+      }
+      requestAnimationFrame(() => {
+        if (area.current) fit(area.current, MAX_INPUT);
+      });
+    } catch (e) {
+      setFormError((e as Error).message);
+    } finally {
+      setAttaching(false);
+    }
+  };
   // History paging: the newest page is in the chat; older pages render above it.
   const [historyTotal, setHistoryTotal] = useState(0);
   const [loadedCount, setLoadedCount] = useState(0);
@@ -326,6 +361,52 @@ export function Chat({
           </span>
         </div>
         <div class={styles.actions}>
+          {!ro && (
+            <>
+              <button
+                type="button"
+                class={`${detail.action} ${detail.iconAction}`}
+                disabled={attaching}
+                aria-label="Attach a file"
+                title={attaching ? 'Uploading…' : 'Attach a file: it is uploaded to the workspace and named in your message'}
+                onClick={() => fileInput.current?.click()}
+              >
+                <Icon name="filePlus" size={16} />
+              </button>
+              <input
+                ref={fileInput}
+                type="file"
+                multiple
+                aria-label="Attach files"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  void attach(e.currentTarget.files);
+                  e.currentTarget.value = '';
+                }}
+              />
+              <button
+                type="button"
+                class={`${detail.action} ${detail.iconAction}`}
+                aria-pressed={think}
+                aria-label="Think"
+                title={think ? 'Think: on for the next message' : 'Think: reason before answering the next message'}
+                onClick={() => setThink(!think)}
+              >
+                <Icon name="brain" size={16} />
+              </button>
+              {info?.plan_mode && (
+                <PlanButton id={id} mode={info.plan_mode} onChange={(plan_mode) => setInfo((i) => ({ ...(i ?? {}), plan_mode }))} onError={setFormError} bare />
+              )}
+              <a
+                class={`${detail.action} ${detail.iconAction}`}
+                href={`/system/reflections?agent=${encodeURIComponent(id)}`}
+                aria-label="Self-reflection"
+                title="This agent's reflections — what its reflection turns concluded"
+              >
+                <Icon name="journal" size={16} />
+              </a>
+            </>
+          )}
           <button
             type="button"
             class={`${detail.action} ${detail.iconAction}`}
@@ -365,6 +446,17 @@ export function Chat({
             <Icon name="board" size={16} />
           </button>
         )}
+        {!ro && chat.busy && (
+          <button
+            type="button"
+            class={`${detail.action} ${detail.iconAction} ${detail.danger} ${styles.stopBtn}`}
+            aria-label="Stop the conversation"
+            title="Stop the conversation"
+            onClick={cancel}
+          >
+            <Icon name="stop" size={16} />
+          </button>
+        )}
         {/* A phone has no room for the icon row, so the same actions live in a
             menu; on a desktop the menu is display:none and only the row shows. */}
         <details class={styles.moreMenu} ref={menuRef}>
@@ -372,6 +464,53 @@ export function Chat({
             <Icon name="menu" size={18} />
           </summary>
           <div class={styles.moreList}>
+            {!ro && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Attach a file"
+                  onClick={() => {
+                    fileInput.current?.click();
+                    closeMenu();
+                  }}
+                >
+                  <Icon name="filePlus" size={16} /> Attach
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={think}
+                  aria-label="Think"
+                  onClick={() => {
+                    setThink(!think);
+                    closeMenu();
+                  }}
+                >
+                  <Icon name="brain" size={16} /> Think
+                </button>
+                {info?.plan_mode && (
+                  <PlanButton id={id} mode={info.plan_mode} onChange={(plan_mode) => setInfo((i) => ({ ...(i ?? {}), plan_mode }))} onError={setFormError} />
+                )}
+                <a
+                  href={`/system/reflections?agent=${encodeURIComponent(id)}`}
+                  onClick={closeMenu}
+                >
+                  <Icon name="journal" size={16} /> Reflections
+                </a>
+                {chat.busy && (
+                  <button
+                    type="button"
+                    class={detail.danger}
+                    aria-label="Stop the conversation"
+                    onClick={() => {
+                      cancel();
+                      closeMenu();
+                    }}
+                  >
+                    <Icon name="stop" size={16} /> Stop
+                  </button>
+                )}
+              </>
+            )}
             <button
               type="button"
               aria-expanded={panel}
@@ -473,9 +612,17 @@ export function Chat({
             id={id}
             busy={chat.busy}
             onSend={send}
-            onCancel={cancel}
-            planMode={info?.plan_mode}
-            onPlanMode={(plan_mode) => setInfo((i) => ({ ...(i ?? {}), plan_mode }))}
+            think={think}
+            attachments={attachments}
+            error={formError}
+            setError={setFormError}
+            areaRef={area}
+            onRemoveAttachment={(p) => setAttachments((a) => a.filter((x) => x !== p))}
+            onCleared={() => {
+              setAttachments([]);
+              setThink(false);
+            }}
+            onDropFiles={(files) => void attach(files)}
           />
         </footer>
       )}
@@ -853,31 +1000,33 @@ function Question({
 const MAX_INPUT = 200;
 
 function Composer({
-  id,
   busy,
   onSend,
-  onCancel,
-  planMode,
-  onPlanMode,
+  think,
+  attachments,
+  error,
+  setError,
+  areaRef,
+  onRemoveAttachment,
+  onCleared,
+  onDropFiles,
 }: {
   id: string;
   busy: boolean;
   onSend: (text: string, think: boolean) => boolean;
-  onCancel: () => void;
-  planMode?: string;
-  onPlanMode: (mode: string) => void;
+  think: boolean;
+  attachments: string[];
+  error: string | null;
+  setError: (e: string | null) => void;
+  areaRef: { current: HTMLTextAreaElement | null };
+  onRemoveAttachment: (p: string) => void;
+  onCleared: () => void;
+  onDropFiles: (files: FileList | null) => void;
 }) {
   const [text, setText] = useState('');
-  const [think, setThink] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [attaching, setAttaching] = useState(false);
-  // Uploaded files wait here as chips until the message is sent; each can be
-  // removed before sending.
-  const [attachments, setAttachments] = useState<string[]>([]);
   // Dropping files anywhere on the composer attaches them, like the Data page.
   const [dragging, setDragging] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const area = useRef<HTMLTextAreaElement>(null);
+  const area = areaRef;
   // The custom caret: a hidden mirror of the textarea's text up to the
   // selection, whose marker's position the caret copies.
   const mirror = useRef<HTMLDivElement>(null);
@@ -910,31 +1059,6 @@ function Composer({
   }, [updateCaret]);
 
   const grow = () => fit(area.current, MAX_INPUT);
-  // Attach a file: upload it into the workspace and name it in the message, so
-  // the agent can read it with its file tools.
-  const attach = async (files: FileList | null) => {
-    if (!files?.length) return;
-    setAttaching(true);
-    setError(null);
-    try {
-      for (const f of files) {
-        const path = `uploads/${Date.now()}-${f.name.replace(/[^\w.\-]+/g, '_')}`;
-        const { error: err } = await api.PUT('/workspace/file', {
-          params: { query: { path } },
-          body: f as unknown as string,
-          bodySerializer: (b: unknown) => b as BodyInit,
-          headers: { 'Content-Type': 'application/octet-stream' },
-        });
-        if (err) throw new Error(errorMessage(err, `Could not upload ${f.name}.`));
-        setAttachments((a) => [...a, path]);
-      }
-      requestAnimationFrame(grow);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setAttaching(false);
-    }
-  };
   const submit = () => {
     // The message is the text plus one line per attached file.
     const t = [text.trim(), ...attachments.map((p) => `Attached file: ${p}`)].filter(Boolean).join('\n\n');
@@ -945,8 +1069,7 @@ function Composer({
     }
     setError(null);
     setText('');
-    setAttachments([]);
-    setThink(false);
+    onCleared();
     requestAnimationFrame(grow);
   };
 
@@ -967,7 +1090,9 @@ function Composer({
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        void attach(e.dataTransfer?.files ?? null);
+        // Dropped files attach through the same upload path as the header's
+        // Attach button.
+        void onDropFiles(e.dataTransfer?.files ?? null);
       }}
     >
       {error && <p class="error">{error}</p>}
@@ -982,7 +1107,7 @@ function Composer({
                 class={styles.attachRemove}
                 aria-label={`Remove ${p}`}
                 title="Remove this attachment"
-                onClick={() => setAttachments((a) => a.filter((x) => x !== p))}
+                onClick={() => onRemoveAttachment(p)}
               >
                 <Icon name="close" size={12} />
               </button>
@@ -1019,45 +1144,6 @@ function Composer({
           <span ref={marker} />
         </div>
         <div ref={caretEl} class={styles.caret} aria-hidden="true" />
-        <div class={styles.actions}>
-          <button
-            type="button"
-            class={styles.think}
-            disabled={attaching}
-            aria-label="Attach a file"
-            title="Attach a file: it is uploaded to the workspace and named in your message"
-            onClick={() => fileInput.current?.click()}
-          >
-            <Icon name="filePlus" size={16} /> {attaching ? 'Uploading…' : 'Attach'}
-          </button>
-          <input
-            ref={fileInput}
-            type="file"
-            multiple
-            aria-label="Attach files"
-            style={{ display: 'none' }}
-            onChange={(e) => {
-              void attach(e.currentTarget.files);
-              e.currentTarget.value = '';
-            }}
-          />
-          <button
-            type="button"
-            class={styles.think}
-            aria-pressed={think}
-            aria-label="Think"
-            title={think ? 'Think: on for the next message' : 'Think: reason before answering the next message'}
-            onClick={() => setThink(!think)}
-          >
-            <Icon name="brain" size={16} /> Think
-          </button>
-          {planMode && <PlanButton id={id} mode={planMode} onChange={onPlanMode} onError={setError} />}
-          {busy && (
-            <button type="button" class={`button ${styles.press} ${styles.stop} ${styles.actionBtn}`} onClick={onCancel}>
-              <Icon name="stop" size={16} /> Stop
-            </button>
-          )}
-        </div>
       </div>
     </form>
   );
@@ -1078,7 +1164,7 @@ const PLAN_HELP: Record<string, string> = {
  * the next mode, for this session only. Light when off, edged when plan-only,
  * dark when always.
  */
-function PlanButton(props: { id: string; mode: string; onChange: (mode: string) => void; onError: (e: string | null) => void }) {
+function PlanButton(props: { id: string; mode: string; onChange: (mode: string) => void; onError: (e: string | null) => void; bare?: boolean }) {
   const [busy, setBusy] = useState(false);
   const at = PLAN_MODES.indexOf(props.mode as (typeof PLAN_MODES)[number]);
   const next = PLAN_MODES[(at + 1) % PLAN_MODES.length];
@@ -1093,6 +1179,22 @@ function PlanButton(props: { id: string; mode: string; onChange: (mode: string) 
     if (data) props.onChange(data.plan_mode);
     else props.onError(errorMessage(e, 'Could not change the plan mode.'));
   };
+  // bare: icon-only, for the chat header's action row.
+  if (props.bare) {
+    return (
+      <button
+        type="button"
+        class={`${detail.action} ${detail.iconAction}`}
+        data-mode={props.mode}
+        disabled={busy}
+        aria-label={`Plan: ${props.mode}`}
+        title={`${PLAN_HELP[props.mode] ?? `Plan: ${props.mode}`}. Click for ${next}.`}
+        onClick={() => void change()}
+      >
+        <Icon name="plan" size={16} />
+      </button>
+    );
+  }
   return (
     <button
       type="button"
