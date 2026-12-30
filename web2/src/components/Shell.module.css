@@ -86,15 +86,14 @@
   color: var(--text);
 }
 
-/* The section under the top bar, centered with 10% padding on each side. Every
-   section shares one width: the header must not grow or shrink with the tab. */
+/* The section under the top bar spans the full screen width, with a small
+   side padding. Every section shares one width: the header must not grow or
+   shrink with the tab. */
 .main {
   display: flex;
   flex-direction: column;
   min-width: 0;
   width: 100%;
-  max-width: 1280px;
-  margin-inline: auto;
   padding: 0 var(--space-4);
   overflow-y: auto;
 }
@@ -341,7 +340,6 @@
    column is tuned here. The phone keeps the top header and bottom tab bar. */
 @media (min-width: 768px) {
   .main {
-    max-width: 1080px;
     padding: 0 var(--space-5);
   }
 
