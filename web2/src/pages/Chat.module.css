@@ -1174,12 +1174,17 @@
     padding: var(--space-3) var(--space-4) var(--space-6);
   }
 
-  /* The transcript reads as a column, not a banner: capped and centered
-     within the chat box, so long lines stay readable. */
+  /* The transcript reads as a column, not a banner: capped within the chat
+     box so long lines stay readable, but pinned to the edges — Nine's replies,
+     tool calls and system messages at the left, the operator's at the right. */
   .timeline > li {
     width: 100%;
     max-width: 800px;
-    margin-inline: auto;
+    margin-inline: 0;
+  }
+
+  .timeline > li.user {
+    margin-left: auto;
   }
 
   .footer {
