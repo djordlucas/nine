@@ -26,11 +26,22 @@ export function Dashboard() {
     processEvents,
   );
   const attention = useLive(loadAttention, attentionEvents);
+  // all=true so the tile does not mark notifications seen as a side effect;
+  // the unseen count is computed here and the Inbox shows the unseen markers.
   const notifs = useLive(
-    async () => (await get(api.GET('/notifications', { params: { query: { limit: 8 } } }), 'notifications')).data ?? [],
+    async () => (await get(api.GET('/notifications', { params: { query: { all: true, limit: 8 } } }), 'notifications')).data ?? [],
     ['notification'],
   );
-  const goals = useLive(async () => (await get(api.GET('/goals', { params: { query: { limit: 100 } } }), 'goals')).data ?? [], ['goal_*']);
+  const goals = useLive(
+    async () => {
+      const [g, w] = await Promise.all([
+        get(api.GET('/goals', { params: { query: { limit: 100 } } }), 'goals'),
+        get(api.GET('/workflows', { params: { query: { limit: 100 } } }), 'workflows'),
+      ]);
+      return { goals: g.data ?? [], workflows: w.data ?? [] };
+    },
+    ['goal_*', 'workflow_*'],
+  );
   const convs = useLive(
     async () => (await get(api.GET('/conversations', { params: { query: { limit: 6 } } }), 'conversations')).data ?? [],
     ['turn_start', 'turn_end', 'session_created'],
@@ -38,7 +49,8 @@ export function Dashboard() {
 
   const s = status.data;
   const waiting = (attention.data?.requests.length ?? 0) + (attention.data?.questions.length ?? 0);
-  const activeGoals = (goals.data ?? []).filter((g) => g.status === 'active');
+  const activeGoals = (goals.data?.goals ?? []).filter((g) => g.status === 'active');
+  const runningWf = (goals.data?.workflows ?? []).filter((w) => w.status === 'active');
 
   return (
     <div class={styles.dashboard}>
@@ -110,38 +122,49 @@ export function Dashboard() {
           )}
         </a>
 
-        <a class={`card ${styles.tile}`} href="/inbox">
+        <a class={`card ${styles.tile}`} href="/inbox#notifications">
           <h2 class={styles.tileH}>
             <Icon name="bell" size={15} /> Notifications
           </h2>
           {!notifs.data && <Loading />}
           {notifs.data && (
-            <ul class={styles.miniList}>
-              {notifs.data.length === 0 && <li class={styles.muted}>None yet.</li>}
-              {notifs.data.slice(0, 4).map((n) => (
-                <li key={n.id ?? n.created_at}>
-                  <span class={styles.muted}>{n.created_at ? ago(n.created_at) : ''}</span> {n.message ?? ''}
-                </li>
-              ))}
-            </ul>
+            <>
+              <p class={styles.big}>
+                {(notifs.data ?? []).filter((n) => !n.seen).length} <span class={styles.muted}>unseen of {notifs.data.length}</span>
+              </p>
+              <ul class={styles.miniList}>
+                {notifs.data.length === 0 && <li class={styles.muted}>None yet.</li>}
+                {notifs.data.slice(0, 3).map((n) => (
+                  <li key={n.id ?? n.created_at}>
+                    <span class={styles.muted}>{n.created_at ? ago(n.created_at) : ''}</span> {n.message ?? ''}
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </a>
 
         <a class={`card ${styles.tile}`} href="/builder/goals">
           <h2 class={styles.tileH}>
-            <Icon name="goal" size={15} /> Goals
+            <Icon name="goal" size={15} /> Goals & workflows
           </h2>
           {!goals.data && <Loading />}
           {goals.data && (
             <>
               <p class={styles.big}>
-                {activeGoals.length} <span class={styles.muted}>active of {goals.data.length}</span>
+                {activeGoals.length + runningWf.length}{' '}
+                <span class={styles.muted}>
+                  active ({activeGoals.length} goal{activeGoals.length === 1 ? '' : 's'}, {runningWf.length} workflow
+                  {runningWf.length === 1 ? '' : 's'})
+                </span>
               </p>
               <ul class={styles.miniList}>
-                {activeGoals.slice(0, 4).map((g) => (
-                  <li key={g.id}>{g.description ?? g.id}</li>
-                ))}
-                {activeGoals.length === 0 && <li class={styles.muted}>No active goals.</li>}
+                {[...activeGoals.map((g) => ({ key: `g:${g.id}`, text: g.description ?? g.id ?? '' })), ...runningWf.map((w) => ({ key: `w:${w.id}`, text: w.name ?? w.id ?? '' }))]
+                  .slice(0, 4)
+                  .map((x) => (
+                    <li key={x.key}>{x.text}</li>
+                  ))}
+                {activeGoals.length + runningWf.length === 0 && <li class={styles.muted}>Nothing active.</li>}
               </ul>
             </>
           )}

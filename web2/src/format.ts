@@ -10,6 +10,19 @@ export function ago(iso: string | undefined, now = Date.now()): string {
   return `${Math.floor(s / 86400)} d ago`;
 }
 
+/** How long until an ISO time, briefly ("in 3 min"); "expired" once past. */
+export function until(iso: string | undefined, now = Date.now()): string {
+  if (!iso) return '';
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return '';
+  const s = Math.round((t - now) / 1000);
+  if (s <= 0) return 'expired';
+  if (s < 60) return `in ${s}s`;
+  if (s < 3600) return `in ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `in ${Math.floor(s / 3600)} h`;
+  return `in ${Math.floor(s / 86400)} d`;
+}
+
 /** A count with its thousands separator, so big numbers stay readable. */
 export function num(n: number | undefined): string {
   return (n ?? 0).toLocaleString();
