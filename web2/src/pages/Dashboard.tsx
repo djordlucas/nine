@@ -144,7 +144,7 @@ export function Dashboard() {
           )}
         </a>
 
-        <a class={`card ${styles.tile}`} href="/builder/goals">
+        <a class={`card ${styles.tile}`} href="/conversations/goals">
           <h2 class={styles.tileH}>
             <Icon name="goal" size={15} /> Goals & workflows
           </h2>

@@ -24,14 +24,23 @@ function JournalRedirect() {
   return null;
 }
 
-/** Old /goals links: a goal is its process, so land on the Agents page. */
+/** Old /goals links: the goals view lives in the Agents section now. */
 function GoalRedirect() {
   const { params } = useRoute();
   const { route } = useLocation();
   const id = param(params.id as string | undefined) ?? '';
   useEffect(() => {
-    route(id ? `/processes/${encodeURIComponent(`goal:${id}`)}` : '/conversations', true);
+    route(id ? `/processes/${encodeURIComponent(`goal:${id}`)}` : '/conversations/goals', true);
   }, [id]);
+  return null;
+}
+
+/** Old /builder/goals links: the goals view lives in the Agents section now. */
+function GoalsRedirect() {
+  const { route } = useLocation();
+  useEffect(() => {
+    route('/conversations/goals', true);
+  }, []);
   return null;
 }
 
@@ -111,6 +120,7 @@ export function App() {
           <Route path="/inbox" component={Inbox} />
           <Route path="/journal" component={Journal} />
           <Route path="/system/journal" component={JournalRedirect} />
+          <Route path="/conversations/goals" component={Agents} />
           <Route path="/conversations/:id" component={Agents} />
           <Route path="/conversations" component={Agents} />
           <Route path="/processes/:id/session" component={Agents} />
@@ -133,7 +143,7 @@ export function App() {
           <Route path="/data/database/:table" component={Data} />
           <Route path="/data/*" component={Data} />
           <Route path="/data" component={Data} />
-          <Route path="/builder/goals" component={Builder} />
+          <Route path="/builder/goals" component={GoalsRedirect} />
           <Route path="/builder/agents/:id" component={Builder} />
           <Route path="/builder/agents" component={Builder} />
           <Route path="/builder/roles/:name" component={Builder} />

@@ -21,6 +21,8 @@ import split from '../components/Split.module.css';
 import detail from '../components/Detail.module.css';
 import styles from './Agents.module.css';
 import { param, processEvents, ProcessChat, ProcessPanel, processPath } from './Processes';
+import { GoalsView } from './Goals';
+import tabs from '../components/Tabs.module.css';
 
 const COLLAPSED_KEY = 'nine.agents.collapsed';
 
@@ -53,24 +55,41 @@ export function Agents() {
   const { path } = useLocation();
   const id = param(params.id as string | undefined);
   const isProcess = path.startsWith('/processes');
+  // The Goals view lives in this section too: a goal is something the runtime
+  // runs, so it sits beside the roster, not in the Builder.
+  const goalsView = path === '/conversations/goals' || path.startsWith('/conversations/goals/');
   // Bumped by a rename, so the list reads the new name.
   const [renamed, setRenamed] = useState(0);
   // The Run agent pop-up is shared: the list's button and the empty pane's
   // call to action both open it.
   const [picking, setPicking] = useState(false);
   return (
-    <Split name="agents" noun="agents" open={!!id} foldable={false}>
-      <Roster current={id} currentIsProcess={isProcess} reloadKey={renamed} picking={picking} setPicking={setPicking} />
-      <section class={split.pane} aria-label="Activity">
-        {id ? (
-          <Activity key={`${isProcess ? 'p' : 'c'}:${id}`} id={id} isProcess={isProcess} onRenamed={() => setRenamed((n) => n + 1)} />
-        ) : (
-          <Blank title="Agents" action={{ label: 'Start an agent', onClick: () => setPicking(true) }}>
-            Every conversation, process and goal this runtime runs, in one list. Choose one to open its activity.
-          </Blank>
-        )}
-      </section>
-    </Split>
+    <div class={tabs.section}>
+      <nav class={tabs.views} aria-label="Agents views">
+        <a href="/conversations" class={tabs.view} aria-current={!goalsView ? 'page' : undefined}>
+          Agents
+        </a>
+        <a href="/conversations/goals" class={tabs.view} aria-current={goalsView ? 'page' : undefined}>
+          Goals
+        </a>
+      </nav>
+      {goalsView ? (
+        <GoalsView />
+      ) : (
+        <Split name="agents" noun="agents" open={!!id} foldable={false}>
+          <Roster current={id} currentIsProcess={isProcess} reloadKey={renamed} picking={picking} setPicking={setPicking} />
+          <section class={split.pane} aria-label="Activity">
+            {id ? (
+              <Activity key={`${isProcess ? 'p' : 'c'}:${id}`} id={id} isProcess={isProcess} onRenamed={() => setRenamed((n) => n + 1)} />
+            ) : (
+              <Blank title="Agents" action={{ label: 'Start an agent', onClick: () => setPicking(true) }}>
+                Every conversation, process and goal this runtime runs, in one list. Choose one to open its activity.
+              </Blank>
+            )}
+          </section>
+        </Split>
+      )}
+    </div>
   );
 }
 
