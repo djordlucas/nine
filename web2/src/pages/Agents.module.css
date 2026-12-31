@@ -118,9 +118,11 @@
   gap: 2px;
 }
 
+@media (hover: hover) {
+
 .rowLine:hover {
   background: var(--surface-2);
-}
+}}
 
 .rowLine:has(> .agentRow[aria-current='page']) {
   background: var(--ink);
@@ -150,10 +152,12 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .toggle:hover {
   background: var(--surface-2);
   color: var(--text);
-}
+}}
 
 .toggle svg {
   transition: transform 0.15s;
@@ -217,6 +221,7 @@
 /* The process details pop-up: a card under the activity's head row, the same
    shape as the chat's context pop-up. It scrolls on its own when long. */
 .activitySide {
+  overscroll-behavior: contain;
   max-height: calc(100dvh - 200px);
   overflow-y: auto;
 }
@@ -229,6 +234,7 @@
 
 /* The New agent pop-up: a native dialog over a dimmed page, like Confirm's. */
 .dialog {
+  overscroll-behavior: contain;
   width: min(440px, calc(100vw - 2 * var(--space-4)));
   padding: 0;
   border: 2px solid var(--edge);
@@ -278,9 +284,11 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .roleOpt:hover {
   background: var(--surface-2);
-}
+}}
 
 .roleOpt[aria-checked='true'] {
   border-color: var(--ink);
@@ -311,10 +319,12 @@
   transition: opacity 0.12s;
 }
 
+@media (hover: hover) {
+
 .rowLine:hover .rowActions,
 .rowLine:focus-within .rowActions {
   opacity: 1;
-}
+}}
 
 @media (max-width: 767px) {
   .rowActions {
@@ -335,14 +345,18 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .rowActions button:hover {
   background: var(--surface-2);
   color: var(--text);
-}
+}}
+
+@media (hover: hover) {
 
 .rowActions .danger:hover {
   color: var(--danger);
-}
+}}
 
 .rowLine:has(> .agentRow[aria-current='page']) .rowActions button {
   color: var(--text);
@@ -419,10 +433,12 @@
   vertical-align: middle;
 }
 
+@media (hover: hover) {
+
 .copyId:hover {
   background: var(--surface-2);
   color: var(--text);
-}
+}}
 
 /* Links out of the panel: the agent's journal rows, its role in the builder. */
 .panelLinks {

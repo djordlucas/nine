@@ -58,10 +58,12 @@
   white-space: nowrap;
 }
 
+@media (hover: hover) {
+
 .railLink:hover {
   background: var(--surface-2);
   color: var(--text);
-}
+}}
 
 .railLink[aria-current='page'] {
   background: var(--accent);
@@ -81,10 +83,12 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .control:hover {
   background: var(--surface-2);
   color: var(--text);
-}
+}}
 
 /* The section under the top bar spans the full screen width, with a small
    side padding. Every section shares one width: the header must not grow or

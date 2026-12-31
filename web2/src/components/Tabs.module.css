@@ -36,9 +36,11 @@
   border-left: 2px solid var(--border);
 }
 
+@media (hover: hover) {
+
 .view:hover {
   color: var(--text);
-}
+}}
 
 /* The selected view: a solid ink block with the accent text. */
 .view[aria-current='page'] {

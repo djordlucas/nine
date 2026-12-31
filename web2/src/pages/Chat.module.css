@@ -104,9 +104,11 @@
   border-radius: var(--radius);
 }
 
+@media (hover: hover) {
+
 .rename:hover {
   border-color: var(--edge);
-}
+}}
 
 .renaming {
   display: grid;
@@ -174,6 +176,7 @@
 }
 
 .timeline {
+  overscroll-behavior: contain;
   list-style: none;
   margin: 0;
   /* The bottom breathing room lives here, inside the chat, so the sticky
@@ -312,11 +315,13 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .replyBubble[role='button']:hover {
   border-color: var(--ink);
   box-shadow: 4px 4px 0 var(--ink);
   transform: translate(-1px, -1px);
-}
+}}
 
 .reply[data-open] .replyBubble {
   border-color: var(--accent);
@@ -495,13 +500,17 @@
   transform: rotate(225deg);
 }
 
+@media (hover: hover) {
+
 .toolBox summary:hover {
   background: var(--surface-2);
-}
+}}
+
+@media (hover: hover) {
 
 .toolBox[open] summary:hover {
   background: var(--surface-2);
-}
+}}
 
 .toolName {
   font-family: var(--mono);
@@ -1224,10 +1233,12 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .earlier button:hover {
   color: var(--text);
   border-color: var(--ink);
-}
+}}
 
 /* Floating button that appears when the view is scrolled up, to jump back to
    the latest message. Fixed on a phone (the page scrolls); absolute inside
@@ -1323,9 +1334,11 @@
     cursor: pointer;
   }
 
+@media (hover: hover) {
+
   .moreList button:hover {
     background: var(--surface-2);
-  }
+  }}
 }
 
 @media (min-width: 768px) {
@@ -1406,10 +1419,12 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .attachRemove:hover {
   background: var(--border);
   color: var(--text);
-}
+}}
 
 /* The context bar: a thin track under the ctx numbers, filling with use. */
 .ctxBar {
@@ -1444,10 +1459,12 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .bubble[role='button']:hover {
   transform: translate(-1px, -1px);
   box-shadow: 4px 4px 0 var(--ink);
-}
+}}
 
 .userRow[data-open] .bubble {
   border-color: var(--ink);

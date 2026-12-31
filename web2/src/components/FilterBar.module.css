@@ -65,11 +65,13 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .clear:hover {
   background: var(--danger);
   border-color: var(--ink);
   color: #ffffff;
-}
+}}
 
 /* The segmented row: options joined into one control, borders collapsed with
    a negative margin so the group reads as a single bar. It never wraps — on
@@ -98,10 +100,12 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .option:hover {
   background: var(--surface-2);
   color: var(--text);
-}
+}}
 
 .option[aria-pressed='true'] {
   background: var(--ink);

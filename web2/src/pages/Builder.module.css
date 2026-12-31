@@ -26,9 +26,11 @@
   text-decoration: none;
 }
 
+@media (hover: hover) {
+
 .row:hover {
   background: var(--surface-2);
-}
+}}
 
 .row[aria-current='page'] {
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));

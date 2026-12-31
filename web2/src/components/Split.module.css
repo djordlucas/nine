@@ -8,6 +8,7 @@
 }
 
 .list {
+  overscroll-behavior: contain;
   position: sticky;
   top: 0;
   /* Capped so the list plus the section header and content padding fit the
@@ -91,9 +92,11 @@
   text-decoration: none;
 }
 
+@media (hover: hover) {
+
 .row:hover {
   background: var(--surface-2);
-}
+}}
 
 .row[aria-current='page'] {
   background: var(--ink);

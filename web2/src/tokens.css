@@ -176,6 +176,13 @@ select {
   color: inherit;
 }
 
+/* No gray tap flash on touch: controls draw their own pressed state. */
+button,
+a,
+summary {
+  -webkit-tap-highlight-color: transparent;
+}
+
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
@@ -259,11 +266,13 @@ samp {
   box-shadow: 2px 2px 0 var(--ink);
 }
 
+@media (hover: hover) {
+
 .button:hover:not(:disabled) {
   background: var(--accent-strong);
   transform: translate(-1px, -1px);
   box-shadow: 4px 4px 0 var(--ink);
-}
+}}
 
 .button:active:not(:disabled) {
   transform: translate(2px, 2px);
@@ -286,11 +295,13 @@ samp {
   box-shadow: 2px 2px 0 var(--ink);
 }
 
+@media (hover: hover) {
+
 .buttonSecondary:hover:not(:disabled) {
   background: var(--surface-2);
   transform: translate(-1px, -1px);
   box-shadow: 3px 3px 0 var(--ink);
-}
+}}
 
 .buttonGhost {
   background: none;
@@ -299,13 +310,15 @@ samp {
   color: var(--text-2);
 }
 
+@media (hover: hover) {
+
 .buttonGhost:hover:not(:disabled) {
   background: var(--surface-2);
   color: var(--text);
   border-color: transparent;
   box-shadow: none;
   transform: none;
-}
+}}
 
 .buttonDanger {
   background: var(--surface);
@@ -314,13 +327,15 @@ samp {
   box-shadow: 2px 2px 0 var(--ink);
 }
 
+@media (hover: hover) {
+
 .buttonDanger:hover:not(:disabled) {
   background: var(--danger);
   border-color: var(--ink);
   color: #ffffff;
   transform: translate(-1px, -1px);
   box-shadow: 3px 3px 0 var(--ink);
-}
+}}
 
 /* Fields are paper blocks on a 2px ink rule; focus swaps the rule for the
    accent and keeps a hard shadow. */

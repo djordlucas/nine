@@ -100,9 +100,11 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .rowToggle:hover {
   background: var(--surface-2);
-}
+}}
 
 .time,
 .who {

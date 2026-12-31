@@ -372,11 +372,13 @@
   text-decoration: none;
 }
 
+@media (hover: hover) {
+
 .fileCard:hover {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
   box-shadow: var(--shadow-sm);
   transform: translateY(-1px);
-}
+}}
 
 /* The kind as a colored tile holding the icon. */
 .fileIcon {

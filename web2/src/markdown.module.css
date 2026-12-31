@@ -93,7 +93,9 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .copyCode:hover {
   color: var(--text);
   border-color: var(--text-2);
-}
+}}

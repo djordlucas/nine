@@ -134,7 +134,9 @@
   vertical-align: middle;
 }
 
+@media (hover: hover) {
+
 .copyId:hover {
   background: var(--surface-2);
   color: var(--text);
-}
+}}

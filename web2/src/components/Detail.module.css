@@ -75,10 +75,12 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .action:hover:not(:disabled) {
   background: var(--surface-2);
   color: var(--text);
-}
+}}
 
 .action:active:not(:disabled) {
   transform: translateY(1px);
@@ -101,11 +103,13 @@
   color: var(--ink-text);
 }
 
+@media (hover: hover) {
+
 .primary:hover:not(:disabled) {
   background: var(--ink);
   color: var(--ink-text);
   filter: brightness(1.06);
-}
+}}
 
 .secondary {
   border-color: var(--edge);
@@ -113,10 +117,12 @@
   color: var(--text);
 }
 
+@media (hover: hover) {
+
 .secondary:hover:not(:disabled) {
   background: var(--surface-2);
   color: var(--text);
-}
+}}
 
 .danger {
   border-color: var(--danger);
@@ -124,10 +130,12 @@
   color: var(--danger);
 }
 
+@media (hover: hover) {
+
 .danger:hover:not(:disabled) {
   background: var(--danger);
   color: #ffffff;
-}
+}}
 
 .notice {
   margin: 0;
