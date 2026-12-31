@@ -1,0 +1,14 @@
+{
+  "started_at": "2026-12-29T02:24:13.334Z",
+  "finished_at": "2026-12-29T02:24:13.337Z",
+  "models": [
+    "mlx-community/Qwen3.5-4B-MLX-4bit"
+  ],
+  "live": null,
+  "replay": [
+    {
+      "case_id": "go-run-sandbox",
+      "pass": true
+    }
+  ]
+}

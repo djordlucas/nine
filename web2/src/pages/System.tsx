@@ -15,7 +15,6 @@ import { ListHead, Split } from '../components/Split';
 import split from '../components/Split.module.css';
 import detail from '../components/Detail.module.css';
 import { param } from './Processes';
-import { Journal } from './Journal';
 import tabs from '../components/Tabs.module.css';
 import tools from './Tools.module.css';
 import styles from './System.module.css';
@@ -31,7 +30,6 @@ const views = [
   { path: '/system/reflections', label: 'Reflections' },
   { path: '/system/docs', label: 'Docs' },
   { path: '/system/spec', label: 'Spec' },
-  { path: '/system/journal', label: 'Journal' },
 ];
 
 /**
@@ -59,7 +57,6 @@ export function System() {
       {view === '/system/reflections' && <Reflections />}
       {view === '/system/docs' && <DocsView kind="docs" topic={id} />}
       {view === '/system/spec' && <DocsView kind="spec" topic={id} />}
-      {view === '/system/journal' && <Journal />}
     </div>
   );
 }
@@ -113,7 +110,7 @@ function Overview() {
         { label: 'Uptime', value: data.uptime ?? '—' },
         { label: 'Active sessions', value: String(data.active_sessions ?? 0), href: '/system/sessions' },
         { label: 'Tools', value: String(data.tools?.length ?? 0), href: '/builder/tools' },
-        { label: 'Events kept', value: String(data.memory?.events_count ?? 0), href: '/system/journal' },
+        { label: 'Events kept', value: String(data.memory?.events_count ?? 0), href: '/journal' },
       ]
     : [];
   return (
@@ -186,7 +183,7 @@ function Overview() {
             </dd>
             <dt>Store</dt>
             <dd>
-              <a href="/system/journal">
+              <a href="/journal">
                 {num(data.memory?.events_count)} events · {num(data.memory?.memories_count)} memory · {num(data.memory?.workflows_count)} workflows
               </a>
             </dd>

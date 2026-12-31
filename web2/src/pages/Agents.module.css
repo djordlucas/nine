@@ -450,38 +450,6 @@
 }
 
 
-/* Capability requests waiting on the open conversation, above the chat. */
-.capReqs {
-  display: grid;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-
-.capReq {
-  border-color: var(--danger);
-  box-shadow: 3px 3px 0 var(--danger);
-}
-
-.capWhat {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  margin: 0 0 var(--space-1);
-  color: var(--danger);
-  font-size: var(--text-sm);
-}
-
-.capReason {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-sm);
-}
-
-.capActions {
-  display: flex;
-  gap: var(--space-2);
-}
-
 /* The fold for conversations idle more than two days: a quiet full-width
    button at the list's bottom, and a matching "Hide older" row when open. */
 .olderBtn {

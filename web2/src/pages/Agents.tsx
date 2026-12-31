@@ -7,7 +7,7 @@ import { shortId } from '../journal';
 import { recentEvents } from '../api/events';
 import { useLive, useRecent } from '../live';
 import { actionsFor, byAttention, processState, type Process } from '../processes';
-import { attentionEvents, loadAttention, scopeOf, type CapabilityRequest } from '../inbox';
+import { attentionEvents, loadAttention } from '../inbox';
 import { copyText } from '../clipboard';
 import { ask } from '../components/Confirm';
 import { Loading } from '../components/Loading';
@@ -111,62 +111,12 @@ function Activity({ id, isProcess, onRenamed }: { id: string; isProcess: boolean
         </section>
       )}
       <div class={styles.activityMain}>
-        {!isProcess && <CapRequests agent={id} />}
         {isProcess ? (
           <ProcessChat id={id} />
         ) : (
           <Chat id={id} onRenamed={onRenamed} hasBoard={orchestrator} boardOpen={showBoard} onToggleBoard={() => setShowBoard((s) => !s)} />
         )}
       </div>
-    </div>
-  );
-}
-
-/** Capability requests waiting on this conversation, with the decision buttons. */
-function CapRequests({ agent }: { agent: string }) {
-  const { data } = useLive(loadAttention, attentionEvents);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const reqs = (data?.requests ?? []).filter((r) => r.agent_id === agent);
-  if (reqs.length === 0) return null;
-  const decide = async (r: CapabilityRequest, action: 'approve' | 'deny') => {
-    if (action === 'approve' && !(await ask({ title: `Grant ${r.capability}?`, message: `Scope: ${scopeOf(r.params)}. The tools Nine writes may use it.`, confirm: 'Approve' }))) return;
-    setBusy(r.id ?? null);
-    setError(null);
-    const { data: ok, error: e } = await api.POST('/capabilities/{id}/decision', {
-      params: { path: { id: r.id! } },
-      body: { action },
-    });
-    setBusy(null);
-    if (!ok) setError(errorMessage(e, 'Could not record the decision.'));
-  };
-  return (
-    <div class={styles.capReqs} role="group" aria-label="Capability requests waiting">
-      {reqs.map((r) => (
-        <div key={r.id} class={`card ${styles.capReq}`}>
-          <p class={styles.capWhat}>
-            <Icon name="shield" size={14} />
-            {r.tool_name ? (
-              <>
-                <a href={`/builder/tools/${encodeURIComponent(r.tool_name)}`}>{r.tool_name}</a> wants{' '}
-              </>
-            ) : (
-              'Nine wants '
-            )}
-            <code>{r.capability}</code> <span class="muted">({scopeOf(r.params)})</span>
-          </p>
-          {r.reason && <p class={`muted ${styles.capReason}`}>“{r.reason}”</p>}
-          <div class={styles.capActions}>
-            <button type="button" class="button buttonCompact" disabled={busy === r.id} onClick={() => void decide(r, 'approve')}>
-              Approve
-            </button>
-            <button type="button" class="buttonSecondary buttonCompact" disabled={busy === r.id} onClick={() => void decide(r, 'deny')}>
-              Deny
-            </button>
-          </div>
-        </div>
-      ))}
-      {error && <ErrorBox message={error} />}
     </div>
   );
 }

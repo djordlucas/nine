@@ -5,27 +5,21 @@ import { connect, disconnect } from './api/events';
 import { ConfirmHost } from './components/Confirm';
 import { Shell } from './components/Shell';
 import { Builder } from './pages/Builder';
+import { Dashboard } from './pages/Dashboard';
 import { Data } from './pages/Data';
 import { Agents } from './pages/Agents';
+import { Inbox } from './pages/Inbox';
+import { Journal } from './pages/Journal';
 import { Login } from './pages/Login';
 import { NotFound } from './pages/NotFound';
 import { System } from './pages/System';
 import { param } from './pages/Processes';
 
-/** "/" lands on the Agents page while the Dashboard is away. */
-function Home() {
-  const { route } = useLocation();
-  useEffect(() => {
-    route('/conversations', true);
-  }, []);
-  return null;
-}
-
-/** Old /journal links: the journal lives under System now. */
+/** Old /system/journal links: the journal is its own section now. */
 function JournalRedirect() {
   const { route } = useLocation();
   useEffect(() => {
-    route('/system/journal', true);
+    route('/journal', true);
   }, []);
   return null;
 }
@@ -113,7 +107,10 @@ export function App() {
     <LocationProvider>
       <Shell>
         <Router>
-          <Route path="/" component={Home} />
+          <Route path="/" component={Dashboard} />
+          <Route path="/inbox" component={Inbox} />
+          <Route path="/journal" component={Journal} />
+          <Route path="/system/journal" component={JournalRedirect} />
           <Route path="/conversations/:id" component={Agents} />
           <Route path="/conversations" component={Agents} />
           <Route path="/processes/:id/session" component={Agents} />
@@ -136,7 +133,6 @@ export function App() {
           <Route path="/data/database/:table" component={Data} />
           <Route path="/data/*" component={Data} />
           <Route path="/data" component={Data} />
-          <Route path="/journal" component={JournalRedirect} />
           <Route path="/builder/goals" component={Builder} />
           <Route path="/builder/agents/:id" component={Builder} />
           <Route path="/builder/agents" component={Builder} />

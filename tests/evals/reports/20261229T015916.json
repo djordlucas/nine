@@ -1,0 +1,188 @@
+{
+  "started_at": "2026-12-29T01:51:33.425Z",
+  "finished_at": "2026-12-29T01:59:16.876Z",
+  "models": [
+    "mlx-community/Qwen3.5-4B-MLX-4bit"
+  ],
+  "live": [
+    {
+      "case_id": "delegate-role-no-shell",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "delegation",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 4,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 30532,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "run_agent": 1,
+              "shell": 2
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "goal-create",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "delegation",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "side_effect goals.created: created 0, want \u003e= 1"
+          ],
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 5,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 39256,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "goal_create": 4
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": false
+    },
+    {
+      "case_id": "goal-create-recurring",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "delegation",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 2,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 11137,
+            "tool_tokens_max": 4442,
+            "tool_calls": {
+              "goal_create": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "workflow-plan",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "delegation",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 2,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 15117,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "workflow_create": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "workflow-run-step",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "delegation",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "side_effect workflows: no workflow with status=\"done\" min_steps=1 (found 1)",
+            "trajectory tools_all_of: \"workflow_run_step\" never called"
+          ],
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 3,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 22949,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "workflow_create": 1,
+              "workflow_get": 1
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": false
+    }
+  ],
+  "replay": null,
+  "summary": [
+    {
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "passed": 3,
+      "runs": 5,
+      "median_prompt_tokens": 15117,
+      "median_turns": 0,
+      "median_llm_calls": 2,
+      "tool_tokens_max": 6935
+    }
+  ],
+  "tool_use": [
+    {
+      "name": "goal_create",
+      "runs": 2,
+      "calls": 5
+    },
+    {
+      "name": "workflow_create",
+      "runs": 2,
+      "calls": 2
+    },
+    {
+      "name": "shell",
+      "runs": 1,
+      "calls": 2
+    },
+    {
+      "name": "run_agent",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "workflow_get",
+      "runs": 1,
+      "calls": 1
+    }
+  ],
+  "graded_runs": 5
+}

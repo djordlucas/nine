@@ -52,14 +52,22 @@ export type IconName =
   | 'close';
 
 export const sections: Section[] = [
+  { path: '/', label: 'Home', icon: 'dashboard' },
   { path: '/conversations', label: 'Agents', icon: 'chat' },
-  { path: '/builder', label: 'Builder', icon: 'dashboard' },
+  { path: '/builder', label: 'Builder', icon: 'tool' },
+  { path: '/inbox', label: 'Inbox', icon: 'inbox' },
   { path: '/data', label: 'Data', icon: 'data' },
+  { path: '/journal', label: 'Journal', icon: 'journal' },
   { path: '/system', label: 'System', icon: 'system', foot: true },
 ];
 
+/** Paths the Agents page also serves (deep links), though their prefix is not a section. */
+const agentPaths = ['/processes', '/goals', '/board'];
+
 /** The section a path belongs to: the longest matching prefix. */
 export function sectionFor(path: string): Section {
+  const agents = sections.find((s) => s.path === '/conversations')!;
+  if (agentPaths.some((p) => path === p || path.startsWith(p + '/'))) return agents;
   let best = sections[0];
   for (const s of sections) {
     if (s.path !== '/' && (path === s.path || path.startsWith(s.path + '/'))) best = s;

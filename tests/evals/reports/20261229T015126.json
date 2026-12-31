@@ -1,0 +1,64 @@
+{
+  "started_at": "2026-12-29T01:47:41.474Z",
+  "finished_at": "2026-12-29T01:51:26.297Z",
+  "models": [
+    "mlx-community/Qwen3.5-4B-MLX-4bit"
+  ],
+  "live": [
+    {
+      "case_id": "delegate-subagent",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "delegation",
+      "runs": [
+        {
+          "pass": false,
+          "failures": [
+            "answer.contains: \"82\" absent"
+          ],
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 8,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 62849,
+            "tool_tokens_max": 6935,
+            "tool_calls": {
+              "run_agent": 1,
+              "shell": 4
+            }
+          }
+        }
+      ],
+      "passes": 0,
+      "threshold": "2/3",
+      "threshold_ok": false,
+      "fatal": false
+    }
+  ],
+  "replay": null,
+  "summary": [
+    {
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "passed": 0,
+      "runs": 1,
+      "median_prompt_tokens": 0,
+      "median_turns": 0,
+      "median_llm_calls": 0,
+      "tool_tokens_max": 6935
+    }
+  ],
+  "tool_use": [
+    {
+      "name": "shell",
+      "runs": 1,
+      "calls": 4
+    },
+    {
+      "name": "run_agent",
+      "runs": 1,
+      "calls": 1
+    }
+  ],
+  "graded_runs": 1
+}
