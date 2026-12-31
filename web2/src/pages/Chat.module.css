@@ -1490,3 +1490,10 @@
   background: var(--ink);
   color: var(--accent);
 }
+/* The send button: the one filled control at the composer's right end. */
+.sendBtn {
+  flex: none;
+  align-self: flex-end;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+}

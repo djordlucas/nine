@@ -1155,6 +1155,15 @@ function Composer({
           <span ref={marker} />
         </div>
         <div ref={caretEl} class={styles.caret} aria-hidden="true" />
+        <button
+          type="submit"
+          class={`button ${styles.sendBtn}`}
+          disabled={busy || (!text.trim() && attachments.length === 0)}
+          aria-label="Send the message"
+          title="Send (Enter)"
+        >
+          <Icon name="send" size={16} />
+        </button>
       </div>
     </form>
   );
