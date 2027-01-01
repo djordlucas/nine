@@ -677,7 +677,11 @@ export interface paths {
         delete: operations["deleteGoal"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edit a goal
+         * @description Edits a goal's definition as the operator. `description` rewrites what the goal is; `schedule` changes the recurring cadence of a top-level goal (a duration like "24h" or a 5-field cron in UTC; empty clears it back to the five-minute check clock); `role` changes the role the goal's pursue process runs under (GET /roles lists the registry; unknown is refused). Empty fields are left unchanged; a sub-goal has no process of its own, so only its description can change.
+         */
+        patch: operations["updateGoal"];
         trace?: never;
     };
     "/goals/{id}/status": {
@@ -1865,6 +1869,15 @@ export interface components {
             pursue_session: "spawned" | "limit_reached" | "none";
             /** @description The pursuing session's conversation id — the goal's own id. Absent for a sub-goal. */
             session_id?: string;
+        };
+        /** @description The fields of a goal to change; empty fields are left unchanged. */
+        GoalPatchRequest: {
+            /** @description What the goal is. */
+            description?: string;
+            /** @description The goal's recurring cadence — a duration ("24h", "90m") or a 5-field cron in UTC ("0 8 * * *"). Only for a top-level goal, which has its own pursue process. */
+            schedule?: string;
+            /** @description The role the goal's pursue process runs under, choosing its tools (GET /roles). Only for a top-level goal. */
+            role?: string;
         };
         /** @description Options for a new conversation. */
         CreateConversationRequest: {
@@ -5770,6 +5783,71 @@ export interface operations {
             };
             /** @description goal is declared in nine.toml */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description daemon unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description goal id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetGoalResponse"];
+                };
+            };
+            /** @description bad patch — nothing to change, bad schedule, or unknown role */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description goal not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

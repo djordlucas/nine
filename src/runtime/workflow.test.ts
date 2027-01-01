@@ -36,6 +36,8 @@ class mockStore implements queryBackend {
     return null;
   }
   goalUpdateStatus(): void {}
+  goalUpdateDescription(): void {}
+  journalState(): void {}
   skillList(): Skill[] {
     return [];
   }

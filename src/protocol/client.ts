@@ -52,7 +52,7 @@ import {
   newWorkerTokenMsg, newWorkerTokenValidateMsg, newWorkerAskMsg,
   newIndexTurnMsg, newSupervisorEventMsg, newRolesListMsg, newToolCallMsg,
   newPluginCallMsg, newToolCallTokenMsg, newGoalCreateMsg, newGoalDeleteMsg,
-  newGoalSetStatusMsg, newSessionHistoryMsg, newSessionEventsMsg, newWatchMsg,
+  newGoalSetStatusMsg, newGoalUpdateMsg, newSessionHistoryMsg, newSessionEventsMsg, newWatchMsg,
   newTurnCancelMsg, newJournalFollowMsg, newWasmToolsMsg,
   newHumanInputAnswerMsg, newGrantsDecideMsg, newBackupMsg, newWorkspaceMsg,
   newDatabaseMsg, newMemoryGetMsg, newMemorySetMsg, newMemoryDeleteMsg,
@@ -634,6 +634,11 @@ export class Client {
   /** SetGoalStatus sets a goal's status as the operator; returns the updated goal. */
   async setGoalStatus(id: string, status: string): Promise<unknown> {
     return this.roundTrip<unknown>(newGoalSetStatusMsg(id, status));
+  }
+
+  /** UpdateGoal edits a goal's description, schedule or pursue role as the operator. */
+  async updateGoal(id: string, description: string, schedule: string, role: string): Promise<unknown> {
+    return this.roundTrip<unknown>(newGoalUpdateMsg(id, description, schedule, role));
   }
 
   /** SessionHistory requests a session's transcript from the journal. */

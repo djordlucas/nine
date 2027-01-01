@@ -807,6 +807,9 @@ export class agentStoreRouter {
     }
     this.mgr.registry().goalUpdateStatus(id, status);
   }
+  journalState(agentID: string, typ: string, payload: unknown): void {
+    this.mgr.registry().journalState(agentID, typ, payload);
+  }
   goalUpdateDescription(id: string, description: string): void {
     for (const st of this.eachOpenStore()) {
       const g = st.goalGet(id);

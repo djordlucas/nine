@@ -23,6 +23,7 @@ declare module "./server.js" {
     createGoal(ctx: AbortSignal | undefined, request: apigen.CreateGoalRequestObject): Promise<apigen.CreateGoalResponseObject>;
     deleteGoal(ctx: AbortSignal | undefined, request: apigen.DeleteGoalRequestObject): Promise<apigen.DeleteGoalResponseObject>;
     setGoalStatus(ctx: AbortSignal | undefined, request: apigen.SetGoalStatusRequestObject): Promise<apigen.SetGoalStatusResponseObject>;
+    updateGoal(ctx: AbortSignal | undefined, request: apigen.UpdateGoalRequestObject): Promise<apigen.UpdateGoalResponseObject>;
     listWorkflows(ctx: AbortSignal | undefined, request: apigen.ListWorkflowsRequestObject): Promise<apigen.ListWorkflowsResponseObject>;
     stopWorkflow(ctx: AbortSignal | undefined, request: apigen.StopWorkflowRequestObject): Promise<apigen.StopWorkflowResponseObject>;
     failWorkflow(ctx: AbortSignal | undefined, request: apigen.FailWorkflowRequestObject): Promise<apigen.FailWorkflowResponseObject>;
@@ -259,6 +260,56 @@ patchClass(() => Server, "setGoalStatus", async function (this: Server,
       return errorBody("not_found", "goal not found", { id: request.id }); // 404
     }
     return errorBody("server_error", (err as Error).message, null); // 500
+  } finally {
+    cl.close();
+  }
+});
+
+patchClass(() => Server, "updateGoal", async function (this: Server,
+  _ctx: AbortSignal | undefined,
+  request: apigen.UpdateGoalRequestObject,
+): Promise<apigen.UpdateGoalResponseObject> {
+  if (request.id === "") {
+    return errorBody("invalid_request", "missing goal id", null); // 400
+  }
+  const body = request.body;
+  if (body == null || (body.description == null && body.schedule == null && body.role == null)) {
+    return errorBody("invalid_request", "nothing to change: pass description, schedule or role", null); // 400
+  }
+  if (body.description != null && body.description.trim() === "") {
+    return errorBody("invalid_request", "description must not be empty", null); // 400
+  }
+  if (body.schedule != null && body.schedule.trim() !== "") {
+    try {
+      parseCadence(body.schedule);
+    } catch (err) {
+      return errorBody("invalid_request", (err as Error).message, null); // 400
+    }
+  }
+
+  let cl: protocol.Client;
+  try {
+    cl = await this.getDaemonClient();
+  } catch (err) {
+    return errorBody("service_unavailable", (err as Error).message, null); // 503
+  }
+  try {
+    const raw = await cl.updateGoal(
+      request.id,
+      (body.description ?? "").trim(),
+      (body.schedule ?? "").trim(),
+      (body.role ?? "").trim(),
+    );
+    const g = asWireGoal(raw);
+    if (g === null) {
+      return errorBody("server_error", `decode goal: cannot unmarshal goal`, null); // 500
+    }
+    return toGoalInfo(g); // 200
+  } catch (err) {
+    if (errNotFound(err)) {
+      return errorBody("not_found", "goal not found", { id: request.id }); // 404
+    }
+    return errorBody("invalid_request", (err as Error).message, { id: request.id }); // 400
   } finally {
     cl.close();
   }

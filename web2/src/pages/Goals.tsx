@@ -25,6 +25,11 @@ export function GoalsView() {
   const [role, setRole] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The goal being edited, if any: its row swaps for an edit form.
+  const [editing, setEditing] = useState<GoalInfo | null>(null);
+  const [editDesc, setEditDesc] = useState('');
+  const [editSchedule, setEditSchedule] = useState('');
+  const [editRole, setEditRole] = useState('');
   const { data, error: loadError } = useLive(
     async () => (await get(api.GET('/goals', { params: { query: { limit: 200 } } }), 'goals')).data ?? [],
     ['goal_created', 'goal_updated', 'goal_deleted', 'goal_status'],
@@ -65,6 +70,31 @@ export function GoalsView() {
     setBusy(false);
     if (err) setError(errorMessage(err, 'Could not change the goal status.'));
     else setChanged((n) => n + 1);
+  };
+  const startEdit = (g: GoalInfo) => {
+    setEditing(g);
+    setEditDesc(g.description ?? '');
+    setEditSchedule(g.schedule ?? '');
+    setEditRole(roleOf(g));
+  };
+  const saveEdit = async (e: Event) => {
+    e.preventDefault();
+    if (!editing?.id) return;
+    const d = editDesc.trim();
+    if (!d) return;
+    setBusy(true);
+    setError(null);
+    const { error: err } = await api.PATCH('/goals/{id}', {
+      params: { path: { id: editing.id } },
+      body: { description: d, schedule: editSchedule.trim(), role: editRole },
+    });
+    setBusy(false);
+    if (err) {
+      setError(errorMessage(err, 'Could not update the goal.'));
+      return;
+    }
+    setEditing(null);
+    setChanged((n) => n + 1);
   };
   const remove = async (g: GoalInfo) => {
     if (!(await ask({ title: 'Delete this goal?', message: g.description ?? '', confirm: 'Delete', danger: true }))) return;
@@ -120,27 +150,54 @@ export function GoalsView() {
       {data && goals.length === 0 && <p class="empty">No goals yet. Add one above.</p>}
       {goals.length > 0 && (
         <ul class={styles.goalList}>
-          {goals.map((g) => (
-            <li key={g.id} class={styles.goalRow}>
-              <div class={styles.goalMain}>
-                <span class={`${styles.goalStatus} ${styles[`status_${g.status ?? 'active'}`] ?? ''}`}>{g.status ?? 'active'}</span>
-                <span class={styles.goalDesc}>{g.description}</span>
-                {roleOf(g) && <span class="muted">as {roleOf(g)}</span>}
-                {g.schedule && <span class="muted">every {g.schedule}</span>}
-                {g.updated_at && <span class="muted">{ago(g.updated_at)}</span>}
-              </div>
-              <div class={detail.actions}>
-                {GOAL_STATUSES.filter((s) => s !== g.status).map((s) => (
-                  <button key={s} type="button" class={`${detail.action} ${detail.secondary}`} disabled={busy} onClick={() => void setStatus(g, s)}>
-                    {s === 'done' ? 'Mark done' : s === 'archived' ? 'Archive' : s === 'paused' ? 'Pause' : 'Resume'}
+          {goals.map((g) =>
+            editing?.id === g.id ? (
+              <li key={g.id} class={styles.goalRow}>
+                <form class={styles.goalForm} onSubmit={(e) => void saveEdit(e)} aria-label="Edit goal">
+                  <input class="input" type="text" aria-label="Goal description" value={editDesc} onInput={(e) => setEditDesc((e.target as HTMLInputElement).value)} />
+                  <input class="input" type="text" aria-label="Schedule (optional)" placeholder="Schedule, optional: 24h or 0 8 * * *" value={editSchedule} onInput={(e) => setEditSchedule((e.target as HTMLInputElement).value)} />
+                  <select class="input" aria-label="Role that works the goal" value={editRole} onChange={(e) => setEditRole((e.target as HTMLSelectElement).value)}>
+                    <option value="">default pursue role</option>
+                    {(roles.data ?? []).map((r) => (
+                      <option key={r.name} value={r.name}>
+                        {r.name}
+                        {r.description ? ` — ${r.description}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="submit" class={`${detail.action} ${detail.primary}`} disabled={busy || !editDesc.trim()}>
+                    Save
                   </button>
-                ))}
-                <button type="button" class={`${detail.action} ${detail.iconAction} ${detail.danger}`} disabled={busy} aria-label="Delete goal" title="Delete goal" onClick={() => void remove(g)}>
-                  <Icon name="trash" size={16} />
-                </button>
-              </div>
-            </li>
-          ))}
+                  <button type="button" class={`${detail.action} ${detail.secondary}`} disabled={busy} onClick={() => setEditing(null)}>
+                    Cancel
+                  </button>
+                </form>
+              </li>
+            ) : (
+              <li key={g.id} class={styles.goalRow}>
+                <div class={styles.goalMain}>
+                  <span class={`${styles.goalStatus} ${styles[`status_${g.status ?? 'active'}`] ?? ''}`}>{g.status ?? 'active'}</span>
+                  <span class={styles.goalDesc}>{g.description}</span>
+                  {roleOf(g) && <span class="muted">as {roleOf(g)}</span>}
+                  {g.schedule && <span class="muted">every {g.schedule}</span>}
+                  {g.updated_at && <span class="muted">{ago(g.updated_at)}</span>}
+                </div>
+                <div class={detail.actions}>
+                  {GOAL_STATUSES.filter((s) => s !== g.status).map((s) => (
+                    <button key={s} type="button" class={`${detail.action} ${detail.secondary}`} disabled={busy} onClick={() => void setStatus(g, s)}>
+                      {s === 'done' ? 'Mark done' : s === 'archived' ? 'Archive' : s === 'paused' ? 'Pause' : 'Resume'}
+                    </button>
+                  ))}
+                  <button type="button" class={`${detail.action} ${detail.iconAction}`} disabled={busy} aria-label="Edit goal" title="Edit goal" onClick={() => startEdit(g)}>
+                    <Icon name="pencil" size={16} />
+                  </button>
+                  <button type="button" class={`${detail.action} ${detail.iconAction} ${detail.danger}`} disabled={busy} aria-label="Delete goal" title="Delete goal" onClick={() => void remove(g)}>
+                    <Icon name="trash" size={16} />
+                  </button>
+                </div>
+              </li>
+            ),
+          )}
         </ul>
       )}
     </section>

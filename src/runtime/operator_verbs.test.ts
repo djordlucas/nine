@@ -65,6 +65,40 @@ describe("operator verbs", () => {
     expect(threw).toBe(true);
   });
 
+  // The operator edits a goal over the wire: description, and the pursue
+  // process's role and schedule. Unknown goal or role is refused.
+  it("goal update over the wire", async () => {
+    const [store, sock] = await operatorHarness(seqProvider([]));
+    const res = await (await dial(sock)).createGoal("watch the repo", "", "", "");
+    const g = res.goal as Goal;
+
+    const upd = (await dial(sock)).updateGoal(g.id, "watch the repo daily", "24h", "monitor");
+    const g2 = (await upd) as Goal;
+    expect(g2.description).toBe("watch the repo daily");
+    const [p, found] = store.processGet("goal:" + g.id);
+    expect(found).toBe(true);
+    expect(p.role).toBe("monitor");
+    expect(p.schedule).toBe("");
+    expect(p.interval_secs).toBe(86400);
+    expect(store.goalGet(g.id)!.description).toBe("watch the repo daily");
+
+    let threw = false;
+    try {
+      await (await dial(sock)).updateGoal("no-such-goal", "x", "", "");
+    } catch (err) {
+      threw = (err as Error).message.includes("not found");
+    }
+    expect(threw).toBe(true);
+
+    threw = false;
+    try {
+      await (await dial(sock)).updateGoal(g.id, "", "", "no-such-role");
+    } catch (err) {
+      threw = (err as Error).message.includes("unknown role");
+    }
+    expect(threw).toBe(true);
+  });
+
   // A goal nine.toml declares is re-seeded at every boot, so deleting it over
   // the wire would be undone silently. It is refused as a conflict instead.
   it("goal delete refuses a config goal", async () => {

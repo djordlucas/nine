@@ -251,6 +251,12 @@ least a minute (`"24h"`) or a 5-field cron expression in UTC (`"0 8 * * *"`).
 Adding `"role"` runs the goal's pursue session under that role from
 `GET /roles`, choosing the tools it may call; empty uses the default
 `pursue` role, and an unknown role is refused.
+
+`PATCH /goals/{id}` edits a goal: `{"description": "…"}`, `"schedule"`
+(recurring cadence of a top-level goal), and `"role"` (the role its pursue
+process runs under) — empty fields are left unchanged, an unknown goal is
+`404`, an unknown role or bad schedule `400`. A sub-goal has no process of
+its own, so only its description can change.
 Its session then does the whole job once per run instead of checking the goal
 every five minutes. A goal reads its schedule back in `schedule`; a schedule on
 a sub-goal, or one Nine cannot read, is `400`. The API caller creates the goal as the operator, so the role gate on the

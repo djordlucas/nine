@@ -19,7 +19,7 @@ import {
   TypeWasmTools, TypeToolVersions, TypeToolRestore, TypeWorkflowStop,
   TypeWorkflowFail, TypeListNotifications, TypePluginCall,
   TypeHumanInputAnswer, TypeGrantsDecide, TypeGoalCreate, TypeGoalDelete,
-  TypeGoalSetStatus, TypeSkillGet, TypeSkillCreate, TypeSkillUpdate,
+  TypeGoalSetStatus, TypeGoalUpdate, TypeSkillGet, TypeSkillCreate, TypeSkillUpdate,
   TypeSkillDelete, TypeMemoryGet, TypeMemorySet, TypeMemoryDelete, TypeBackup,
   TypeWorkspace, TypeDatabase, TypeSessionHistory, TypeSessionEvents,
   TypeWatch, TypeJournalFollow, TypeTurnCancel, TypeStatus, TypeConfig,
@@ -101,6 +101,7 @@ export interface MemoryGetReq extends Request { key: string }
 export interface MemorySetReq extends Request { key: string; value: string }
 export interface MemoryDeleteReq extends Request { key: string }
 export interface GoalSetStatusReq extends Request { id: string; status: string }
+export interface GoalUpdateReq extends Request { id: string; description: string; schedule: string; role: string }
 export interface SessionHistoryReq extends Request { agentID: string }
 export interface SessionEventsReq extends Request { agentID: string; turn: number }
 export interface WatchReq extends Request { agentID: string }
@@ -247,6 +248,8 @@ export function decodeRequest(m: Msg): Request {
       return req<GoalDeleteReq>(m.type, { id: m.text ?? "" });
     case TypeGoalSetStatus:
       return req<GoalSetStatusReq>(m.type, { id: m.id ?? "", status: m.text ?? "" });
+    case TypeGoalUpdate:
+      return req<GoalUpdateReq>(m.type, { id: m.id ?? "", description: m.text ?? "", schedule: m.schedule ?? "", role: m.role ?? "" });
     case TypeSkillGet:
       return req<SkillGetReq>(m.type, { name: m.text ?? "" });
     case TypeSkillCreate: {

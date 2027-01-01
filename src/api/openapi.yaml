@@ -2047,6 +2047,55 @@ paths:
       security:
       - bearerAuth: []
       - cookieAuth: []
+    patch:
+      operationId: updateGoal
+      summary: Edit a goal
+      description: Edits a goal's definition as the operator. `description` rewrites what the goal is;
+        `schedule` changes the recurring cadence of a top-level goal (a duration like "24h" or a 5-field
+        cron in UTC; empty clears it back to the five-minute check clock); `role` changes the role the
+        goal's pursue process runs under (GET /roles lists the registry; unknown is refused). Empty fields
+        are left unchanged; a sub-goal has no process of its own, so only its description can change.
+      tags:
+      - goals
+      parameters:
+      - name: id
+        in: path
+        description: goal id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalPatchRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetGoalResponse'
+        '400':
+          description: bad patch — nothing to change, bad schedule, or unknown role
+          content: *id001
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: goal not found
+          content: *id001
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: internal error
+          content: *id001
+        '503':
+          description: daemon unavailable
+          content: *id001
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
   /goals/{id}/status:
     post:
       operationId: setGoalStatus
@@ -4820,6 +4869,22 @@ components:
       required:
       - goal
       - pursue_session
+    GoalPatchRequest:
+      description: The fields of a goal to change; empty fields are left unchanged.
+      type: object
+      properties:
+        description:
+          description: What the goal is.
+          type: string
+          minLength: 1
+        schedule:
+          description: The goal's recurring cadence — a duration ("24h", "90m") or a 5-field cron in UTC
+            ("0 8 * * *"). Only for a top-level goal, which has its own pursue process.
+          type: string
+        role:
+          description: The role the goal's pursue process runs under, choosing its tools (GET /roles).
+            Only for a top-level goal.
+          type: string
     CreateConversationRequest:
       description: Options for a new conversation.
       type: object
