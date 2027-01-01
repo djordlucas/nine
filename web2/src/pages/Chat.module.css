@@ -8,59 +8,35 @@
   min-width: 0;
 }
 
+/* The chat header: one row — title and connection chip left, icon actions
+   right. Sticky over the timeline. */
 .head {
   position: sticky;
   top: 0;
   z-index: 1;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0;
-  padding: var(--space-1) 0;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
   background: var(--surface);
   border-bottom: 2px solid var(--border);
 }
 
-/* Row one: the agent's title, centered. */
-.headTitle {
+.title {
+  flex: 1 1 200px;
+  min-width: 0;
   display: flex;
-  justify-content: center;
-  width: 100%;
-}
-
-.headTitle .title {
-  flex: none;
-  justify-items: center;
-  text-align: center;
-}
-
-.headTitle .title h2 {
-  font-size: var(--text-sm);
-  line-height: 1.1;
-}
-
-/* Row two: the controls, centered under the title. */
-.headControls {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 0 var(--space-1);
-  width: 100%;
+  gap: var(--space-2);
 }
 
-.headControls .actions {
-  justify-content: center;
-}
-
-/* The socket's state as a dot: ok when open, warn while (re)connecting. */
-.sockState {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--text-2);
-  font-size: 10px;
-  line-height: 1.1;
+.title h2 {
+  font-size: var(--text-lg);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .back {
@@ -73,11 +49,6 @@
   text-decoration: none;
 }
 
-.title {
-  flex: 1 1 200px;
-  min-width: 0;
-  display: grid;
-}
 
 .title h2 {
   font-size: var(--text-lg);
@@ -137,43 +108,11 @@
   gap: var(--space-2);
 }
 
-/* Every icon action in the chat header carries a small label under its icon,
-   so the row reads at a glance. */
-.hact {
-  flex-direction: column;
-  gap: 0;
-  width: auto;
-  min-width: 28px;
-  min-height: 0;
-  padding: 1px 4px 0;
-}
-
-.hact::after {
-  content: attr(data-label);
-  font-size: 9px;
-  line-height: 1;
-  color: var(--text-2);
-}
-
-.hact[aria-expanded='true']::after,
-.hact[aria-pressed='true']::after {
-  color: var(--text);
-}
 
 
-/* The conversation's controls are the shared icon actions
-   (components/Detail.module.css); Context, while its panel is open, is light
-   with a dark edge. */
-.actions [aria-expanded='true'] {
-  background: var(--surface);
-  color: var(--text);
-}
 
-/* Think, while on for the next message, reads as the active toggle. */
-.actions [aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--accent);
-}
+
+
 
 .timeline {
   overscroll-behavior: contain;

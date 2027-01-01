@@ -10,6 +10,8 @@ import { ago } from '../format';
 import styles from './Chat.module.css';
 import { Json } from '../components/Json';
 import { Icon } from '../components/Icon';
+import { Button } from '../components/Button';
+import { Chip } from '../components/Chip';
 import { fit } from '../components/Area';
 import { ask } from '../components/Confirm';
 import { Loading } from '../components/Loading';
@@ -343,7 +345,6 @@ export function Chat({
     <div class={styles.chat}>
       <div class={styles.headWrap}>
       <header class={styles.head}>
-        <div class={styles.headTitle}>
         <div class={styles.title}>
           {ro ? (
             <h2>{title}</h2>
@@ -357,26 +358,19 @@ export function Chat({
               }}
             />
           )}
-          <span class={styles.sockState} data-state={reaped ? 'done' : sock} role="status">
-            {[info?.role, reaped ? 'finished' : sock === 'open' ? '' : sock === 'connecting' ? 'connecting…' : 'reconnecting…'].filter(Boolean).join(' · ')}
-          </span>
+          <Chip
+            tone={reaped ? 'muted' : sock === 'open' ? 'ok' : 'warn'}
+            title="connection state"
+          >
+            {[info?.role, reaped ? 'finished' : sock === 'open' ? 'live' : sock === 'connecting' ? 'connecting…' : 'reconnecting…'].filter(Boolean).join(' · ')}
+          </Chip>
         </div>
-        </div>
-        <div class={styles.headControls}>
         <div class={styles.actions}>
           {!ro && (
             <>
-              <button
-                type="button"
-                class={`${detail.action} ${detail.iconAction} ${styles.hact}`}
-                disabled={attaching}
-                data-label="Attach"
-                aria-label="Attach a file"
-                title={attaching ? 'Uploading…' : 'Attach a file: it is uploaded to the workspace and named in your message'}
-                onClick={() => fileInput.current?.click()}
-              >
-                <Icon name="filePlus" size={14} />
-              </button>
+              <Button variant="ghost" size="icon" disabled={attaching} ariaLabel="Attach a file" title={attaching ? 'Uploading…' : 'Attach a file: it is uploaded to the workspace and named in your message'} onClick={() => fileInput.current?.click()}>
+                <Icon name="filePlus" size={16} />
+              </Button>
               <input
                 ref={fileInput}
                 type="file"
@@ -388,177 +382,132 @@ export function Chat({
                   e.currentTarget.value = '';
                 }}
               />
-              <button
-                type="button"
-                class={`${detail.action} ${detail.iconAction} ${styles.hact}`}
-                aria-pressed={think}
-                data-label="Think"
-                aria-label="Think"
-                title={think ? 'Think: on for the next message' : 'Think: reason before answering the next message'}
-                onClick={() => setThink(!think)}
-              >
-                <Icon name="brain" size={14} />
-              </button>
+              <Button variant="ghost" size="icon" ariaLabel="Think" title={think ? 'Think: on for the next message' : 'Think: reason before answering the next message'} onClick={() => setThink(!think)}>
+                <Icon name="brain" size={16} />
+              </Button>
               {info?.plan_mode && (
                 <PlanButton id={id} mode={info.plan_mode} onChange={(plan_mode) => setInfo((i) => ({ ...(i ?? {}), plan_mode }))} onError={setFormError} bare />
               )}
-              <a
-                class={`${detail.action} ${detail.iconAction} ${styles.hact}`}
-                href={`/conversations/reflect-${encodeURIComponent(id)}`}
-                data-label="Reflect"
-                aria-label="Self-reflection sub-process"
-                title="Open this agent's self-reflection sub-process (reflect-<id>) in the agent view"
-              >
-                <Icon name="journal" size={14} />
-              </a>
+              <Button variant="ghost" size="icon" href={`/conversations/reflect-${encodeURIComponent(id)}`} ariaLabel="Self-reflection sub-process" title="Open this agent's self-reflection sub-process (reflect-<id>) in the agent view">
+                <Icon name="journal" size={16} />
+              </Button>
             </>
           )}
-          <button
-            type="button"
-            class={`${detail.action} ${detail.iconAction} ${styles.hact}`}
-            aria-expanded={panel}
-            data-label="Context"
-            aria-label="Context"
-            title={panel ? 'Hide the context' : 'Context: what the next model call would be shown'}
-            onClick={() => setPanel(!panel)}
-          >
-            <Icon name="context" size={14} />
-          </button>
+          <Button variant="ghost" size="icon" ariaLabel="Context" title={panel ? 'Hide the context' : 'Context: what the next model call would be shown'} onClick={() => setPanel(!panel)}>
+            <Icon name="context" size={16} />
+          </Button>
           {!ro && (
             <>
-              <button type="button" class={`${detail.action} ${detail.iconAction} ${styles.hact}`} data-label="End" aria-label="End session" title="End session" onClick={endSession}>
-                <Icon name="power" size={14} />
-              </button>
-              <button
-                type="button"
-                class={`${detail.action} ${detail.iconAction} ${styles.hact} ${detail.danger}`}
-                data-label="Delete"
-                aria-label="Delete"
-                title="Delete this conversation"
-                onClick={remove}
-              >
-                <Icon name="trash" size={14} />
-              </button>
+              <Button variant="ghost" size="icon" ariaLabel="End session" title="End session" onClick={endSession}>
+                <Icon name="power" size={16} />
+              </Button>
+              <Button variant="danger" size="icon" ariaLabel="Delete" title="Delete this conversation" onClick={remove}>
+                <Icon name="trash" size={16} />
+              </Button>
             </>
           )}
-        </div>
-        {hasBoard && onToggleBoard && (
-          <button
-            type="button"
-            class={`${detail.action} ${detail.iconAction} ${styles.hact} ${styles.boardBtn}`}
-            aria-expanded={boardOpen}
-            data-label="Board"
-            aria-label="Board"
-            title={boardOpen ? 'Hide the board' : 'Show the board'}
-            onClick={onToggleBoard}
-          >
-            <Icon name="board" size={14} />
-          </button>
-        )}
-        {!ro && chat.busy && (
-          <button
-            type="button"
-            class={`${detail.action} ${detail.iconAction} ${styles.hact} ${detail.danger} ${styles.stopBtn}`}
-            data-label="Stop"
-            aria-label="Stop the conversation"
-            title="Stop the conversation"
-            onClick={cancel}
-          >
-            <Icon name="stop" size={14} />
-          </button>
-        )}
-        {/* A phone has no room for the icon row, so the same actions live in a
-            menu; on a desktop the menu is display:none and only the row shows. */}
-        <details class={styles.moreMenu} ref={menuRef}>
-          <summary role="button" aria-label="More actions" title="More actions">
-            <Icon name="menu" size={18} />
-          </summary>
-          <div class={styles.moreList}>
-            {!ro && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Attach a file"
-                  onClick={() => {
-                    fileInput.current?.click();
-                    closeMenu();
-                  }}
-                >
-                  <Icon name="filePlus" size={14} /> Attach
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={think}
-                  aria-label="Think"
-                  onClick={() => {
-                    setThink(!think);
-                    closeMenu();
-                  }}
-                >
-                  <Icon name="brain" size={14} /> Think
-                </button>
-                {info?.plan_mode && (
-                  <PlanButton id={id} mode={info.plan_mode} onChange={(plan_mode) => setInfo((i) => ({ ...(i ?? {}), plan_mode }))} onError={setFormError} />
-                )}
-                <a
-                  href={`/system/reflections?agent=${encodeURIComponent(id)}`}
-                  onClick={closeMenu}
-                >
-                  <Icon name="journal" size={14} /> Reflections
-                </a>
-                {chat.busy && (
+          {hasBoard && onToggleBoard && (
+            <Button variant="ghost" size="icon" ariaLabel="Board" title={boardOpen ? 'Hide the board' : 'Show the board'} onClick={onToggleBoard}>
+              <Icon name="board" size={16} />
+            </Button>
+          )}
+          {!ro && chat.busy && (
+            <Button variant="danger" size="icon" ariaLabel="Stop the conversation" title="Stop the conversation" onClick={cancel}>
+              <Icon name="stop" size={16} />
+            </Button>
+          )}
+          {/* A phone has no room for the icon row, so the same actions live in a
+              menu; on a desktop the menu is display:none and only the row shows. */}
+          <details class={styles.moreMenu} ref={menuRef}>
+            <summary role="button" aria-label="More actions" title="More actions">
+              <Icon name="menu" size={18} />
+            </summary>
+            <div class={styles.moreList}>
+              {!ro && (
+                <>
                   <button
                     type="button"
-                    class={detail.danger}
-                    aria-label="Stop the conversation"
+                    aria-label="Attach a file"
                     onClick={() => {
-                      cancel();
+                      fileInput.current?.click();
                       closeMenu();
                     }}
                   >
-                    <Icon name="stop" size={14} /> Stop
+                    <Icon name="filePlus" size={14} /> Attach
                   </button>
-                )}
-              </>
-            )}
-            <button
-              type="button"
-              aria-expanded={panel}
-              aria-label="Context"
-              onClick={() => {
-                setPanel(!panel);
-                closeMenu();
-              }}
-            >
-              <Icon name="context" size={14} /> Context
-            </button>
-            {!ro && (
-              <>
-                <button
-                  type="button"
-                  aria-label="End session"
-                  onClick={() => {
-                    endSession();
-                    closeMenu();
-                  }}
-                >
-                  <Icon name="power" size={14} /> End session
-                </button>
-                <button
-                  type="button"
-                  class={detail.danger}
-                  aria-label="Delete"
-                  onClick={() => {
-                    remove();
-                    closeMenu();
-                  }}
-                >
-                  <Icon name="trash" size={14} /> Delete
-                </button>
-              </>
-            )}
-          </div>
-        </details>
+                  <button
+                    type="button"
+                    aria-pressed={think}
+                    aria-label="Think"
+                    onClick={() => {
+                      setThink(!think);
+                      closeMenu();
+                    }}
+                  >
+                    <Icon name="brain" size={14} /> Think
+                  </button>
+                  {info?.plan_mode && (
+                    <PlanButton id={id} mode={info.plan_mode} onChange={(plan_mode) => setInfo((i) => ({ ...(i ?? {}), plan_mode }))} onError={setFormError} />
+                  )}
+                  <a
+                    href={`/conversations/reflect-${encodeURIComponent(id)}`}
+                    onClick={closeMenu}
+                  >
+                    <Icon name="journal" size={14} /> Reflect
+                  </a>
+                  {chat.busy && (
+                    <button
+                      type="button"
+                      class={detail.danger}
+                      aria-label="Stop the conversation"
+                      onClick={() => {
+                        cancel();
+                        closeMenu();
+                      }}
+                    >
+                      <Icon name="stop" size={14} /> Stop
+                    </button>
+                  )}
+                </>
+              )}
+              <button
+                type="button"
+                aria-expanded={panel}
+                aria-label="Context"
+                onClick={() => {
+                  setPanel(!panel);
+                  closeMenu();
+                }}
+              >
+                <Icon name="context" size={14} /> Context
+              </button>
+              {!ro && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="End session"
+                    onClick={() => {
+                      endSession();
+                      closeMenu();
+                    }}
+                  >
+                    <Icon name="power" size={14} /> End session
+                  </button>
+                  <button
+                    type="button"
+                    class={detail.danger}
+                    aria-label="Delete"
+                    onClick={() => {
+                      remove();
+                      closeMenu();
+                    }}
+                  >
+                    <Icon name="trash" size={14} /> Delete
+                  </button>
+                </>
+              )}
+            </div>
+          </details>
         </div>
       </header>
 
