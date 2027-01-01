@@ -84,19 +84,31 @@ before the first run — see [docs/configuration.md](docs/configuration.md).
 
 ## ▚ WEB UI
 
-`nine api serve` puts a **brutalist web dashboard** at `/`: paper and ink,
-one accent, monospace, 2px rules, square corners, hard offset shadows.
-Sign in, watch live conversations, manage goals, agents and the board —
-all against the same daemon the CLI uses.
+`nine api serve` puts a **web dashboard** at `/`: a clean, modern interface
+with light and dark themes, responsive down to a phone — live conversations
+and tool calls, agents, goals, the builder, data, the event journal and system
+views, all against the same daemon the CLI uses.
 
-```
-┌──────────────────────────────────────────┐
-│ NINE ▸ inbox ▸ goals ▸ agents ▸ board    │
-├──────────────────────────────────────────┤
-│ > _                                      │
-│   ███  hard shadows only                 │
-└──────────────────────────────────────────┘
-```
+<div align="center">
+
+<img src="docs/img/web_dashboard.png" alt="Nine web UI — dashboard, light theme" width="880" />
+
+</div>
+
+| | |
+|---|---|
+| <img src="docs/img/web_chat.png" alt="Live conversation with tool calls" width="430" /> | <img src="docs/img/web_processes.png" alt="Agents roster: processes, conversations, goals" width="430" /> |
+| <img src="docs/img/web_tools.png" alt="Builder: tools and plugins" width="430" /> | <img src="docs/img/web_memory.png" alt="Builder: memory keys" width="430" /> |
+| <img src="docs/img/web_journal.png" alt="Event journal" width="430" /> | <img src="docs/img/web_inspect.png" alt="System: sessions" width="430" /> |
+| <img src="docs/img/web_config.png" alt="System: configuration" width="430" /> | <img src="docs/img/web_dashboard_dark.png" alt="Dashboard, dark theme" width="430" /> |
+
+Phone layout:
+
+<div align="center">
+
+<img src="docs/img/web_chat_phone.png" alt="Conversation on a phone" width="240" />
+
+</div>
 
 ---
 
@@ -115,6 +127,6 @@ Full index: [docs/README.md](docs/README.md) · Design rationale: [adr/](adr/REA
 
 <div align="center">
 
-**paper. ink. one accent. one daemon.**
+**clean. calm. one accent. one daemon.**
 
 </div>
