@@ -53,29 +53,3 @@
   overflow-wrap: anywhere;
 }
 
-.goalStatus {
-  padding: 1px var(--space-2);
-  border-radius: var(--radius);
-  border: 2px solid var(--border);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  text-transform: capitalize;
-}
-
-.status_active {
-  color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 40%, var(--border));
-  background: color-mix(in srgb, var(--ok) 10%, var(--surface));
-}
-
-.status_paused {
-  color: var(--warn);
-  border-color: color-mix(in srgb, var(--warn) 40%, var(--border));
-  background: color-mix(in srgb, var(--warn) 10%, var(--surface));
-}
-
-.status_done,
-.status_archived {
-  color: var(--text-2);
-  background: var(--surface-2);
-}
