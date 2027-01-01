@@ -108,6 +108,37 @@
   gap: var(--space-2);
 }
 
+/* Header actions carry a tiny label under the icon on a wide desktop, so
+   what each button does is visible without hovering; narrower windows keep
+   the compact icon-only row (the phone swaps to the menu entirely). */
+.actions .headAct {
+  flex-direction: column;
+  width: auto;
+  min-width: 36px;
+  padding: 4px var(--space-2);
+  gap: 2px;
+}
+
+.headActLabel {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 1023px) {
+  .actions .headAct {
+    flex-direction: row;
+    width: 36px;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .headActLabel {
+    display: none;
+  }
+}
+
 
 
 
@@ -894,6 +925,13 @@
 }
 
 @media (max-width: 767px) {
+  /* The sticky composer overlays the timeline's end; this padding (taller
+     than the pinned bar, error box included) lets the last message scroll
+     fully above it. */
+  .timeline {
+    padding-bottom: 170px;
+  }
+
   .back {
     display: inline-flex;
   }

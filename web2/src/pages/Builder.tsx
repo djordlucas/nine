@@ -6,6 +6,7 @@ import { copyText } from '../clipboard';
 import { useLive } from '../live';
 import { bytes } from '../system';
 import { ask } from '../components/Confirm';
+import { controlClass } from '../components/Field';
 import { Loading } from '../components/Loading';
 import { Area } from '../components/Area';
 import { Toggle } from '../components/Toggle';
@@ -31,10 +32,9 @@ const views = [
   { path: '/builder/agents', label: 'Agents' },
   { path: '/builder/roles', label: 'Roles' },
   { path: '/builder/skills', label: 'Skills' },
-  { path: '/builder/data', label: 'Data' },
-  // Plugins before Tools: /builder/tools is a prefix of /builder/tools/plugins.
-  { path: '/builder/tools/plugins', label: 'Plugins' },
   { path: '/builder/tools', label: 'Tools' },
+  { path: '/builder/tools/plugins', label: 'Plugins' },
+  { path: '/builder/data', label: 'Data' },
 ];
 
 /**
@@ -46,7 +46,8 @@ const views = [
 export function Builder() {
   const { path, query } = useLocation();
   const { params } = useRoute();
-  const view = views.find((v) => path === v.path || path.startsWith(v.path + '/'))?.path ?? '/builder/agents';
+  // Longest match wins, so /builder/tools/plugins never resolves to Tools.
+  const view = [...views].sort((a, b) => b.path.length - a.path.length).find((v) => path === v.path || path.startsWith(v.path + '/'))?.path ?? '/builder/agents';
   return (
     <div class={layout.section}>
       <SectionNav views={views} current={view} label="Builder views" />
@@ -183,7 +184,7 @@ function AgentsView({ id }: { id?: string }) {
     <Split name="builder-agents" noun="agents" open={!!id}>
       <nav class={split.list} aria-label="Agents">
         <ListHead>
-          <input class="input" type="search" aria-label="Filter agents" placeholder="Filter agents" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} />
+          <input class={controlClass} type="search" aria-label="Filter agents" placeholder="Filter agents" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} />
           <a class="button buttonCompact" href={agentHref('new')}>
             New agent
           </a>
@@ -450,11 +451,11 @@ function AgentForm({
         <div class={styles.formRow}>
           <div class={styles.field}>
             <label for="agent-name">Name</label>
-            <input id="agent-name" class="input" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} placeholder="researcher" required />
+            <input id="agent-name" class={controlClass} value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} placeholder="researcher" required />
           </div>
           <div class={styles.field}>
             <label for="agent-role">Role</label>
-            <select id="agent-role" class="input" value={role} onChange={(e) => setRole((e.target as HTMLSelectElement).value)}>
+            <select id="agent-role" class={controlClass} value={role} onChange={(e) => setRole((e.target as HTMLSelectElement).value)}>
               <option value="">default role at run time</option>
               {roles.map((r) => (
                 <option key={r.name} value={r.name}>
@@ -465,7 +466,7 @@ function AgentForm({
           </div>
           <div class={styles.field}>
             <label for="agent-context">Context</label>
-            <select id="agent-context" class="input" value={contextMode} onChange={(e) => setContextMode((e.target as HTMLSelectElement).value)}>
+            <select id="agent-context" class={controlClass} value={contextMode} onChange={(e) => setContextMode((e.target as HTMLSelectElement).value)}>
               <option value="">daemon default</option>
               <option value="trim">trim — drop oldest messages</option>
               <option value="compact">compact — summarize the folded prefix</option>
@@ -490,11 +491,11 @@ function AgentForm({
         </div>
         <div class={styles.field}>
           <label for="agent-self-model">Self-model (JSON, optional)</label>
-          <Area id="agent-self-model" class="input" rows={4} max={260} value={selfModel} onInput={(e) => setSelfModel((e.target as HTMLTextAreaElement).value)} />
+          <Area id="agent-self-model" class={controlClass} rows={4} max={260} value={selfModel} onInput={(e) => setSelfModel((e.target as HTMLTextAreaElement).value)} />
         </div>
         <div class={styles.field}>
           <label for="agent-reflection">Reflection (JSON, optional)</label>
-          <Area id="agent-reflection" class="input" rows={4} max={260} value={reflection} onInput={(e) => setReflection((e.target as HTMLTextAreaElement).value)} />
+          <Area id="agent-reflection" class={controlClass} rows={4} max={260} value={reflection} onInput={(e) => setReflection((e.target as HTMLTextAreaElement).value)} />
         </div>
         <div class={detail.actions}>
           <button class={`${detail.action} ${detail.primary}`} type="submit" disabled={busySave || !name.trim()}>
@@ -720,6 +721,7 @@ function AgentLoopCard({ agent }: { agent: Agent }) {
           </label>
           <input
             id={`loop-decls-${agent.id}`}
+            class="input"
             type="text"
             value={decls}
             placeholder="workspace, …"
@@ -945,7 +947,7 @@ function RolesView({ name }: { name?: string }) {
     <Split name="builder-roles" noun="roles" open={!!name}>
       <nav class={split.list} aria-label="Roles">
         <ListHead>
-          <input class="input" type="search" aria-label="Filter roles" placeholder="Filter roles" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} />
+          <input class={controlClass} type="search" aria-label="Filter roles" placeholder="Filter roles" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} />
           <a class="button buttonCompact" href={roleHref('new')}>
             New role
           </a>
@@ -1075,11 +1077,11 @@ function RoleForm({ name, roles, toolNames, onSaved, onDelete }: { name: string;
       >
         <div class={styles.field}>
           <label for="role-name">Name</label>
-          <input id="role-name" class="input" value={roleName} onInput={(e) => setRoleName((e.target as HTMLInputElement).value)} placeholder="coder" required disabled={!isNew} />
+          <input id="role-name" class={controlClass} value={roleName} onInput={(e) => setRoleName((e.target as HTMLInputElement).value)} placeholder="coder" required disabled={!isNew} />
         </div>
         <div class={styles.field}>
           <label for="role-description">Description (the role's persona)</label>
-          <Area id="role-description" class="input" rows={2} max={160} value={description} onInput={(e) => setDescription((e.target as HTMLTextAreaElement).value)} />
+          <Area id="role-description" class={controlClass} rows={2} max={160} value={description} onInput={(e) => setDescription((e.target as HTMLTextAreaElement).value)} />
         </div>
         <div class={styles.field}>
           <span class={styles.fieldLabel} id="role-tools-label">
@@ -1094,7 +1096,7 @@ function RoleForm({ name, roles, toolNames, onSaved, onDelete }: { name: string;
                 <label for="role-tools">Tool allowlist (comma-separated)</label>
                 <input
                   id="role-tools"
-                  class="input"
+                  class={controlClass}
                   list="role-tool-names"
                   value={toolsText}
                   onInput={(e) => setToolsText((e.target as HTMLInputElement).value)}
@@ -1182,7 +1184,7 @@ function SkillsView({ name }: { name?: string }) {
     <Split name="builder-skills" noun="skills" open={!!name}>
       <nav class={split.list} aria-label="Skills">
         <ListHead>
-          <input class="input" type="search" aria-label="Filter skills" placeholder="Filter skills" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} />
+          <input class={controlClass} type="search" aria-label="Filter skills" placeholder="Filter skills" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} />
           <a class="button buttonCompact" href={skillHref('new')}>
             New skill
           </a>
@@ -1352,19 +1354,19 @@ function SkillForm({ name, onSaved, onDelete }: { name: string; onSaved: () => v
       >
         <div class={styles.field}>
           <label for="skill-name">Name</label>
-          <input id="skill-name" class="input" value={skillName} onInput={(e) => setSkillName((e.target as HTMLInputElement).value)} placeholder="code-review" required disabled={!isNew} />
+          <input id="skill-name" class={controlClass} value={skillName} onInput={(e) => setSkillName((e.target as HTMLInputElement).value)} placeholder="code-review" required disabled={!isNew} />
         </div>
         <div class={styles.field}>
           <label for="skill-description">Description</label>
-          <input id="skill-description" class="input" value={description} onInput={(e) => setDescription((e.target as HTMLInputElement).value)} disabled={!writable} />
+          <input id="skill-description" class={controlClass} value={description} onInput={(e) => setDescription((e.target as HTMLInputElement).value)} disabled={!writable} />
         </div>
         <div class={styles.field}>
           <label for="skill-tags">Tags (comma-separated)</label>
-          <input id="skill-tags" class="input" value={tagsText} onInput={(e) => setTagsText((e.target as HTMLInputElement).value)} disabled={!writable} />
+          <input id="skill-tags" class={controlClass} value={tagsText} onInput={(e) => setTagsText((e.target as HTMLInputElement).value)} disabled={!writable} />
         </div>
         <div class={styles.field}>
           <label for="skill-content">Body (Markdown)</label>
-          <Area id="skill-content" class="input" rows={12} max={480} value={content} onInput={(e) => setContent((e.target as HTMLTextAreaElement).value)} disabled={!writable} />
+          <Area id="skill-content" class={controlClass} rows={12} max={480} value={content} onInput={(e) => setContent((e.target as HTMLTextAreaElement).value)} disabled={!writable} />
         </div>
         {writable && (
           <div class={detail.actions}>
@@ -1403,7 +1405,7 @@ function DataView({ memoryKey }: { memoryKey?: string }) {
     <Split name="builder-data" noun="memory keys" open={memoryKey !== undefined}>
       <nav class={split.list} aria-label="Memory keys">
         <ListHead>
-          <input class="input" type="search" aria-label="Filter memory keys" placeholder="Filter keys" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} />
+          <input class={controlClass} type="search" aria-label="Filter memory keys" placeholder="Filter keys" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} />
           <a class="button buttonCompact" href="/builder/data/new">
             New key
           </a>
@@ -1552,7 +1554,7 @@ function MemoryEditor({ k, updatedAt, onSaved, onDelete }: { k: string; updatedA
       >
         <div class={styles.field}>
           <label for="memory-value">Value</label>
-          <Area id="memory-value" class="input" rows={12} max={480} value={value} onInput={(e) => setValue((e.target as HTMLTextAreaElement).value)} />
+          <Area id="memory-value" class={controlClass} rows={12} max={480} value={value} onInput={(e) => setValue((e.target as HTMLTextAreaElement).value)} />
         </div>
         <div class={detail.actions}>
           <button class={`${detail.action} ${detail.primary}`} type="submit" disabled={busy}>
@@ -1602,11 +1604,11 @@ function NewKey({ onCreated }: { onCreated: (key: string) => void }) {
       >
         <div class={styles.field}>
           <label for="memory-key">Key</label>
-          <input id="memory-key" class="input" value={key} onInput={(e) => setKey((e.target as HTMLInputElement).value)} placeholder="self/identity" required />
+          <input id="memory-key" class={controlClass} value={key} onInput={(e) => setKey((e.target as HTMLInputElement).value)} placeholder="self/identity" required />
         </div>
         <div class={styles.field}>
           <label for="memory-new-value">Value</label>
-          <Area id="memory-new-value" class="input" rows={6} max={240} value={value} onInput={(e) => setValue((e.target as HTMLTextAreaElement).value)} />
+          <Area id="memory-new-value" class={controlClass} rows={6} max={240} value={value} onInput={(e) => setValue((e.target as HTMLTextAreaElement).value)} />
         </div>
         <div class={detail.actions}>
           <button class={`${detail.action} ${detail.primary}`} type="submit" disabled={busy || !key.trim()}>

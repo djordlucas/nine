@@ -87,6 +87,12 @@
   color: var(--text-2);
 }
 
+/* An age never wraps mid-unit ("1 d ago" stays on one line). */
+.miniList .muted {
+  white-space: nowrap;
+  flex: none;
+}
+
 .miniList {
   list-style: none;
   margin: 0;

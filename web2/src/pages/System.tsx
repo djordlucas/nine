@@ -21,7 +21,7 @@ import tools from './Tools.module.css';
 import styles from './System.module.css';
 import { Toml } from '../components/Json';
 import { Icon } from '../components/Icon';
-import { Field } from '../components/Field';
+import { Field, controlClass } from '../components/Field';
 import { setTheme, theme, type Theme } from '../theme';
 
 type Session = Schemas['SessionInfo'];
@@ -183,7 +183,7 @@ function Overview() {
         {error && <ErrorBox message={error} onRetry={() => setRetries((n) => n + 1)} />}
         {!data && !error && <Loading />}
         {data && (
-          <dl class={detail.facts}>
+          <dl class={`${detail.facts} ${styles.facts}`}>
             <dt>Status</dt>
             <dd>{data.status ?? '—'}</dd>
             {data.instance_name && (
@@ -309,7 +309,7 @@ function SessionsView({ id }: { id?: string }) {
       <nav class={split.list} aria-label="Sessions">
         <ListHead>
           <input
-            class="input"
+            class={controlClass}
             type="search"
             aria-label="Filter sessions"
             placeholder="Filter sessions"
@@ -440,13 +440,17 @@ function Reflections() {
   const [asked, setAsked] = useState(initial);
   // Known sessions, as suggestions for the reflecting-session field.
   const { data: sessions } = useLive(async () => (await get(api.GET('/sessions', { params: { query: { limit: 1000 } } }), 'sessions')).data ?? [], []);
+  const askedFor = asked.trim();
   const { data, error } = useLive(
     async () => {
-      const r = await get(api.GET('/reflections', { params: { query: { agent: asked } } }), 'reflections');
+      // No agent asked for: don't query — the daemon's own self-reflection
+      // is gone, so an empty agent must not fall back to it.
+      if (!askedFor) return null;
+      const r = await get(api.GET('/reflections', { params: { query: { agent: askedFor } } }), 'reflections');
       return { agent: r.agent, items: [...r.data].reverse() };
     },
     ['turn_end'],
-    asked,
+    askedFor,
   );
   return (
     <section class={`card ${detail.detail}`} aria-labelledby="reflections-h">
@@ -463,7 +467,7 @@ function Reflections() {
           setAsked(agent.trim());
         }}
       >
-        <input class="input" aria-label="Reflecting agent" list="reflection-sessions" placeholder="agent or session id" value={agent} onInput={(e) => setAgent(e.currentTarget.value)} />
+        <input class={controlClass} aria-label="Reflecting agent" list="reflection-sessions" placeholder="agent or session id" value={agent} onInput={(e) => setAgent(e.currentTarget.value)} />
         <datalist id="reflection-sessions">
           {(sessions ?? []).map((x) => (
             <option key={x.id} value={x.id}>
@@ -476,7 +480,8 @@ function Reflections() {
         </button>
       </form>
       {error && <p class="error">{error}</p>}
-      {!data && !error && <Loading />}
+      {!askedFor && <p class="empty">Pick an agent or session above — reflections are per agent; there is no daemon-wide one.</p>}
+      {askedFor && !data && !error && <Loading />}
       {data && data.items.length === 0 && <p class="empty">No reflections for {data.agent} yet.</p>}
       {data && data.items.length > 0 && (
         <ol class={styles.reflections}>
@@ -509,7 +514,7 @@ function DocsView({ kind, topic }: { kind: DocKind; topic?: string }) {
       <nav class={split.list} aria-label={`${label} topics`}>
         <ListHead>
           <input
-            class="input"
+            class={controlClass}
             type="search"
             aria-label={`Filter ${label.toLowerCase()} topics`}
             placeholder="Filter topics"

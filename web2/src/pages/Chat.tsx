@@ -9,6 +9,7 @@ import { Markdown } from '../markdown';
 import { ago } from '../format';
 import styles from './Chat.module.css';
 import { Json } from '../components/Json';
+import { controlClass } from '../components/Field';
 import { Icon } from '../components/Icon';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
@@ -368,8 +369,9 @@ export function Chat({
         <div class={styles.actions}>
           {!ro && (
             <>
-              <Button variant="ghost" size="icon" disabled={attaching} ariaLabel="Attach a file" title={attaching ? 'Uploading…' : 'Attach a file: it is uploaded to the workspace and named in your message'} onClick={() => fileInput.current?.click()}>
+              <Button variant="ghost" size="icon" class={styles.headAct} disabled={attaching} ariaLabel="Attach a file" title={attaching ? 'Uploading…' : 'Attach a file: it is uploaded to the workspace and named in your message'} onClick={() => fileInput.current?.click()}>
                 <Icon name="filePlus" size={16} />
+                <span class={styles.headActLabel}>Attach</span>
               </Button>
               <input
                 ref={fileInput}
@@ -382,38 +384,45 @@ export function Chat({
                   e.currentTarget.value = '';
                 }}
               />
-              <Button variant="ghost" size="icon" ariaLabel="Think" title={think ? 'Think: on for the next message' : 'Think: reason before answering the next message'} onClick={() => setThink(!think)}>
+              <Button variant="ghost" size="icon" class={styles.headAct} ariaLabel="Think" title={think ? 'Think: on for the next message' : 'Think: reason before answering the next message'} onClick={() => setThink(!think)}>
                 <Icon name="brain" size={16} />
+                <span class={styles.headActLabel}>Think</span>
               </Button>
               {info?.plan_mode && (
                 <PlanButton id={id} mode={info.plan_mode} onChange={(plan_mode) => setInfo((i) => ({ ...(i ?? {}), plan_mode }))} onError={setFormError} bare />
               )}
-              <Button variant="ghost" size="icon" href={`/conversations/reflect-${encodeURIComponent(id)}`} ariaLabel="Self-reflection sub-process" title="Open this agent's self-reflection sub-process (reflect-<id>) in the agent view">
+              <Button variant="ghost" size="icon" class={styles.headAct} href={`/conversations/reflect-${encodeURIComponent(id)}`} ariaLabel="Self-reflection sub-process" title="Open this agent's self-reflection sub-process (reflect-<id>) in the agent view">
                 <Icon name="journal" size={16} />
+                <span class={styles.headActLabel}>Reflect</span>
               </Button>
             </>
           )}
-          <Button variant="ghost" size="icon" ariaLabel="Context" title={panel ? 'Hide the context' : 'Context: what the next model call would be shown'} onClick={() => setPanel(!panel)}>
+          <Button variant="ghost" size="icon" class={styles.headAct} ariaLabel="Context" title={panel ? 'Hide the context' : 'Context: what the next model call would be shown'} onClick={() => setPanel(!panel)}>
             <Icon name="context" size={16} />
+            <span class={styles.headActLabel}>Context</span>
           </Button>
           {!ro && (
             <>
-              <Button variant="ghost" size="icon" ariaLabel="End session" title="End session" onClick={endSession}>
+              <Button variant="ghost" size="icon" class={styles.headAct} ariaLabel="End session" title="End session" onClick={endSession}>
                 <Icon name="power" size={16} />
+                <span class={styles.headActLabel}>End</span>
               </Button>
-              <Button variant="danger" size="icon" ariaLabel="Delete" title="Delete this conversation" onClick={remove}>
+              <Button variant="danger" size="icon" class={styles.headAct} ariaLabel="Delete" title="Delete this conversation" onClick={remove}>
                 <Icon name="trash" size={16} />
+                <span class={styles.headActLabel}>Delete</span>
               </Button>
             </>
           )}
           {hasBoard && onToggleBoard && (
-            <Button variant="ghost" size="icon" ariaLabel="Board" title={boardOpen ? 'Hide the board' : 'Show the board'} onClick={onToggleBoard}>
+            <Button variant="ghost" size="icon" class={styles.headAct} ariaLabel="Board" title={boardOpen ? 'Hide the board' : 'Show the board'} onClick={onToggleBoard}>
               <Icon name="board" size={16} />
+              <span class={styles.headActLabel}>Board</span>
             </Button>
           )}
           {!ro && chat.busy && (
-            <Button variant="danger" size="icon" ariaLabel="Stop the conversation" title="Stop the conversation" onClick={cancel}>
+            <Button variant="danger" size="icon" class={styles.headAct} ariaLabel="Stop the conversation" title="Stop the conversation" onClick={cancel}>
               <Icon name="stop" size={16} />
+              <span class={styles.headActLabel}>Stop</span>
             </Button>
           )}
           {/* A phone has no room for the icon row, so the same actions live in a
@@ -940,7 +949,7 @@ function Question({
             }}
           >
             <input
-              class="input"
+              class={controlClass}
               aria-label="Your answer"
               placeholder={q.options.length ? 'Or answer in your own words' : 'Your answer'}
               value={text}
@@ -1153,15 +1162,15 @@ function PlanButton(props: { id: string; mode: string; onChange: (mode: string) 
     return (
       <button
         type="button"
-        class={`${detail.action} ${detail.iconAction} ${styles.hact}`}
+        class={`${detail.action} ${detail.iconAction} ${styles.headAct}`}
         data-mode={props.mode}
-        data-label="Plan"
         disabled={busy}
         aria-label={`Plan: ${props.mode}`}
         title={`${PLAN_HELP[props.mode] ?? `Plan: ${props.mode}`}. Click for ${next}.`}
         onClick={() => void change()}
       >
         <Icon name="plan" size={14} />
+        <span class={styles.headActLabel}>Plan</span>
       </button>
     );
   }

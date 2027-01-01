@@ -113,6 +113,26 @@
   padding: var(--space-3) 0 var(--space-6);
 }
 
+/* The one global state banner: the daemon is unreachable. Slim, warn-toned,
+   sits between the header and the section's content on every page. */
+.offline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 10%, var(--surface));
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.offline svg {
+  color: var(--warn);
+  flex: none;
+}
+
 /* On a phone the split page's bottom padding would sit outside the chat's
    sticky containing block, leaving a gap under the composer at full scroll;
    the chat's timeline carries it instead. The marker is an attribute because

@@ -39,6 +39,14 @@
   min-width: 0;
 }
 
+/* The row's count rides at the right edge, just left of the fold button,
+   instead of jamming against the button before it. */
+.top > :global(.muted) {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
 /* Folded, on a desktop, the list gives way to a thin strip with the button
    that brings it back. */
 @media (min-width: 768px) {
@@ -180,4 +188,11 @@
 
 .top .fold {
   margin-left: auto;
+}
+
+/* When the row ends with a count, the count takes the auto margin so the
+   pair "count ‹" sits flush at the right edge instead of splitting the free
+   space between them. */
+.top > :global(.muted) + .fold {
+  margin-left: 0;
 }

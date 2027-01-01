@@ -14,8 +14,10 @@
   --ink-text: #f6f6f4;
   --text: #1f2937;
   --text-2: #6b7280;
-  --accent: #e8490f;
-  --accent-strong: #c93e0b;
+  /* Accent is dark enough to hold 4.5:1 against white in both directions:
+     accent-on-white for links and active states, white-on-accent for fills. */
+  --accent: #d63f0a;
+  --accent-strong: #b83507;
   --accent-text: #ffffff;
   --ok: #0a7d3b;
   --warn: #b45309;
@@ -74,6 +76,9 @@
   --text-2: #9ca3af;
   --accent: #ff5c1a;
   --accent-strong: #ff7a42;
+  /* On the bright dark-theme accent, white text only reaches ~3.1:1 — dark
+     ink on the fill reaches ~5.9:1, so fills take dark text in dark mode. */
+  --accent-text: #121212;
   --ok: #4ade80;
   --warn: #fbbf24;
   --danger: #f87171;
@@ -99,6 +104,7 @@
     --text-2: #9ca3af;
     --accent: #ff5c1a;
     --accent-strong: #ff7a42;
+    --accent-text: #121212;
     --ok: #4ade80;
     --warn: #fbbf24;
     --danger: #f87171;
@@ -243,8 +249,14 @@ samp {
 }
 
 /* The primary call to action: a filled accent pill, no border. inline-flex so
-   an <a> styled as a button renders exactly like a <button>. */
-.button {
+   an <a> styled as a button renders exactly like a <button>. The variant
+   classes carry the same base — a bare class="buttonSecondary" must not fall
+   back to the browser's square default button chrome. */
+.button,
+.buttonSecondary,
+.buttonDanger,
+.buttonCompact,
+.buttonGhost {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -270,15 +282,24 @@ samp {
 
 @media (hover: hover) {
 
-.button:hover:not(:disabled) {
+.button:hover:not(:disabled),
+.buttonCompact:hover:not(:disabled) {
   background: var(--accent-strong);
 }}
 
-.button:active:not(:disabled) {
+.button:active:not(:disabled),
+.buttonSecondary:active:not(:disabled),
+.buttonDanger:active:not(:disabled),
+.buttonCompact:active:not(:disabled),
+.buttonGhost:active:not(:disabled) {
   transform: translateY(1px);
 }
 
-.button:disabled {
+.button:disabled,
+.buttonSecondary:disabled,
+.buttonDanger:disabled,
+.buttonCompact:disabled,
+.buttonGhost:disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -356,7 +377,11 @@ textarea.input {
    height of the actions beside them. */
 @media (min-width: 768px) {
   .input,
-  .button {
+  .button,
+  .buttonSecondary,
+  .buttonDanger,
+  .buttonCompact,
+  .buttonGhost {
     min-height: 36px;
   }
 }

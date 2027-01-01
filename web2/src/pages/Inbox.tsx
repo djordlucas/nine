@@ -97,7 +97,7 @@ export function Inbox() {
       </ul>
 
       {empty && requests.length === 0 && questions.length === 0 && (
-        <p class="empty">Nothing waits for you — requests and questions land here as they come.</p>
+        <p class={`empty ${styles.emptyNote}`}>Nothing waits for you — requests and questions land here as they come.</p>
       )}
 
       {requests.length > 0 && (
@@ -173,7 +173,7 @@ export function Inbox() {
           <Icon name="bell" size={14} /> Notifications <span class="muted">{unseen} unseen</span>
         </h2>
         <input
-          class={styles.filter}
+          class={`input ${styles.filter}`}
           type="search"
           placeholder="Filter notifications"
           value={filter}
