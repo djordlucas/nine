@@ -48,6 +48,7 @@ Make the UI read as one designed product while keeping every behavior:
 | Decision | Choice | Rejected |
 |---|---|---|
 | Approach | Design-system-first: tokens → component kit → layout primitives → rebuild each section on them | Per-section visual tweaks; a CSS framework |
+| Look | Free to leave brutalism (operator override, 2026-12-31); token variable names stay per §7, values and look may change | Keeping hard shadows as a requirement |
 | Component kit | New primitives in `web2/src/components/`: `Button` (variants: primary/secondary/ghost/danger/icon), `Icon` (expanded set), `Field` (label+input+select+textarea), `Chip`/`Badge`, `Card`, `EmptyState`, `Spinner`, `Tabs`/`SectionNav`, `Dialog` (existing Confirm), `Popover` | Styling globals per page; a component library |
 | Tokens | Extend `tokens.css` with semantic layers: `--surface`/`--surface-2`/`--border`/`--ink` stay; add elevation scale (`--shadow-sm/md/lg` kept), spacing scale already exists, add `--danger/--ok/--warn` usage rules, one radius scale, one focus ring | Renaming tokens (breaks the §7 contract) |
 | Layout primitives | `Shell` (header + content + phone tab bar) stays; add `Page` (title row + actions + body), reuse `Split` for every list-beside-detail, `SectionNav` for sub-tabs (Agents/Goals, Builder, System, Data) | Per-page scaffolding |
@@ -93,10 +94,14 @@ Loaded via `npx ui-skills` (3 max for a redesign): `diego3g/craft-system`,
 - Any change to a shared piece lists every screen it touches before it propagates.
 - Reviews use the Before | After | Why format against the `web2/e2e/shots/` baselines.
 
-**Deliberate override:** `craft-system` defaults say shadows only on floating things.
-`adr/web-ui.md` §7's contract (hard offset shadows as the brutalist signature) outranks the
-skill default — project contract wins. We keep hard shadows but apply them *consistently*:
-a shadow marks interactive or raised elements, never arbitrary cards.
+**Constraint lifted by the operator (2026-12-31, later message):** the brutalist look is
+*not* binding — "the current UI views, components, layout can all change as well". So the
+`adr/web-ui.md` §7 visual contract (hard offset shadows, square-ish boxes) is a starting
+point, not a requirement; the redesign may move away from brutalism entirely if the design
+calls for it. What still holds from §7 is only the *code* contract: the token variable
+names in `tokens.css` stay stable (values may change), and styling stays own-CSS on tokens.
+Consequently `craft-system`'s defaults apply unmodified: shadows only on floating things at
+two strengths, hover subtler than selected, etc.
 
 ## 6. Open questions
 
