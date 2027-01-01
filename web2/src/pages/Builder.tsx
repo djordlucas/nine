@@ -17,7 +17,8 @@ import detail from '../components/Detail.module.css';
 import { attentionEvents, loadAttention, scopeOf, type CapabilityRequest, type Grant } from '../inbox';
 import { param } from './Processes';
 import { PluginsView, ToolsView } from './Tools';
-import tabs from '../components/Tabs.module.css';
+import { SectionNav } from '../components/Page';
+import layout from '../components/layout.module.css';
 import styles from './Builder.module.css';
 
 type Agent = Schemas['Agent'];
@@ -47,14 +48,8 @@ export function Builder() {
   const { params } = useRoute();
   const view = views.find((v) => path === v.path || path.startsWith(v.path + '/'))?.path ?? '/builder/agents';
   return (
-    <div class={tabs.section}>
-      <nav class={tabs.views} aria-label="Builder views">
-        {views.map((v) => (
-          <a key={v.path} href={v.path} class={tabs.view} aria-current={v.path === view ? 'page' : undefined}>
-            {v.label}
-          </a>
-        ))}
-      </nav>
+    <div class={layout.section}>
+      <SectionNav views={views} current={view} label="Builder views" />
       {view === '/builder/agents' && <AgentsView id={param(params.id as string | undefined)} />}
       {view === '/builder/roles' && <RolesView name={param(params.name as string | undefined)} />}
       {view === '/builder/skills' && <SkillsView name={param(params.name as string | undefined)} />}

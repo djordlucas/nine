@@ -3,6 +3,7 @@ import { useLocation } from 'preact-iso';
 import { BUFFER, recentEvents, streamState, subscribe, type JournalEvent } from '../api/events';
 import { eventKind, omittedBytes, shortId, summarize, timeOf, type EventKind } from '../journal';
 import styles from './Journal.module.css';
+import layout from '../components/layout.module.css';
 
 /** How many rows render at once; more on request. */
 export const PAGE = 200;
@@ -87,7 +88,7 @@ export function Journal() {
   };
 
   return (
-    <div class={styles.page}>
+    <div class={`${layout.section} ${styles.page}`}>
       <div class={`card ${styles.toolbar}`} role="search">
         <label class={styles.field}>
           <span>Show</span>

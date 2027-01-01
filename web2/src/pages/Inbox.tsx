@@ -7,6 +7,7 @@ import { ask } from '../components/Confirm';
 import { Loading } from '../components/Loading';
 import { ErrorBox } from '../components/ErrorBox';
 import { Icon } from '../components/Icon';
+import { Page } from '../components/Page';
 import styles from './Inbox.module.css';
 
 /**
@@ -75,8 +76,7 @@ export function Inbox() {
   const empty = requests.length === 0 && questions.length === 0;
 
   return (
-    <div class={styles.inbox}>
-      <h1 class={styles.h}>Inbox</h1>
+    <Page title="Inbox">
       {err && <ErrorBox message={err} />}
 
       <ul class={styles.summary} aria-label="Summary">
@@ -236,7 +236,7 @@ export function Inbox() {
           </ul>
         </section>
       )}
-    </div>
+    </Page>
   );
 }
 

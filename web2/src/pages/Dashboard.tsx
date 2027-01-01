@@ -7,6 +7,7 @@ import { processEvents } from './Processes';
 import { Loading } from '../components/Loading';
 import { ErrorBox } from '../components/ErrorBox';
 import { Icon } from '../components/Icon';
+import { Page } from '../components/Page';
 import styles from './Dashboard.module.css';
 
 /**
@@ -53,8 +54,7 @@ export function Dashboard() {
   const runningWf = (goals.data?.workflows ?? []).filter((w) => w.status === 'active');
 
   return (
-    <div class={styles.dashboard}>
-      <h1 class={styles.h}>Home</h1>
+    <Page title="Home">
       {status.error && <ErrorBox message={status.error} />}
       <div class={styles.grid}>
         <a class={`card ${styles.tile}`} href="/system">
@@ -188,6 +188,6 @@ export function Dashboard() {
           )}
         </a>
       </div>
-    </div>
+    </Page>
   );
 }

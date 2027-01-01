@@ -15,7 +15,8 @@ import { ListHead, Split } from '../components/Split';
 import split from '../components/Split.module.css';
 import detail from '../components/Detail.module.css';
 import { param } from './Processes';
-import tabs from '../components/Tabs.module.css';
+import { SectionNav } from '../components/Page';
+import layout from '../components/layout.module.css';
 import tools from './Tools.module.css';
 import styles from './System.module.css';
 import { Toml } from '../components/Json';
@@ -43,14 +44,8 @@ export function System() {
   const id = param(params.id as string | undefined);
   const view = views.slice(1).find((v) => path === v.path || path.startsWith(v.path + '/'))?.path ?? '/system';
   return (
-    <div class={tabs.section}>
-      <nav class={tabs.views} aria-label="System views">
-        {views.map((v) => (
-          <a key={v.path} href={v.path} class={tabs.view} aria-current={v.path === view ? 'page' : undefined}>
-            {v.label}
-          </a>
-        ))}
-      </nav>
+    <div class={layout.section}>
+      <SectionNav views={views} current={view} label="System views" />
       {view === '/system' && <Overview />}
       {view === '/system/config' && <ConfigView />}
       {view === '/system/sessions' && <SessionsView id={id} />}
