@@ -1,6 +1,6 @@
 # ADR — Web UI redesign (quality pass)
 
-**Status:** Proposed (2026-12-31) · **Related:** `adr/web-ui.md` (the contract this keeps),
+**Status:** Implemented (2026-12-31), phases 1–4 on `ui/redesign`, PR to `ui/agents-layout` · **Related:** `adr/web-ui.md` (the contract this keeps),
 `docs/web-ui.md` (behavior), `web2/src/tokens.css` (the token contract)
 
 ---
@@ -103,9 +103,22 @@ names in `tokens.css` stay stable (values may change), and styling stays own-CSS
 Consequently `craft-system`'s defaults apply unmodified: shadows only on floating things at
 two strengths, hover subtler than selected, etc.
 
-## 6. Open questions
+## 6. Open questions — resolved
 
-- Do we keep the two-row chat header or move to a single row with a menu for secondary
-  actions? (Decide during phase 3 with screenshots of both.)
-- Accent color stays `#ff4d00`, or do we tune it for contrast in dark mode?
-- Dashboard tiles: keep link-tiles or move to a denser "status strip" + lists?
+- Chat header: **single row** (title + connection chip left, ghost icon actions right,
+  phone keeps the menu). Implemented in phase 3a.
+- Accent stays `#ff4d00` / `#ff5c1a` dark; chips carry the state colours.
+- Dashboard tiles stay link-tiles, rebuilt as kit Cards with semantic Chips.
+
+## 7. As built
+
+| Phase | Result |
+|---|---|
+| 1 | Kit: `Button`, `Field`, `Chip`/`Badge`, `Card`, barrel `index.ts`, states-matrix README, 9 unit tests; Icon +5 glyphs |
+| 2 | `Page` + `SectionNav` primitives; all tabbed sections and Dashboard/Inbox/Journal on them |
+| 3 | Chat header single-row on kit; Dashboard tiles as Cards/Chips; Inbox summary Chips + kit Buttons; Goals and Agents actions on kit Buttons |
+| 4 | tokens.css globals unified with the kit: no offset shadows on cards/buttons (shadows only on floating elements), radius-lg cards, ring focus; 36-shot matrix per phase in `web2/e2e/shots/phase{2,3,4}` |
+
+Verified each phase: web2 vitest 84/84, backend untouched and green, Playwright matrix
+(9 routes × light/dark × 1440×900/390×844) with zero console errors and no phone overflow.
+Bundle ~87 KB gzip JS, within the §7 budget.
