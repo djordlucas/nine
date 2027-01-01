@@ -202,7 +202,10 @@
   color: var(--accent-text);
 }
 
-.themeOpt[data-active] .muted {
+/* The hint rides at full strength on the accent fill: the global .muted
+   colour on accent is unreadable, and a reduced opacity drops below the
+   4.5:1 text contrast floor in both themes. */
+.themeOpt[data-active] :global(.muted) {
   color: var(--accent-text);
-  opacity: 0.8;
+  opacity: 1;
 }

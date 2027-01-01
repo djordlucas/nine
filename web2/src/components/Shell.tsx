@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { sections, sectionFor } from '../sections';
 import { api, authRequired, get, signOut } from '../api/client';
@@ -18,6 +18,7 @@ export function Shell({ children }: { children: ComponentChildren }) {
   const current = sectionFor(path);
   const waiting = useWaiting();
   const instance = useInstanceName();
+  const daemonUp = useDaemonUp();
 
   const content = useRef<HTMLElement>(null);
   // The tab's title names the section, so an open Nine tab is identifiable.
@@ -63,6 +64,14 @@ export function Shell({ children }: { children: ComponentChildren }) {
             <Controls />
           </div>
         </header>
+        {daemonUp === false && (
+          <div class={styles.offline} role="status">
+            <Icon name="power" size={14} />
+            <span>
+              The daemon is not connected — this UI is up, but turns and background processes are paused until it returns.
+            </span>
+          </div>
+        )}
         <main class={styles.content} id="content" tabIndex={-1} ref={content}>
           {children}
         </main>
@@ -84,6 +93,29 @@ export function Shell({ children }: { children: ComponentChildren }) {
       </nav>
     </div>
   );
+}
+
+/**
+ * Whether the daemon answers, polled through /health: null until the first
+ * answer (no banner while unknown), false when the daemon is unreachable.
+ */
+function useDaemonUp(): boolean | null {
+  const [up, setUp] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const check = () =>
+      void get(api.GET('/health'), 'the daemon health').then(
+        (h) => alive && setUp(h.daemon_connected === true),
+        () => alive && setUp(false),
+      );
+    check();
+    const t = setInterval(check, 10000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
+  return up;
 }
 
 /**

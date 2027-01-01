@@ -32,10 +32,9 @@ const views = [
   { path: '/builder/agents', label: 'Agents' },
   { path: '/builder/roles', label: 'Roles' },
   { path: '/builder/skills', label: 'Skills' },
-  { path: '/builder/data', label: 'Data' },
-  // Plugins before Tools: /builder/tools is a prefix of /builder/tools/plugins.
-  { path: '/builder/tools/plugins', label: 'Plugins' },
   { path: '/builder/tools', label: 'Tools' },
+  { path: '/builder/tools/plugins', label: 'Plugins' },
+  { path: '/builder/data', label: 'Data' },
 ];
 
 /**
@@ -47,7 +46,8 @@ const views = [
 export function Builder() {
   const { path, query } = useLocation();
   const { params } = useRoute();
-  const view = views.find((v) => path === v.path || path.startsWith(v.path + '/'))?.path ?? '/builder/agents';
+  // Longest match wins, so /builder/tools/plugins never resolves to Tools.
+  const view = [...views].sort((a, b) => b.path.length - a.path.length).find((v) => path === v.path || path.startsWith(v.path + '/'))?.path ?? '/builder/agents';
   return (
     <div class={layout.section}>
       <SectionNav views={views} current={view} label="Builder views" />

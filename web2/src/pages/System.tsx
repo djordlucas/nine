@@ -440,13 +440,17 @@ function Reflections() {
   const [asked, setAsked] = useState(initial);
   // Known sessions, as suggestions for the reflecting-session field.
   const { data: sessions } = useLive(async () => (await get(api.GET('/sessions', { params: { query: { limit: 1000 } } }), 'sessions')).data ?? [], []);
+  const askedFor = asked.trim();
   const { data, error } = useLive(
     async () => {
-      const r = await get(api.GET('/reflections', { params: { query: { agent: asked } } }), 'reflections');
+      // No agent asked for: don't query — the daemon's own self-reflection
+      // is gone, so an empty agent must not fall back to it.
+      if (!askedFor) return null;
+      const r = await get(api.GET('/reflections', { params: { query: { agent: askedFor } } }), 'reflections');
       return { agent: r.agent, items: [...r.data].reverse() };
     },
     ['turn_end'],
-    asked,
+    askedFor,
   );
   return (
     <section class={`card ${detail.detail}`} aria-labelledby="reflections-h">
@@ -476,7 +480,8 @@ function Reflections() {
         </button>
       </form>
       {error && <p class="error">{error}</p>}
-      {!data && !error && <Loading />}
+      {!askedFor && <p class="empty">Pick an agent or session above — reflections are per agent; there is no daemon-wide one.</p>}
+      {askedFor && !data && !error && <Loading />}
       {data && data.items.length === 0 && <p class="empty">No reflections for {data.agent} yet.</p>}
       {data && data.items.length > 0 && (
         <ol class={styles.reflections}>
