@@ -248,6 +248,9 @@ own pursue session ([goal sessions](goal-sessions.md)); the response's
 creates a sub-goal instead, which gets no session (`none`); an unknown parent is
 `404`. Adding `"schedule"` makes a top-level goal recurring: a duration of at
 least a minute (`"24h"`) or a 5-field cron expression in UTC (`"0 8 * * *"`).
+Adding `"role"` runs the goal's pursue session under that role from
+`GET /roles`, choosing the tools it may call; empty uses the default
+`pursue` role, and an unknown role is refused.
 Its session then does the whole job once per run instead of checking the goal
 every five minutes. A goal reads its schedule back in `schedule`; a schedule on
 a sub-goal, or one Nine cannot read, is `400`. The API caller creates the goal as the operator, so the role gate on the

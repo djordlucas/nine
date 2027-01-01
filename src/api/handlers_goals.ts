@@ -153,7 +153,7 @@ patchClass(() => Server, "createGoal", async function (this: Server,
     return errorBody("service_unavailable", (err as Error).message, null); // 503
   }
   try {
-    const res = await cl.createGoal(body.description, parentID, schedule);
+    const res = await cl.createGoal(body.description, parentID, schedule, (body.role ?? "").trim());
     // res.goal is the already-parsed JSON of the created goal row (Go: res.Goal
     // is json.RawMessage).
     const g = asWireGoal(res.goal);

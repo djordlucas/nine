@@ -4793,6 +4793,11 @@ components:
             on this cadence, instead of checking it every five minutes until it is done. A duration of
             at least a minute (24h, 90m) or a 5-field cron expression in UTC (0 8 * * *).
           type: string
+        role:
+          description: The role the goal's pursue session runs under, choosing the tools it may call
+            (GET /roles lists the registry). Empty runs the default pursue role. Only meaningful for a
+            top-level goal; a sub-goal is worked on in its parent's runs.
+          type: string
       required:
       - description
     CreateGoalResponse:

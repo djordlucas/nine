@@ -622,8 +622,8 @@ export class Client {
   }
 
   /** CreateGoal creates a goal on the operator's behalf. */
-  async createGoal(description: string, parentID: string, schedule: string): Promise<GoalCreateResult> {
-    return this.roundTrip<GoalCreateResult>(newGoalCreateMsg(description, parentID, schedule));
+  async createGoal(description: string, parentID: string, schedule: string, role: string): Promise<GoalCreateResult> {
+    return this.roundTrip<GoalCreateResult>(newGoalCreateMsg(description, parentID, schedule, role));
   }
 
   /** DeleteGoal deletes a goal and its sub-goals, and stops its pursue session. */

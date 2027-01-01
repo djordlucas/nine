@@ -16,6 +16,7 @@ import { newQueue } from "../llm/queue.js";
 import { Client } from "../protocol/client.js";
 import "../memory/index.js";
 import { openTestStore } from "../memory/helpers.test.js";
+import { newRoleRegistry } from "./roles.js";
 import type { Store } from "../memory/db.js";
 
 // Port of internal/runtime/daemon_test.go's test helpers, shared by every
@@ -105,6 +106,7 @@ export async function dial(sockPath: string): Promise<Client> {
 export async function operatorHarness(provider: Provider): Promise<[Store, string]> {
   const store = await openTestStore();
   const [d, sock] = await startDaemon(makeFactory(provider), null, null);
+  (d.agent as InternalAgent).roleInfos = () => newRoleRegistry(store, "").roleInfos();
   d.configureMemory(store);
   d.configureProcesses(store, null);
   d.setEventSink(newSQLEventSink(store, null));

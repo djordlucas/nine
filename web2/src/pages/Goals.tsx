@@ -22,6 +22,7 @@ export function GoalsView() {
   const [changed, setChanged] = useState(0);
   const [description, setDescription] = useState('');
   const [schedule, setSchedule] = useState('');
+  const [role, setRole] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { data, error: loadError } = useLive(
@@ -30,6 +31,14 @@ export function GoalsView() {
     `${changed}`,
   );
   const goals = [...(data ?? [])].sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''));
+  // The role registry for the form's picker, and each goal's pursue process
+  // role (the process id is `goal:<id>`), shown on the row.
+  const roles = useLive(async () => (await get(api.GET('/roles'), 'the role registry')).data ?? [], ['role_*']);
+  const procs = useLive(
+    async () => (await get(api.GET('/processes', { params: { query: { limit: 1000 } } }), 'processes')).data ?? [],
+    ['process_*', 'standing_*'],
+  );
+  const roleOf = (g: GoalInfo): string => procs.data?.find((p) => p.id === `goal:${g.id}`)?.role ?? '';
 
   const create = async (e: Event) => {
     e.preventDefault();
@@ -38,7 +47,7 @@ export function GoalsView() {
     setBusy(true);
     setError(null);
     const { error: err } = await api.POST('/goals', {
-      body: { description: d, ...(schedule.trim() ? { schedule: schedule.trim() } : {}) },
+      body: { description: d, ...(schedule.trim() ? { schedule: schedule.trim() } : {}), ...(role ? { role } : {}) },
     });
     setBusy(false);
     if (err) {
@@ -47,6 +56,7 @@ export function GoalsView() {
     }
     setDescription('');
     setSchedule('');
+    setRole('');
     setChanged((n) => n + 1);
   };
   const setStatus = async (g: GoalInfo, status: (typeof GOAL_STATUSES)[number]) => {
@@ -91,6 +101,15 @@ export function GoalsView() {
           value={schedule}
           onInput={(e) => setSchedule((e.target as HTMLInputElement).value)}
         />
+        <select class="input" aria-label="Role that works the goal" value={role} onChange={(e) => setRole((e.target as HTMLSelectElement).value)}>
+          <option value="">default pursue role</option>
+          {(roles.data ?? []).map((r) => (
+            <option key={r.name} value={r.name}>
+              {r.name}
+              {r.description ? ` — ${r.description}` : ''}
+            </option>
+          ))}
+        </select>
         <button type="submit" class={`${detail.action} ${detail.primary}`} disabled={busy || !description.trim()}>
           Add goal
         </button>
@@ -106,6 +125,7 @@ export function GoalsView() {
               <div class={styles.goalMain}>
                 <span class={`${styles.goalStatus} ${styles[`status_${g.status ?? 'active'}`] ?? ''}`}>{g.status ?? 'active'}</span>
                 <span class={styles.goalDesc}>{g.description}</span>
+                {roleOf(g) && <span class="muted">as {roleOf(g)}</span>}
                 {g.schedule && <span class="muted">every {g.schedule}</span>}
                 {g.updated_at && <span class="muted">{ago(g.updated_at)}</span>}
               </div>

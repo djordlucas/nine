@@ -238,8 +238,8 @@ export function newToolCallTokenMsg(tool: string, args: unknown, token: string):
   return { type: TypeToolCall, tool_name: tool, tool_input: args, token };
 }
 
-export function newGoalCreateMsg(description: string, parentID: string, schedule: string): Msg {
-  return { type: TypeGoalCreate, text: description, id: parentID, schedule };
+export function newGoalCreateMsg(description: string, parentID: string, schedule: string, role: string): Msg {
+  return { type: TypeGoalCreate, text: description, id: parentID, schedule, role };
 }
 
 export function newGoalDeleteMsg(id: string): Msg {

@@ -183,6 +183,10 @@ export async function handleGoalCreate(
     return;
   }
   let parentType = operatorGoalOrigin;
+  if (r.role !== "" && !d.knownRole(r.role)) {
+    enc.encode(protocol.newErrorMsg(`unknown role ${JSON.stringify(r.role)} (roles_list shows the registry)`));
+    return;
+  }
   if (r.schedule !== "") {
     if (r.parentID !== "") {
       enc.encode(
@@ -224,7 +228,7 @@ export async function handleGoalCreate(
   if (r.parentID === "") {
     let spawned: boolean;
     try {
-      spawned = await d.spawnGoalSession(signal, id, r.schedule);
+      spawned = await d.spawnGoalSession(signal, id, r.schedule, r.role);
     } catch (err) {
       // A top-level goal is a promise that something pursues it. Leaving
       // the row behind would make an unattended goal look like a slot-cap
