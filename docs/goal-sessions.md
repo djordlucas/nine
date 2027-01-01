@@ -92,8 +92,9 @@ branching goal from turning into a branching population of sessions.
 
 Two things create a top-level goal: an agent whose role is permitted to spawn
 goals, and the operator — `POST /goals` on the [HTTP API](api.md), or an
-goal `[[process]]` block in `nine.toml`. An operator-created goal is pursued exactly as an
-agent-created one is, and `DELETE /goals/{id}` stops its session and removes it.
+goal `[[process]]` block in `nine.toml`. An operator-created goal is pursued the same way —
+under the default `pursue` role, or under the `"role"` the `POST /goals` body names
+([HTTP API](api.md)) — and `DELETE /goals/{id}` stops its session and removes it.
 
 ## Status is owned by the agent
 

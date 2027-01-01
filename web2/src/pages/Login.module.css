@@ -14,7 +14,7 @@
   padding: var(--space-5);
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius);
   box-shadow: var(--shadow-md);
 }
 
@@ -32,7 +32,7 @@
   place-items: center;
   width: 52px;
   height: 52px;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--accent);
   color: var(--accent-text);
   font-weight: 700;
@@ -66,16 +66,18 @@
   height: 32px;
   padding: 0;
   border: none;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: none;
   color: var(--text-2);
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .showToggle:hover {
   background: var(--surface-2);
   color: var(--text);
-}
+}}
 
 .showToggle[aria-pressed='true'] {
   color: var(--accent);

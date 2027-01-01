@@ -7,7 +7,7 @@ import { shortId } from '../journal';
 import { recentEvents } from '../api/events';
 import { useLive, useRecent } from '../live';
 import { actionsFor, byAttention, processState, type Process } from '../processes';
-import { attentionEvents, loadAttention, scopeOf, type CapabilityRequest } from '../inbox';
+import { attentionEvents, loadAttention } from '../inbox';
 import { copyText } from '../clipboard';
 import { ask } from '../components/Confirm';
 import { Loading } from '../components/Loading';
@@ -21,6 +21,8 @@ import split from '../components/Split.module.css';
 import detail from '../components/Detail.module.css';
 import styles from './Agents.module.css';
 import { param, processEvents, ProcessChat, ProcessPanel, processPath } from './Processes';
+import { GoalsView } from './Goals';
+import tabs from '../components/Tabs.module.css';
 
 const COLLAPSED_KEY = 'nine.agents.collapsed';
 
@@ -44,37 +46,56 @@ function writeCollapsed(s: Set<string>) {
 /**
  * Agents (adr/web-ui.md §5): every agent the runtime runs — conversations,
  * processes, goals — in one list beside its activity. Every agent opens the
- * same activity shape (the chat); what is specific to a goal or process sits
- * in the panel on the right. On a desktop the list sits beside the pane, on a
- * phone it gives way to it. /processes/… deep links open the process here.
+ * same activity shape (the chat, full width); what is specific to a process
+ * sits behind a details button pop-up. On a desktop the list sits beside the
+ * pane, on a phone it gives way to it. /processes/… deep links open here.
  */
 export function Agents() {
   const { params } = useRoute();
   const { path } = useLocation();
   const id = param(params.id as string | undefined);
   const isProcess = path.startsWith('/processes');
+  // The Goals view lives in this section too: a goal is something the runtime
+  // runs, so it sits beside the roster, not in the Builder.
+  const goalsView = path === '/conversations/goals' || path.startsWith('/conversations/goals/');
   // Bumped by a rename, so the list reads the new name.
   const [renamed, setRenamed] = useState(0);
   // The Run agent pop-up is shared: the list's button and the empty pane's
   // call to action both open it.
   const [picking, setPicking] = useState(false);
   return (
-    <Split name="agents" noun="agents" open={!!id} foldable={false}>
-      <Roster current={id} currentIsProcess={isProcess} reloadKey={renamed} picking={picking} setPicking={setPicking} />
-      <section class={split.pane} aria-label="Activity">
-        {id ? (
-          <Activity key={`${isProcess ? 'p' : 'c'}:${id}`} id={id} isProcess={isProcess} onRenamed={() => setRenamed((n) => n + 1)} />
-        ) : (
-          <Blank title="Agents" action={{ label: 'Start an agent', onClick: () => setPicking(true) }}>
-            Every conversation, process and goal this runtime runs, in one list. Choose one to open its activity.
-          </Blank>
-        )}
-      </section>
-    </Split>
+    <div class={tabs.section}>
+      <nav class={tabs.views} aria-label="Agents views">
+        <a href="/conversations" class={tabs.view} aria-current={!goalsView ? 'page' : undefined}>
+          Agents
+        </a>
+        <a href="/conversations/goals" class={tabs.view} aria-current={goalsView ? 'page' : undefined}>
+          Goals
+        </a>
+      </nav>
+      {goalsView ? (
+        <GoalsView />
+      ) : (
+        <Split name="agents" noun="agents" open={!!id} foldable={false}>
+          <Roster current={id} currentIsProcess={isProcess} reloadKey={renamed} picking={picking} setPicking={setPicking} />
+          <section class={split.pane} aria-label="Activity">
+            {id ? (
+              <Activity key={`${isProcess ? 'p' : 'c'}:${id}`} id={id} isProcess={isProcess} onRenamed={() => setRenamed((n) => n + 1)} />
+            ) : (
+              <Blank title="Agents" action={{ label: 'Start an agent', onClick: () => setPicking(true) }}>
+                Every conversation, process and goal this runtime runs, in one list. Choose one to open its activity.
+              </Blank>
+            )}
+          </section>
+        </Split>
+      )}
+    </div>
   );
 }
 
-/** The activity pane: the agent's chat in the middle, its specifics on the right. */
+/** The activity pane: the agent's chat across the full pane width; a process's
+ * details sit behind a button pop-up (the same shape as the chat's context
+ * pop-up), never in a column that narrows the chat. */
 function Activity({ id, isProcess, onRenamed }: { id: string; isProcess: boolean; onRenamed: () => void }) {
   // The list carries the roster's fields; the single-agent GET does not.
   const { data: conv } = useLive(
@@ -86,82 +107,35 @@ function Activity({ id, isProcess, onRenamed }: { id: string; isProcess: boolean
     ['turn_start', 'turn_end'],
     `${id}:${isProcess}`,
   );
-  // The board is local to the session; it rides on the right of an
-  // orchestrator agent (the role that posts to it).
+  // The board is local to the session; it rides as a pop-up from the chat's
+  // header of an orchestrator agent (the role that posts to it).
   const orchestrator = !isProcess && (!conv?.role || conv.role === 'orchestrator');
-  // On a phone the chat comes first and the details sit behind a toggle below
-  // it; on a desktop the panel is always beside the chat.
-  const [showSide, setShowSide] = useState(false);
+  // A process's details are a button pop-up above the chat, like the chat's
+  // own context pop-up — the chat keeps the pane's full width.
+  const [showDetails, setShowDetails] = useState(false);
+  const [showBoard, setShowBoard] = useState(false);
   return (
     <div class={styles.activity}>
-      <a class={`${detail.back} ${styles.backRow}`} href="/conversations" aria-label="All agents">‹</a>
+      <div class={styles.activityHead}>
+        <a class={`${detail.back} ${styles.backRow}`} href="/conversations" aria-label="All agents">‹</a>
+        {isProcess && (
+          <button type="button" class={`buttonSecondary ${styles.sideToggle}`} aria-expanded={showDetails} onClick={() => setShowDetails((s) => !s)}>
+            {showDetails ? 'Hide details' : 'Details'}
+          </button>
+        )}
+      </div>
+      {isProcess && showDetails && (
+        <section class={`card ${styles.activitySide}`} aria-label="Process details">
+          <ProcessPanel id={id} />
+        </section>
+      )}
       <div class={styles.activityMain}>
-        {!isProcess && <CapRequests agent={id} />}
         {isProcess ? (
           <ProcessChat id={id} />
         ) : (
-          <Chat id={id} onRenamed={onRenamed} hasBoard={orchestrator} boardOpen={showSide} onToggleBoard={() => setShowSide((s) => !s)} />
+          <Chat id={id} onRenamed={onRenamed} hasBoard={orchestrator} boardOpen={showBoard} onToggleBoard={() => setShowBoard((s) => !s)} />
         )}
       </div>
-      {isProcess && (
-        <>
-          <button type="button" class={`buttonSecondary ${styles.sideToggle}`} aria-expanded={showSide} onClick={() => setShowSide((s) => !s)}>
-            {showSide ? 'Hide details' : 'Details'}
-          </button>
-          <aside class={`${styles.activitySide} ${showSide ? '' : styles.sideHidden}`} aria-label="Process details">
-            <ProcessPanel id={id} />
-          </aside>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** Capability requests waiting on this conversation, with the decision buttons. */
-function CapRequests({ agent }: { agent: string }) {
-  const { data } = useLive(loadAttention, attentionEvents);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const reqs = (data?.requests ?? []).filter((r) => r.agent_id === agent);
-  if (reqs.length === 0) return null;
-  const decide = async (r: CapabilityRequest, action: 'approve' | 'deny') => {
-    if (action === 'approve' && !(await ask({ title: `Grant ${r.capability}?`, message: `Scope: ${scopeOf(r.params)}. The tools Nine writes may use it.`, confirm: 'Approve' }))) return;
-    setBusy(r.id ?? null);
-    setError(null);
-    const { data: ok, error: e } = await api.POST('/capabilities/{id}/decision', {
-      params: { path: { id: r.id! } },
-      body: { action },
-    });
-    setBusy(null);
-    if (!ok) setError(errorMessage(e, 'Could not record the decision.'));
-  };
-  return (
-    <div class={styles.capReqs} role="group" aria-label="Capability requests waiting">
-      {reqs.map((r) => (
-        <div key={r.id} class={`card ${styles.capReq}`}>
-          <p class={styles.capWhat}>
-            <Icon name="shield" size={14} />
-            {r.tool_name ? (
-              <>
-                <a href={`/builder/tools/${encodeURIComponent(r.tool_name)}`}>{r.tool_name}</a> wants{' '}
-              </>
-            ) : (
-              'Nine wants '
-            )}
-            <code>{r.capability}</code> <span class="muted">({scopeOf(r.params)})</span>
-          </p>
-          {r.reason && <p class={`muted ${styles.capReason}`}>“{r.reason}”</p>}
-          <div class={styles.capActions}>
-            <button type="button" class="button buttonCompact" disabled={busy === r.id} onClick={() => void decide(r, 'approve')}>
-              Approve
-            </button>
-            <button type="button" class="buttonSecondary buttonCompact" disabled={busy === r.id} onClick={() => void decide(r, 'deny')}>
-              Deny
-            </button>
-          </div>
-        </div>
-      ))}
-      {error && <ErrorBox message={error} />}
     </div>
   );
 }
@@ -172,6 +146,7 @@ type Row = {
   name: string;
   meta: string;
   age?: string;
+  ageSeconds?: number;
   href: string;
   state?: string;
   badge?: string;
@@ -410,6 +385,8 @@ function Roster({
             : c.updated_at
               ? ago(c.updated_at)
               : undefined,
+        ageSeconds:
+          c.age_seconds ?? (c.updated_at ? Math.floor((Date.now() - new Date(c.updated_at).getTime()) / 1000) : undefined),
         href: `/conversations/${encodeURIComponent(id)}`,
         status: c.status,
         planMode: c.plan_mode,
@@ -439,6 +416,18 @@ function Roster({
     (chip === 'goal' && r.type === 'goal');
   const visible = rows.filter((r) => (!r.parent || !collapsed.has(r.parent)) && chipOk(r) && textOk(r));
   const hasKids = (r: Row) => (subs.get(r.id)?.size ?? 0) > 0;
+
+  // Conversations idle for more than two days fold behind an "Older" button —
+  // unless the operator is filtering, when every match should show.
+  const TWO_DAYS_S = 2 * 24 * 60 * 60;
+  const filtering = filter.trim() !== '' || chip !== 'all';
+  const oldIds = new Set(
+    rows.filter((r) => !filtering && r.type === 'conversation' && !r.current && (r.ageSeconds ?? 0) > TWO_DAYS_S).map((r) => r.id),
+  );
+  const isFolded = (r: Row) => oldIds.has(r.id) || (r.parent !== undefined && oldIds.has(r.parent));
+  const [showOlder, setShowOlder] = useState(false);
+  const recent = visible.filter((r) => !isFolded(r));
+  const older = visible.filter(isFolded);
 
   // Row actions: rename, copy link, delete a conversation; start/stop a process.
   const removeConversation = async (r: Row) => {
@@ -491,51 +480,14 @@ function Roster({
   // Processes and goals under one label, conversations and sub-agents under
   // another; the list is ordered so each group is one run.
   const groupOf = (r: Row) => (r.type === 'process' || r.type === 'goal' ? 'Processes' : 'Conversations');
-  const groupCounts = visible.reduce((m, r) => {
+  const groupCounts = recent.reduce((m, r) => {
     const g = groupOf(r);
     m.set(g, (m.get(g) ?? 0) + 1);
     return m;
   }, new Map<string, number>());
 
-  return (
-    <nav class={split.list} aria-label="Agents">
-      <ListHead>
-        <FilterBar
-          search={filter}
-          onSearch={setFilter}
-          searchLabel="Filter agents"
-          searchPlaceholder=""
-          options={chips.map(([v, label]) => ({ value: v, label, count: chipCounts.get(v) ?? 0 }))}
-          value={chip}
-          onChange={setChip}
-          optionsLabel="Filter by type"
-          optionsLayout="dropdown"
-          actions={
-            <button type="button" class="button buttonCompact" onClick={() => { setAgentPick(null); setPicking(true); }} disabled={busy}>
-              run
-            </button>
-          }
-        />
-      </ListHead>
-      {error && <ErrorBox message={error} />}
-      {loadError && <ErrorBox message={loadError} onRetry={() => setRetries((n) => n + 1)} />}
-      {procs.error && <ErrorBox message={procs.error} onRetry={() => setRetries((n) => n + 1)} />}
-      {!data && !procs.data && !loadError && !procs.error && <Loading />}
-      {data && procs.data && rows.length === 0 && (
-        <p class="empty">
-          No agents yet. Start one, or <a href="/builder/agents">author one in the Builder</a>.
-        </p>
-      )}
-      {rows.length > 0 && visible.length === 0 && <p class="empty">No agent matches.</p>}
-      {visible.length > 0 && (
-        <ul>
-          {visible.map((r, i) => (
-            <Fragment key={`${r.type}:${r.id}`}>
-              {groupOf(r) !== (i > 0 ? groupOf(visible[i - 1]) : null) && (
-                <li class={styles.groupHead}>
-                  {groupOf(r)} · {groupCounts.get(groupOf(r))}
-                </li>
-              )}
+  // One roster row, shared by the main list and the "Older" fold.
+  const rowFrag = (r: Row) => (
               <li>
                 <div class={styles.rowLine}>
                   <a
@@ -645,10 +597,70 @@ function Roster({
                 </span>
               </div>
               </li>
+  );
+
+  return (
+    <nav class={split.list} aria-label="Agents">
+      <ListHead>
+        <FilterBar
+          search={filter}
+          onSearch={setFilter}
+          searchLabel="Filter agents"
+          searchPlaceholder=""
+          options={chips.map(([v, label]) => ({ value: v, label, count: chipCounts.get(v) ?? 0 }))}
+          value={chip}
+          onChange={setChip}
+          optionsLabel="Filter by type"
+          optionsLayout="dropdown"
+          actions={
+            <button type="button" class="button buttonCompact" onClick={() => { setAgentPick(null); setPicking(true); }} disabled={busy}>
+              run
+            </button>
+          }
+        />
+      </ListHead>
+      {error && <ErrorBox message={error} />}
+      {loadError && <ErrorBox message={loadError} onRetry={() => setRetries((n) => n + 1)} />}
+      {procs.error && <ErrorBox message={procs.error} onRetry={() => setRetries((n) => n + 1)} />}
+      {!data && !procs.data && !loadError && !procs.error && <Loading />}
+      {data && procs.data && rows.length === 0 && (
+        <p class="empty">
+          No agents yet. Start one, or <a href="/builder/agents">author one in the Builder</a>.
+        </p>
+      )}
+      {rows.length > 0 && visible.length === 0 && <p class="empty">No agent matches.</p>}
+      {recent.length > 0 && (
+        <ul>
+          {recent.map((r, i) => (
+            <Fragment key={`${r.type}:${r.id}`}>
+              {groupOf(r) !== (i > 0 ? groupOf(recent[i - 1]) : null) && (
+                <li class={styles.groupHead}>
+                  {groupOf(r)} · {groupCounts.get(groupOf(r))}
+                </li>
+              )}
+              {rowFrag(r)}
             </Fragment>
           ))}
         </ul>
       )}
+      {older.length > 0 &&
+        (showOlder ? (
+          <ul>
+            <li class={styles.groupHead}>Older · {older.length}</li>
+            {older.map((r) => (
+              <Fragment key={`${r.type}:${r.id}`}>{rowFrag(r)}</Fragment>
+            ))}
+            <li>
+              <button type="button" class={`buttonGhost ${styles.olderBtn}`} onClick={() => setShowOlder(false)}>
+                Hide older
+              </button>
+            </li>
+          </ul>
+        ) : (
+          <button type="button" class={`buttonGhost ${styles.olderBtn}`} onClick={() => setShowOlder(true)}>
+            Older · {older.length} ›
+          </button>
+        ))}
       <dialog
         ref={picker}
         class={styles.dialog}

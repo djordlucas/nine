@@ -45,7 +45,7 @@
   gap: 3px;
   padding: 0 5px;
   border: 2px solid currentColor;
-  border-radius: 0;
+  border-radius: var(--radius);
   font-size: var(--text-2xs);
   font-weight: 700;
   line-height: 16px;
@@ -118,9 +118,11 @@
   gap: 2px;
 }
 
+@media (hover: hover) {
+
 .rowLine:hover {
   background: var(--surface-2);
-}
+}}
 
 .rowLine:has(> .agentRow[aria-current='page']) {
   background: var(--ink);
@@ -144,16 +146,18 @@
   min-height: 32px;
   padding: 0;
   border: none;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: none;
   color: var(--text-2);
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .toggle:hover {
   background: var(--surface-2);
   color: var(--text);
-}
+}}
 
 .toggle svg {
   transition: transform 0.15s;
@@ -188,79 +192,55 @@
   }
 }
 
-/* The activity pane: the agent's chat in the middle — a little narrower to
-   leave the side panel room within the page's 10% side padding — and the
-   agent's specifics in the panel on the right. */
+/* The activity pane is one full-width column: the chat uses all the room the
+   pane has. A process's details are a button pop-up (below), never a column
+   that narrows the chat. */
 .activity {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(230px, 280px);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
+}
+
+/* The back-to-list link and the process details button share one row above
+   the chat. */
+.activityHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.backRow {
+  justify-self: start;
 }
 
 .activityMain {
   min-width: 0;
 }
 
-/* The back-to-list link spans the activity grid, above the chat and panel;
-   it hugs the left edge instead of stretching across the row. */
-.backRow {
-  grid-column: 1 / -1;
-  justify-self: start;
-}
-
+/* The process details pop-up: a card under the activity's head row, the same
+   shape as the chat's context pop-up. It scrolls on its own when long. */
 .activitySide {
-  position: sticky;
-  top: 0;
-  max-height: calc(100dvh - 125px);
+  overscroll-behavior: contain;
+  max-height: calc(100dvh - 200px);
   overflow-y: auto;
-  padding: var(--space-2);
-  background: var(--surface);
-  border: 2px solid var(--edge);
-  border-radius: 0;
 }
 
-/* Below 1200px the pane is too narrow for chat and panel side by side — the
-   composer overflowed its frame — so the details drop under the activity. */
-@media (max-width: 1199px) {
-  .activity {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .activitySide {
-    position: static;
-    max-height: none;
-    overflow: visible;
-  }
-}
-
-/* On a phone the chat comes first; the details — and the orchestrator's
-   board — sit behind a toggle below it. On a desktop the toggle is hidden
-   and the panel always shows beside the chat. */
 .sideToggle {
-  display: none;
-}
-
-@media (max-width: 767px) {
-  .sideToggle {
-    display: inline-flex;
-    align-self: start;
-    justify-self: start;
-  }
-
-  .activitySide.sideHidden {
-    display: none;
-  }
+  display: inline-flex;
+  align-self: start;
+  justify-self: start;
 }
 
 /* The New agent pop-up: a native dialog over a dimmed page, like Confirm's. */
 .dialog {
+  overscroll-behavior: contain;
   width: min(440px, calc(100vw - 2 * var(--space-4)));
   padding: 0;
   border: 2px solid var(--edge);
   background: var(--surface);
   color: var(--text);
-  border-radius: 0;
+  border-radius: var(--radius);
   box-shadow: var(--shadow-lg);
 }
 
@@ -296,7 +276,7 @@
   gap: 2px;
   padding: var(--space-2) var(--space-3);
   border: 2px solid var(--edge);
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -304,9 +284,11 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .roleOpt:hover {
   background: var(--surface-2);
-}
+}}
 
 .roleOpt[aria-checked='true'] {
   border-color: var(--ink);
@@ -337,10 +319,12 @@
   transition: opacity 0.12s;
 }
 
+@media (hover: hover) {
+
 .rowLine:hover .rowActions,
 .rowLine:focus-within .rowActions {
   opacity: 1;
-}
+}}
 
 @media (max-width: 767px) {
   .rowActions {
@@ -355,20 +339,24 @@
   min-height: 32px;
   padding: 0;
   border: none;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: none;
   color: var(--text-2);
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .rowActions button:hover {
   background: var(--surface-2);
   color: var(--text);
-}
+}}
+
+@media (hover: hover) {
 
 .rowActions .danger:hover {
   color: var(--danger);
-}
+}}
 
 .rowLine:has(> .agentRow[aria-current='page']) .rowActions button {
   color: var(--text);
@@ -380,7 +368,7 @@
   align-self: flex-start;
   padding: 2px var(--space-2);
   border: 2px solid var(--edge);
-  border-radius: 0;
+  border-radius: var(--radius);
   font-size: var(--text-xs);
   color: var(--text-2);
   text-transform: capitalize;
@@ -413,7 +401,7 @@
 .ctxBar {
   display: block;
   height: 6px;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--surface-2);
   border: 2px solid var(--border);
   overflow: hidden;
@@ -438,17 +426,19 @@
   margin-left: var(--space-1);
   padding: 0;
   border: none;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: none;
   color: var(--text-2);
   cursor: pointer;
   vertical-align: middle;
 }
 
+@media (hover: hover) {
+
 .copyId:hover {
   background: var(--surface-2);
   color: var(--text);
-}
+}}
 
 /* Links out of the panel: the agent's journal rows, its role in the builder. */
 .panelLinks {
@@ -460,34 +450,12 @@
 }
 
 
-/* Capability requests waiting on the open conversation, above the chat. */
-.capReqs {
-  display: grid;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-
-.capReq {
-  border-color: var(--danger);
-  box-shadow: 3px 3px 0 var(--danger);
-}
-
-.capWhat {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  margin: 0 0 var(--space-1);
-  color: var(--danger);
-  font-size: var(--text-sm);
-}
-
-.capReason {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-sm);
-}
-
-.capActions {
-  display: flex;
-  gap: var(--space-2);
+/* The fold for conversations idle more than two days: a quiet full-width
+   button at the list's bottom, and a matching "Hide older" row when open. */
+.olderBtn {
+  width: 100%;
+  justify-content: center;
+  padding: var(--space-2);
+  color: var(--text-2);
+  font-size: var(--text-xs);
 }

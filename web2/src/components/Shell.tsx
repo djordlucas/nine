@@ -57,7 +57,7 @@ export function Shell({ children }: { children: ComponentChildren }) {
               >
                 <Icon name={s.icon} />
                 <span>{s.label}</span>
-                {s.path === '/conversations' && <Badge n={waiting} />}
+                {s.path === '/inbox' && <Badge n={waiting} />}
               </a>
             ))}
           </nav>
@@ -81,7 +81,7 @@ export function Shell({ children }: { children: ComponentChildren }) {
           >
             <Icon name={s.icon} size={20} />
             <span class={styles.tabLabel}>{s.label}</span>
-            {s.path === '/conversations' && <Badge n={waiting} />}
+            {s.path === '/inbox' && <Badge n={waiting} />}
           </a>
         ))}
       </nav>

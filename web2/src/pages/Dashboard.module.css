@@ -1,0 +1,131 @@
+/* Home, the dashboard (adr/web-ui.md §5): tiles that link to their section. */
+
+.dashboard {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.h {
+  margin: 0;
+  font-size: var(--text-2xl);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-3);
+}
+
+.tile {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.tile:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.tileH {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.facts dt {
+  color: var(--text-2);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.facts dd[data-ok='true'] {
+  color: var(--ok);
+}
+
+.facts dd[data-ok='false'] {
+  color: var(--danger);
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+}
+
+.big {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+}
+
+.big .muted,
+.muted {
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.miniList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  min-width: 0;
+}
+
+.miniList li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.miniList a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.state {
+  flex: none;
+  text-transform: uppercase;
+  font-size: var(--text-2xs);
+  letter-spacing: 0.05em;
+}
+
+.state[data-state='running'] {
+  color: var(--ok);
+}
+
+.state[data-state='paused'] {
+  color: var(--warn);
+}
+
+.state[data-state='failing'] {
+  color: var(--danger);
+}
+
+.state[data-state='stopped'] {
+  color: var(--text-2);
+}

@@ -19,7 +19,7 @@ import {
   TypeWasmTools, TypeToolVersions, TypeToolRestore, TypeWorkflowStop,
   TypeWorkflowFail, TypeListNotifications, TypePluginCall,
   TypeHumanInputAnswer, TypeGrantsDecide, TypeGoalCreate, TypeGoalDelete,
-  TypeGoalSetStatus, TypeSkillGet, TypeSkillCreate, TypeSkillUpdate,
+  TypeGoalSetStatus, TypeGoalUpdate, TypeSkillGet, TypeSkillCreate, TypeSkillUpdate,
   TypeSkillDelete, TypeMemoryGet, TypeMemorySet, TypeMemoryDelete, TypeBackup,
   TypeWorkspace, TypeDatabase, TypeSessionHistory, TypeSessionEvents,
   TypeWatch, TypeJournalFollow, TypeTurnCancel, TypeStatus, TypeConfig,
@@ -88,7 +88,7 @@ export interface ListNotificationsReq extends Request { all: boolean }
 export interface PluginCallReq extends Request { tool: string; args: unknown }
 export interface HumanAnswerReq extends Request { agentID: string; requestID: string; answer: string }
 export interface GrantsDecideReq extends Request { id: string; action: string; agentID?: string }
-export interface GoalCreateReq extends Request { description: string; parentID: string; schedule: string }
+export interface GoalCreateReq extends Request { description: string; parentID: string; schedule: string; role: string }
 export interface GoalDeleteReq extends Request { id: string }
 export interface BackupReq extends Request { workspace: boolean }
 export interface WorkspaceReq extends Request { action: string; args: unknown }
@@ -101,6 +101,7 @@ export interface MemoryGetReq extends Request { key: string }
 export interface MemorySetReq extends Request { key: string; value: string }
 export interface MemoryDeleteReq extends Request { key: string }
 export interface GoalSetStatusReq extends Request { id: string; status: string }
+export interface GoalUpdateReq extends Request { id: string; description: string; schedule: string; role: string }
 export interface SessionHistoryReq extends Request { agentID: string }
 export interface SessionEventsReq extends Request { agentID: string; turn: number }
 export interface WatchReq extends Request { agentID: string }
@@ -242,11 +243,13 @@ export function decodeRequest(m: Msg): Request {
     case TypeGrantsDecide:
       return req<GrantsDecideReq>(m.type, { id: m.request_id ?? "", action: m.text ?? "", agentID: m.agent_id ?? "" });
     case TypeGoalCreate:
-      return req<GoalCreateReq>(m.type, { description: m.text ?? "", parentID: m.id ?? "", schedule: m.schedule ?? "" });
+      return req<GoalCreateReq>(m.type, { description: m.text ?? "", parentID: m.id ?? "", schedule: m.schedule ?? "", role: m.role ?? "" });
     case TypeGoalDelete:
       return req<GoalDeleteReq>(m.type, { id: m.text ?? "" });
     case TypeGoalSetStatus:
       return req<GoalSetStatusReq>(m.type, { id: m.id ?? "", status: m.text ?? "" });
+    case TypeGoalUpdate:
+      return req<GoalUpdateReq>(m.type, { id: m.id ?? "", description: m.text ?? "", schedule: m.schedule ?? "", role: m.role ?? "" });
     case TypeSkillGet:
       return req<SkillGetReq>(m.type, { name: m.text ?? "" });
     case TypeSkillCreate: {

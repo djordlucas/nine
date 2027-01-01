@@ -34,6 +34,7 @@ export const EvNotification = "notification";
 export const EvGoalCreated = "goal_created";
 export const EvGoalStatus = "goal_status";
 export const EvGoalDeleted = "goal_deleted";
+export const EvGoalUpdated = "goal_updated";
 export const EvWorkflowCreated = "workflow_created";
 export const EvWorkflowStep = "workflow_step";
 export const EvWorkflowFailed = "workflow_failed";

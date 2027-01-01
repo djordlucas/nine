@@ -16,6 +16,8 @@
 import type { Socket } from "node:net";
 
 import { parseCadence } from "../cron/cadence.js";
+import { EvGoalUpdated } from "../memory/journal_state.js";
+import { goalProcessID } from "./goal_session.js";
 import type { SessionEvent } from "../memory/events.js";
 import type { Goal } from "../memory/goals.js";
 import { SkillSourceAgent, skillSourceImmutable, type Skill } from "../memory/skills.js";
@@ -37,6 +39,7 @@ declare module "./daemon.js" {
     handleGoalCreate(signal: AbortSignal | undefined, enc: MsgEncoder, r: protocol.GoalCreateReq): Promise<void>;
     handleGoalDelete(signal: AbortSignal | undefined, enc: MsgEncoder, id: string): Promise<void>;
     handleGoalSetStatus(enc: MsgEncoder, r: protocol.GoalSetStatusReq): void;
+    handleGoalUpdate(signal: AbortSignal | undefined, enc: MsgEncoder, r: protocol.GoalUpdateReq): Promise<void>;
     sessionKnown(id: string, events: number): Promise<boolean>;
     handleSessionHistory(enc: MsgEncoder, agentID: string): Promise<void>;
     handleSessionEvents(enc: MsgEncoder, agentID: string, turn: number): Promise<void>;
@@ -183,6 +186,10 @@ export async function handleGoalCreate(
     return;
   }
   let parentType = operatorGoalOrigin;
+  if (r.role !== "" && !d.knownRole(r.role)) {
+    enc.encode(protocol.newErrorMsg(`unknown role ${JSON.stringify(r.role)} (roles_list shows the registry)`));
+    return;
+  }
   if (r.schedule !== "") {
     if (r.parentID !== "") {
       enc.encode(
@@ -224,7 +231,7 @@ export async function handleGoalCreate(
   if (r.parentID === "") {
     let spawned: boolean;
     try {
-      spawned = await d.spawnGoalSession(signal, id, r.schedule);
+      spawned = await d.spawnGoalSession(signal, id, r.schedule, r.role);
     } catch (err) {
       // A top-level goal is a promise that something pursues it. Leaving
       // the row behind would make an unattended goal look like a slot-cap
@@ -380,6 +387,98 @@ export function handleGoalSetStatus(d: Daemon, enc: MsgEncoder, r: protocol.Goal
   }
   log.info("goal status set by operator", "id", r.id, "status", r.status);
   enc.encode(protocol.newTextMsg(protocol.TypeGoalSetStatus, JSON.stringify(g)));
+}
+
+// handleGoalUpdate edits a goal on the operator's behalf: its description, and
+// — for a top-level goal with a pursue process — the role that process runs
+// under and the goal's recurring schedule. Empty fields are left unchanged.
+export async function handleGoalUpdate(
+  d: Daemon,
+  signal: AbortSignal | undefined,
+  enc: MsgEncoder,
+  r: protocol.GoalUpdateReq,
+): Promise<void> {
+  const store = d.store;
+  if (store == null) {
+    enc.encode(protocol.newErrorMsg("goals not available"));
+    return;
+  }
+  if (r.description === "" && r.schedule === "" && r.role === "") {
+    enc.encode(protocol.newErrorMsg("goal update requires one of description, schedule, role"));
+    return;
+  }
+  let g: Goal | null;
+  try {
+    g = store.goalGet(r.id);
+  } catch (err) {
+    replyErr(enc, err);
+    return;
+  }
+  if (g == null) {
+    enc.encode(protocol.newErrorMsg(`goal ${r.id} not found`));
+    return;
+  }
+  if (r.role !== "" && !d.knownRole(r.role)) {
+    enc.encode(protocol.newErrorMsg(`unknown role ${JSON.stringify(r.role)} (roles_list shows the registry)`));
+    return;
+  }
+  if (r.schedule !== "") {
+    try {
+      parseCadence(r.schedule);
+    } catch (err) {
+      replyErr(enc, err);
+      return;
+    }
+  }
+  if (r.description !== "") {
+    try {
+      store.goalUpdateDescription(r.id, r.description);
+    } catch (err) {
+      replyErr(enc, err);
+      return;
+    }
+  }
+  // The role and schedule live on the goal's pursue process (goal:<id>).
+  if (r.role !== "" || r.schedule !== "") {
+    if (d.procs == null) {
+      enc.encode(protocol.newErrorMsg("processes are not enabled here"));
+      return;
+    }
+    const procID = goalProcessID(r.id);
+    const [p, ok] = d.procs.processGet(procID);
+    if (!ok) {
+      enc.encode(protocol.newErrorMsg(`goal ${r.id} has no pursue process; only its description changed`));
+      return;
+    }
+    if (r.role !== "") p.role = r.role;
+    if (r.schedule !== "") {
+      const { everyMs, schedule } = parseCadence(r.schedule);
+      p.schedule = schedule;
+      p.interval_secs = schedule === "" ? Math.floor(everyMs / 1000) : 0;
+      p.args = JSON.stringify({ schedule: r.schedule.trim() });
+    }
+    try {
+      d.procs.processUpsertDefinition(p);
+    } catch (err) {
+      replyErr(enc, err);
+      return;
+    }
+    const wake = (d as unknown as { procWake?: (() => void) | null }).procWake;
+    if (wake != null) wake();
+    void signal;
+  }
+  try {
+    store.journalState(r.id, EvGoalUpdated, { id: r.id, description: r.description, schedule: r.schedule, role: r.role });
+  } catch {
+    // journaling is best-effort here, as elsewhere
+  }
+  try {
+    g = store.goalGet(r.id);
+  } catch (err) {
+    enc.encode(protocol.newErrorMsg(`read back goal ${r.id}: ${errMsg(err)}`));
+    return;
+  }
+  enc.encode(protocol.newTextMsg(protocol.TypeGoalUpdate, JSON.stringify(g)));
 }
 
 // sessionKnown reports whether id names a session the daemon can say something
@@ -819,6 +918,9 @@ patchClass(() => Daemon, "handleGoalDelete", function (this: Daemon,
 });
 patchClass(() => Daemon, "handleGoalSetStatus", function (this: Daemon, enc: MsgEncoder, r: protocol.GoalSetStatusReq): void {
   handleGoalSetStatus(this, enc, r);
+});
+patchClass(() => Daemon, "handleGoalUpdate", function (this: Daemon, signal: AbortSignal | undefined, enc: MsgEncoder, r: protocol.GoalUpdateReq): Promise<void> {
+  return handleGoalUpdate(this, signal, enc, r);
 });
 patchClass(() => Daemon, "handleSessionHistory", function (this: Daemon, enc: MsgEncoder, agentID: string): Promise<void> {
   return handleSessionHistory(this, enc, agentID);

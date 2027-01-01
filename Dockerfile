@@ -72,7 +72,10 @@ ENV NINE_CONFIG=/nine.toml \
     NINE_JAVY_BIN=/usr/local/bin/javy \
     HOME=/data
 
-RUN mkdir -p /data && chown -R node:node /data /app
+# /data/workspace is created in the image (as in the Go build) so a fresh
+# named /data volume inherits it: the workspace backend's realpath on the
+# configured root fails with ENOENT otherwise.
+RUN mkdir -p /data/workspace && chown -R node:node /data /app
 USER node
 
 VOLUME /data

@@ -1,0 +1,98 @@
+{
+  "started_at": "2026-12-29T03:07:25.469Z",
+  "finished_at": "2026-12-29T03:11:03.349Z",
+  "models": [
+    "mlx-community/Qwen3.5-4B-MLX-4bit"
+  ],
+  "live": [
+    {
+      "case_id": "semantic-memory",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 1,
+            "llm_calls": 4,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 29937,
+            "tool_tokens_max": 7004,
+            "tool_calls": {
+              "memory_set": 3,
+              "memory_get": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    },
+    {
+      "case_id": "skill-search",
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "class": "small",
+      "tier": "multi_step",
+      "runs": [
+        {
+          "pass": true,
+          "metrics": {
+            "turns": 0,
+            "llm_calls": 3,
+            "tool_searches": 0,
+            "promotions": 0,
+            "prompt_tokens": 22595,
+            "tool_tokens_max": 6710,
+            "tool_calls": {
+              "skill_search": 1,
+              "skill_read": 1
+            }
+          }
+        }
+      ],
+      "passes": 1,
+      "threshold": "2/3",
+      "threshold_ok": true,
+      "fatal": false
+    }
+  ],
+  "replay": null,
+  "summary": [
+    {
+      "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+      "passed": 2,
+      "runs": 2,
+      "median_prompt_tokens": 22595,
+      "median_turns": 0,
+      "median_llm_calls": 3,
+      "tool_tokens_max": 7004
+    }
+  ],
+  "tool_use": [
+    {
+      "name": "memory_set",
+      "runs": 1,
+      "calls": 3
+    },
+    {
+      "name": "memory_get",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "skill_read",
+      "runs": 1,
+      "calls": 1
+    },
+    {
+      "name": "skill_search",
+      "runs": 1,
+      "calls": 1
+    }
+  ],
+  "graded_runs": 2
+}

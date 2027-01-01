@@ -343,6 +343,23 @@ describe("agent loop", () => {
     expect(() => loop.loadState(new TextEncoder().encode("not-json"))).toThrow();
   });
 
+  it("restores a checkpoint with missing keys as null, not undefined", async () => {
+    // A checkpoint written without the history/scratchpad keys (undefined
+    // fields are omitted by JSON.stringify) must not crash the next turn's
+    // clear-on-success path with "Cannot set properties of undefined
+    // (setting 'length')".
+    const loop = newTestLoop(sequenceProvider([finalResp("first"), finalResp("second")]), []);
+    loop.loadState(new TextEncoder().encode("{}"));
+    const got = await loop.run(undefined, "msg1");
+    expect(got).toBe("first");
+    const cp = checkpoint(loop.saveState());
+    expect(cp.history).toHaveLength(2);
+    const restored = newTestLoop(sequenceProvider([finalResp("third")]), []);
+    restored.loadState(new TextEncoder().encode("{}"));
+    expect(await restored.run(undefined, "msg2")).toBe("third");
+    restored.clearHistory(); // must not throw either
+  });
+
   it("applies the default think policy on call 1 only", async () => {
     const seen: Array<boolean | undefined> = [];
     const provider = providerFunc((_signal, req) => {

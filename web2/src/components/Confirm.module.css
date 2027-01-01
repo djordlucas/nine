@@ -7,7 +7,7 @@
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-lg);
-  border-radius: 0;
+  border-radius: var(--radius);
   /* A console modal floats: slight scale-in, dimmed blurred backdrop. */
   animation: dialog-in 0.14s ease-out;
 }

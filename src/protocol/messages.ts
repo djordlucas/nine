@@ -9,7 +9,7 @@ import {
   TypeSessionStop, TypeSessionDelete, TypeSessionRename, TypeProcessShow,
   TypeProcessControl, TypeProcessSend, TypeProcessUpdate, TypeToolCall, TypeToolDelete,
   TypeToolVersions, TypeToolRestore, TypeWorkflowStop, TypeWorkflowFail,
-  TypePluginCall, TypeGoalCreate, TypeGoalDelete, TypeGoalSetStatus,
+  TypePluginCall, TypeGoalCreate, TypeGoalDelete, TypeGoalSetStatus, TypeGoalUpdate,
   TypeSessionHistory, TypeSessionEvents, TypeWatch, TypeJournalFollow,
   TypeTurnCancel, TypeStatus, TypeBackup, TypeWorkspace, TypeDatabase,
   TypePluginsList, TypeSessionsList,
@@ -238,8 +238,8 @@ export function newToolCallTokenMsg(tool: string, args: unknown, token: string):
   return { type: TypeToolCall, tool_name: tool, tool_input: args, token };
 }
 
-export function newGoalCreateMsg(description: string, parentID: string, schedule: string): Msg {
-  return { type: TypeGoalCreate, text: description, id: parentID, schedule };
+export function newGoalCreateMsg(description: string, parentID: string, schedule: string, role: string): Msg {
+  return { type: TypeGoalCreate, text: description, id: parentID, schedule, role };
 }
 
 export function newGoalDeleteMsg(id: string): Msg {
@@ -248,6 +248,10 @@ export function newGoalDeleteMsg(id: string): Msg {
 
 export function newGoalSetStatusMsg(id: string, status: string): Msg {
   return { type: TypeGoalSetStatus, id, text: status };
+}
+
+export function newGoalUpdateMsg(id: string, description: string, schedule: string, role: string): Msg {
+  return { type: TypeGoalUpdate, id, text: description, schedule, role };
 }
 
 export function newSessionHistoryMsg(agentID: string): Msg {

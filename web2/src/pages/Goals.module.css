@@ -1,0 +1,81 @@
+/* The goals view of the Agents section. */
+
+.goals {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.goalForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.goalForm .input {
+  flex: 1 1 220px;
+}
+
+.goalList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.goalRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.goalMain {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.goalDesc {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.goalStatus {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius);
+  border: 2px solid var(--border);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.status_active {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--border));
+  background: color-mix(in srgb, var(--ok) 10%, var(--surface));
+}
+
+.status_paused {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--border));
+  background: color-mix(in srgb, var(--warn) 10%, var(--surface));
+}
+
+.status_done,
+.status_archived {
+  color: var(--text-2);
+  background: var(--surface-2);
+}

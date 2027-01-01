@@ -27,6 +27,7 @@ export const TypePluginCall: MsgType = "plugin_call";
 export const TypeGoalCreate: MsgType = "goal_create";
 export const TypeGoalDelete: MsgType = "goal_delete";
 export const TypeGoalSetStatus: MsgType = "goal_set_status";
+export const TypeGoalUpdate: MsgType = "goal_update";
 export const TypeSessionHistory: MsgType = "session_history";
 export const TypeSessionEvents: MsgType = "session_events";
 export const TypeTurnCancel: MsgType = "turn_cancel";
@@ -175,7 +176,7 @@ export const ClientMsgTypes: MsgType[] = [
   TypeProcessShow, TypeProcessControl, TypeProcessSend, TypeProcessUpdate,
   TypeToolCall, TypeToolDelete, TypeToolVersions, TypeToolRestore,
   TypeWorkflowStop, TypeWorkflowFail, TypePluginCall,
-  TypeGoalCreate, TypeGoalDelete, TypeGoalSetStatus,
+  TypeGoalCreate, TypeGoalDelete, TypeGoalSetStatus, TypeGoalUpdate,
   TypeSessionHistory, TypeSessionEvents, TypeWatch, TypeJournalFollow,
   TypeTurnCancel, TypeStatus, TypeConfig, TypeSelfModel, TypeContext,
   TypeListGoals, TypeListWorkflows, TypeListNotifications, TypeListTools,

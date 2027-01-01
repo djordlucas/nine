@@ -700,7 +700,7 @@ export class Loop {
 
   private async runTurn(signal: AbortSignal | undefined, userText: string): Promise<string> {
     this.history = [...(this.history ?? []), { Role: "user", Text: userText, ToolCalls: null, ToolResults: null }];
-    this.scratchpad = this.scratchpad === null ? null : (this.scratchpad.length = 0, this.scratchpad);
+    this.scratchpad = this.scratchpad == null ? null : (this.scratchpad.length = 0, this.scratchpad);
     this.lastToolCount = 0;
     const forced = this.forceThinkNextTurn; // take the current value and reset for next run
     this.forceThinkNextTurn = false;
@@ -918,7 +918,7 @@ export class Loop {
             "tool_errors", toolErrs.length,
           );
         }
-        this.scratchpad = this.scratchpad === null ? null : (this.scratchpad.length = 0, this.scratchpad);
+        this.scratchpad = this.scratchpad == null ? null : (this.scratchpad.length = 0, this.scratchpad);
         return answer;
       }
 
@@ -1021,7 +1021,7 @@ export class Loop {
         // The answer is about the turn, not the model's own words, so it
         // stays out of the history, as the empty-answer fallback does.
         log.warn("turn stopped on a repeated tool call", "priority", this.cfg.priority, "tool", stuck, "calls", stuckN);
-        this.scratchpad = this.scratchpad === null ? null : (this.scratchpad.length = 0, this.scratchpad);
+        this.scratchpad = this.scratchpad == null ? null : (this.scratchpad.length = 0, this.scratchpad);
         return repeatStopAnswer(stuck, stuckN);
       }
       if (this.builder.picks()) {
@@ -1069,8 +1069,8 @@ export class Loop {
    * stateless for the next turn. A goal session's clock turns start this way.
    */
   clearHistory(): void {
-    this.history = this.history === null ? null : (this.history.length = 0, this.history);
-    this.scratchpad = this.scratchpad === null ? null : (this.scratchpad.length = 0, this.scratchpad);
+    this.history = this.history == null ? null : (this.history.length = 0, this.history);
+    this.scratchpad = this.scratchpad == null ? null : (this.scratchpad.length = 0, this.scratchpad);
   }
 
   /**
@@ -1084,7 +1084,7 @@ export class Loop {
 
   /** SaveState serialises the loop's current state to JSON. */
   saveState(): Uint8Array {
-    const cp: ConversationState = { history: this.history, scratchpad: this.scratchpad };
+    const cp: ConversationState = { history: this.history ?? null, scratchpad: this.scratchpad ?? null };
     if (this.summary !== "") {
       cp.summary = this.summary;
     }
@@ -1102,8 +1102,11 @@ export class Loop {
     } catch (err) {
       throw new Error(`checkpoint: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
     }
-    this.history = cp.history;
-    this.scratchpad = cp.scratchpad;
+    // A checkpoint written without a key (older writers omit undefined
+    // fields) must restore as null, not undefined: the null-guards below
+    // treat null as "no history yet" and would throw on undefined.
+    this.history = cp.history ?? null;
+    this.scratchpad = cp.scratchpad ?? null;
     this.summary = cp.summary ?? "";
     this.compactions = cp.compactions ?? 0;
   }

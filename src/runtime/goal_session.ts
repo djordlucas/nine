@@ -47,7 +47,7 @@ declare module "./daemon.js" {
     configureProcesses(store: ProcessBackend | null, wake: (() => void) | null): void;
     setMaxRunning(n: number): void;
     effectiveMaxRunning(): number;
-    spawnGoalSession(signal: AbortSignal | undefined, goalID: string, cadence: string): Promise<boolean>;
+    spawnGoalSession(signal: AbortSignal | undefined, goalID: string, cadence: string, role?: string): Promise<boolean>;
     spawnStandingSession(
       signal: AbortSignal | undefined,
       goalID: string,
@@ -99,7 +99,7 @@ export function goalProcessID(goalID: string): string {
 // (cron.ParseCadence). It is idempotent: a goal that already has its process
 // returns true. At the max_running cap it returns false; the goal
 // itself is still recorded by the caller (goal_create) either way.
-patchClass(() => Daemon, "spawnGoalSession", async function (this: Daemon, _signal: AbortSignal | undefined, goalID: string, cadence: string): Promise<boolean> {
+patchClass(() => Daemon, "spawnGoalSession", async function (this: Daemon, _signal: AbortSignal | undefined, goalID: string, cadence: string, role: string = ""): Promise<boolean> {
   const { everyMs, schedule } = parseCadence(cadence);
   const p: Process = {
     id: goalProcessID(goalID),
@@ -108,7 +108,7 @@ patchClass(() => Daemon, "spawnGoalSession", async function (this: Daemon, _sign
     state: "", // run state is the runtime's; ProcessUpsertDefinition leaves it alone
     session_id: goalID,
     owner: true,
-    role: PursueRole,
+    role: role === "" ? PursueRole : role,
     goal_id: goalID,
     schedule,
   };

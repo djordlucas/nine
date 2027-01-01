@@ -20,7 +20,7 @@
   overflow: auto;
   background: var(--surface-2);
   border: 2px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius);
   font-family: var(--mono);
   font-size: 12.5px;
   white-space: pre-wrap;
@@ -34,7 +34,7 @@
 
 .md :not(pre) > code {
   padding: 1px 5px;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--surface-2);
   border: 2px solid var(--border);
 }
@@ -85,7 +85,7 @@
   right: var(--space-1);
   padding: 2px var(--space-2);
   border: 2px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text-2);
   font-size: var(--text-2xs);
@@ -93,7 +93,9 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .copyCode:hover {
   color: var(--text);
   border-color: var(--text-2);
-}
+}}

@@ -7,7 +7,9 @@
   --bg: #f6f4ee;
   --surface: #ffffff;
   --surface-2: #eceae2;
-  --border: #141414;
+  /* Paler than the ink so outlines read as rules, not walls; the hard
+     offset shadows keep their ink and carry the brutalist punch. */
+  --border: #6e6a61;
   --edge: var(--border);
   --ink: #141414;
   --ink-text: #f6f4ee;
@@ -35,9 +37,9 @@
   --space-5: 24px;
   --space-6: 32px;
 
-  --radius: 0;
-  --radius-lg: 0;
-  --radius-full: 0;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --radius-full: 999px;
   --shadow-sm: 3px 3px 0 var(--ink);
   --shadow-md: 5px 5px 0 var(--ink);
   --shadow-lg: 8px 8px 0 var(--ink);
@@ -64,7 +66,7 @@
   --bg: #121212;
   --surface: #1b1b1b;
   --surface-2: #262626;
-  --border: #f2f0ea;
+  --border: #8f8b81;
   --edge: var(--border);
   --ink: #f2f0ea;
   --ink-text: #121212;
@@ -89,7 +91,7 @@
     --bg: #121212;
     --surface: #1b1b1b;
     --surface-2: #262626;
-    --border: #f2f0ea;
+    --border: #8f8b81;
     --edge: var(--border);
     --ink: #f2f0ea;
     --ink-text: #121212;
@@ -174,6 +176,13 @@ select {
   color: inherit;
 }
 
+/* No gray tap flash on touch: controls draw their own pressed state. */
+button,
+a,
+summary {
+  -webkit-tap-highlight-color: transparent;
+}
+
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
@@ -221,7 +230,7 @@ samp {
 .card {
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius);
   padding: var(--space-4);
   box-shadow: var(--shadow-sm);
 }
@@ -237,7 +246,7 @@ samp {
   min-height: var(--touch);
   padding: 0 var(--space-4);
   border: 2px solid var(--ink);
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--accent);
   box-shadow: 3px 3px 0 var(--ink);
   color: var(--accent-text);
@@ -257,11 +266,13 @@ samp {
   box-shadow: 2px 2px 0 var(--ink);
 }
 
+@media (hover: hover) {
+
 .button:hover:not(:disabled) {
   background: var(--accent-strong);
   transform: translate(-1px, -1px);
   box-shadow: 4px 4px 0 var(--ink);
-}
+}}
 
 .button:active:not(:disabled) {
   transform: translate(2px, 2px);
@@ -284,11 +295,13 @@ samp {
   box-shadow: 2px 2px 0 var(--ink);
 }
 
+@media (hover: hover) {
+
 .buttonSecondary:hover:not(:disabled) {
   background: var(--surface-2);
   transform: translate(-1px, -1px);
   box-shadow: 3px 3px 0 var(--ink);
-}
+}}
 
 .buttonGhost {
   background: none;
@@ -297,13 +310,15 @@ samp {
   color: var(--text-2);
 }
 
+@media (hover: hover) {
+
 .buttonGhost:hover:not(:disabled) {
   background: var(--surface-2);
   color: var(--text);
   border-color: transparent;
   box-shadow: none;
   transform: none;
-}
+}}
 
 .buttonDanger {
   background: var(--surface);
@@ -312,13 +327,15 @@ samp {
   box-shadow: 2px 2px 0 var(--ink);
 }
 
+@media (hover: hover) {
+
 .buttonDanger:hover:not(:disabled) {
   background: var(--danger);
   border-color: var(--ink);
   color: #ffffff;
   transform: translate(-1px, -1px);
   box-shadow: 3px 3px 0 var(--ink);
-}
+}}
 
 /* Fields are paper blocks on a 2px ink rule; focus swaps the rule for the
    accent and keeps a hard shadow. */
@@ -327,7 +344,7 @@ samp {
   width: 100%;
   padding: 0 var(--space-3);
   border: 2px solid var(--ink);
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 
@@ -366,7 +383,7 @@ textarea.input {
   place-content: center;
   text-align: center;
   border: 2px dashed var(--border);
-  border-radius: 0;
+  border-radius: var(--radius);
   color: var(--text-2);
   font-size: var(--text-sm);
   text-transform: uppercase;

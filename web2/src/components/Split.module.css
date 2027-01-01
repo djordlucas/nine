@@ -8,9 +8,13 @@
 }
 
 .list {
+  overscroll-behavior: contain;
   position: sticky;
   top: 0;
-  max-height: calc(100dvh - 120px);
+  /* Capped so the list plus the section header and content padding fit the
+     viewport exactly — a looser cap leaves .main a few pixels of phantom
+     overflow and a scrollbar that appears for no reason. */
+  max-height: calc(100dvh - 136px);
   overflow-y: auto;
   /* The gutter is reserved whether or not the bar shows, so folding rows
      (e.g. sub-agents) never changes the list's width. */
@@ -68,7 +72,7 @@
   padding: 0;
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius);
   overflow: hidden;
 }
 
@@ -82,15 +86,17 @@
   align-items: baseline;
   gap: 2px var(--space-2);
   padding: 11px var(--space-3);
-  border-radius: 0;
+  border-radius: var(--radius);
   color: inherit;
   font-size: var(--text-sm);
   text-decoration: none;
 }
 
+@media (hover: hover) {
+
 .row:hover {
   background: var(--surface-2);
-}
+}}
 
 .row[aria-current='page'] {
   background: var(--ink);

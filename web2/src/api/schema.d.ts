@@ -677,7 +677,11 @@ export interface paths {
         delete: operations["deleteGoal"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edit a goal
+         * @description Edits a goal's definition as the operator. `description` rewrites what the goal is; `schedule` changes the recurring cadence of a top-level goal (a duration like "24h" or a 5-field cron in UTC; empty clears it back to the five-minute check clock); `role` changes the role the goal's pursue process runs under (GET /roles lists the registry; unknown is refused). Empty fields are left unchanged; a sub-goal has no process of its own, so only its description can change.
+         */
+        patch: operations["updateGoal"];
         trace?: never;
     };
     "/goals/{id}/status": {
@@ -819,7 +823,13 @@ export interface paths {
         head?: never;
         /**
          * Edit what a process runs
-         * @description The agent database owns what a process runs (adr/agent-db-consolidation.md §2b): a [[process]] block seeds the row once and keeps its lifecycle, and from then on this patch is how the definition changes — tool, args, or the clock — landing in the process's agent database. Run state, cursor and history are untouched; an args change restarts the cycle (the cursor belongs to the old arguments). The daemon's caps (max_running) and `authoritative` stay in nine.toml.
+         * @description The agent database owns what a process runs (adr/agent-db-consolidation.md
+         *     §2b): a [[process]] block seeds the row once and keeps its lifecycle,
+         *     and from then on this patch is how the definition changes — tool, args,
+         *     or the clock — landing in the process's agent database. Run state,
+         *     cursor and history are untouched; an args change restarts the cycle
+         *     (the cursor belongs to the old arguments). The daemon's caps
+         *     (max_running) and `authoritative` stay in nine.toml.
          */
         patch: operations["patchProcess"];
         trace?: never;
@@ -1079,7 +1089,12 @@ export interface paths {
         put?: never;
         /**
          * Apply a per-agent grant action
-         * @description Applies an operator's grant decision to one agent (adr/agent-db-consolidation.md §2d): grant, deny or revoke its workspace reach. Grants are registry state (§7a), never agent file content: the decision takes effect at the agent's next capability check with no restart, and never travels with an export. An imported agent arrives with no grants — this is the review surface where the operator grants what they choose.
+         * @description Applies an operator's grant decision to one agent (adr/agent-db-consolidation.md
+         *     §2d): `grant`, `deny` or `revoke` its workspace reach. Grants are registry
+         *     state (§7a), never agent file content: the decision takes effect at the
+         *     agent's next capability check with no restart, and never travels with an
+         *     export. An imported agent arrives with no grants — this is the review
+         *     surface where the operator grants what they choose.
          */
         post: operations["agentGrants"];
         delete?: never;
@@ -1097,12 +1112,22 @@ export interface paths {
         };
         /**
          * The agent's current loop runtime
-         * @description Returns the agent's current loop (adr/agent-db-consolidation.md §2): the content-addressed blob's provenance, capability declarations, the host ABI it was built against, and its adoption state. The bytes stay in the agent's database; this carries the description.
+         * @description Returns the agent's current loop (adr/agent-db-consolidation.md §2): the
+         *     content-addressed blob's provenance, capability declarations, the host ABI
+         *     it was built against, and its adoption state. The bytes stay in the agent's
+         *     database; this carries the description.
          */
         get: operations["getAgentLoop"];
         /**
          * Adopt a new loop for the agent
-         * @description Records a new loop runtime for the agent and enters probation (§2): the blob is written into the agent's own database — so it travels with an export — and the previous loop becomes the rollback target. The daemon hashes the content itself and refuses a loop built against a different host ABI. The first run settles probation: pass promotes the loop, failure rolls the agent back. Adoption is the operator's review — the declarations shown are what the loop may do.
+         * @description Records a new loop runtime for the agent and enters probation
+         *     (adr/agent-db-consolidation.md §2): the blob is written into the agent's
+         *     own database — so it travels with an export — and the previous loop
+         *     becomes the rollback target. The daemon hashes the content itself and
+         *     refuses a loop built against a different host ABI. The first run
+         *     settles probation: pass promotes the loop, failure rolls the agent
+         *     back. Adoption is the operator's review — the declarations shown are
+         *     what the loop may do.
          */
         put: operations["adoptAgentLoop"];
         post?: never;
@@ -1122,7 +1147,14 @@ export interface paths {
         get?: never;
         /**
          * Author the agent's loop from JavaScript source
-         * @description The loop language is JavaScript against the host-interface SDK (adr/agent-db-consolidation.md §2). The source is recorded in the agent's database — agent state, edited the way a skill is — and the daemon-side Javy toolchain compiles it: never client-side code execution, never an agent-run compiler. The blob is adopted into probation with the source's hash as provenance; this operator path is the review of the declarations.
+         * @description The loop language is JavaScript against the host-interface SDK
+         *     (adr/agent-db-consolidation.md §2). The source is recorded in the
+         *     agent's database — agent state, edited the way a skill is — and the
+         *     daemon-side Javy toolchain compiles it: never client-side code
+         *     execution, never an agent-run compiler. The blob is adopted into
+         *     probation with the source's hash as provenance; this operator path is
+         *     the review of the declarations. The model-facing loop_write tool
+         *     applies the authoring rule (held capabilities) instead.
          */
         put: operations["writeAgentLoop"];
         post?: never;
@@ -1143,7 +1175,9 @@ export interface paths {
         put?: never;
         /**
          * Roll the agent back to its previous loop
-         * @description An explicit rollback to the loop its adoption displaced (§2) — the same floor a failed probation falls to. Refused when there is no earlier loop.
+         * @description An explicit rollback to the loop its adoption displaced
+         *     (adr/agent-db-consolidation.md §2) — the same floor a failed probation
+         *     falls to. Refused when there is no earlier loop.
          */
         post: operations["rollbackAgentLoop"];
         delete?: never;
@@ -1822,6 +1856,8 @@ export interface components {
             parent_id?: string;
             /** @description Makes a top-level goal recurring. Its session then does the whole job once per run, on this cadence, instead of checking it every five minutes until it is done. A duration of at least a minute (24h, 90m) or a 5-field cron expression in UTC (0 8 * * *). */
             schedule?: string;
+            /** @description The role the goal's pursue session runs under, choosing the tools it may call (GET /roles lists the registry). Empty runs the default pursue role. Only meaningful for a top-level goal; a sub-goal is worked on in its parent's runs. */
+            role?: string;
         };
         /** @description The goal created, and what happened to its background session. */
         CreateGoalResponse: {
@@ -1833,6 +1869,15 @@ export interface components {
             pursue_session: "spawned" | "limit_reached" | "none";
             /** @description The pursuing session's conversation id — the goal's own id. Absent for a sub-goal. */
             session_id?: string;
+        };
+        /** @description The fields of a goal to change; empty fields are left unchanged. */
+        GoalPatchRequest: {
+            /** @description What the goal is. */
+            description?: string;
+            /** @description The goal's recurring cadence — a duration ("24h", "90m") or a 5-field cron in UTC ("0 8 * * *"). Only for a top-level goal, which has its own pursue process. */
+            schedule?: string;
+            /** @description The role the goal's pursue process runs under, choosing its tools (GET /roles). Only for a top-level goal. */
+            role?: string;
         };
         /** @description Options for a new conversation. */
         CreateConversationRequest: {
@@ -2517,9 +2562,7 @@ export interface components {
             source?: string;
             tools?: string[];
         };
-        /** @description The plugin's files: one <name>.toml manifest plus its entrypoint binary and any sidecars, keyed by path relative to the user-plugin dir; values are base64. */
-        /** @description The plugin roster after a reload, with how many loaded and how many failed. */
-        /** @description One capability in force for the generated-tool tier. */
+        /** @description One capability in force — a grant the operator or the daemon holds. A grant with an agent_id is a per-agent decision (the workspace capability, adr/agent-db-consolidation.md §4/§7a); the Builder's grants view shows these per agent. */
         CapabilityGrant: {
             /** @description The agent the grant is scoped to, when it is a per-agent grant. */
             agent_id?: string;
@@ -2575,9 +2618,7 @@ export interface components {
             /** @description A human-readable description of the outcome. */
             message: string;
         };
-        /**
-         * @description The agent's current loop runtime (adr/agent-db-consolidation.md §2) — the description of the content-addressed blob; the bytes stay in the agent's database.
-         */
+        /** @description The agent's current loop runtime (adr/agent-db-consolidation.md §2) — the description of the content-addressed blob; the bytes stay in the agent's database. */
         AgentLoop: {
             /** @description The blob's content address, computed by the daemon. */
             sha256: string;
@@ -2607,9 +2648,7 @@ export interface components {
             /** @description The JS source the loop was authored from, when it was — the Builder edits it the way it edits a skill. */
             source_text?: string;
         };
-        /**
-         * @description A loop blob to adopt, with its provenance (adr/agent-db-consolidation.md §2).
-         */
+        /** @description A loop blob to adopt, with its provenance (adr/agent-db-consolidation.md §2). */
         AgentLoopAdoptRequest: {
             /** @description The wasm module, base64. */
             blob_base64: string;
@@ -2628,9 +2667,7 @@ export interface components {
             /** @description The toolchain record — a Javy version for a JS build. */
             toolchain?: string;
         };
-        /**
-         * @description A loop's JavaScript source with its declarations (adr/agent-db-consolidation.md §2); compiled by the daemon-side Javy toolchain.
-         */
+        /** @description A loop's JavaScript source with its declarations (adr/agent-db-consolidation.md §2); compiled by the daemon-side Javy toolchain. */
         AgentLoopSourceRequest: {
             /** @description The loop's JavaScript source, against the host-interface SDK. */
             source: string;
@@ -2639,18 +2676,19 @@ export interface components {
             /** @description wasip1 or wasip2; wasip1 when omitted. */
             format?: string;
         };
-        /** @description What the loop action did. */
+        /** @description The definition fields of a process to change (adr/agent-db-consolidation.md §2b) — the agent database owns them once the block has seeded the row. */
         ProcessPatchRequest: {
-        /** @description The tool that drives the process. */
-        tool?: string;
-        /** @description The tool's input, as a JSON object; a change restarts the cycle. */
-        args?: Record<string, never>;
-        /** @description The clock as a duration ("10s"); clears schedule. */
-        every?: string;
-        /** @description The clock as a 5-field cron expression; clears every. */
-        schedule?: string;
-    };
-    AgentLoopResponse: {
+            /** @description The tool that drives the process. */
+            tool?: string;
+            /** @description The tool's input, as a JSON object; a change restarts the cycle. */
+            args?: Record<string, never>;
+            /** @description The clock as a duration ("10s"); clears schedule. */
+            every?: string;
+            /** @description The clock as a 5-field cron expression; clears every. */
+            schedule?: string;
+        };
+        /** @description What the loop action did. */
+        AgentLoopResponse: {
             /** @description A human-readable description of the outcome. */
             message: string;
         };
@@ -5773,6 +5811,71 @@ export interface operations {
             };
         };
     };
+    updateGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description goal id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetGoalResponse"];
+                };
+            };
+            /** @description bad patch — nothing to change, bad schedule, or unknown role */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description goal not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description daemon unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     setGoalStatus: {
         parameters: {
             query?: never;
@@ -6139,7 +6242,8 @@ export interface operations {
             };
             cookie?: never;
         };
-        readonly requestBody: {
+        /** @description the definition fields to change */
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["ProcessPatchRequest"];
             };
@@ -6151,7 +6255,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProcessActionResponse"];
+                    "application/json": components["schemas"]["AgentLoopResponse"];
                 };
             };
             /** @description bad patch — empty tool, both clocks, a bad duration or cron */
@@ -7192,7 +7296,8 @@ export interface operations {
             };
             cookie?: never;
         };
-        readonly requestBody: {
+        /** @description the grant action to apply */
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AgentGrantsRequest"];
             };
@@ -7300,7 +7405,8 @@ export interface operations {
             };
             cookie?: never;
         };
-        readonly requestBody: {
+        /** @description the loop blob and its provenance */
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AgentLoopAdoptRequest"];
             };
@@ -7316,6 +7422,72 @@ export interface operations {
                 };
             };
             /** @description bad blob, or a host ABI this daemon does not provide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description internal error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description daemon unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    writeAgentLoop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description agent id, as the list shows it (agent_…) */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description the loop's JavaScript source and its declarations */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentLoopSourceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentLoopResponse"];
+                };
+            };
+            /** @description bad source, or the Javy toolchain is not configured */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7377,71 +7549,6 @@ export interface operations {
                 };
             };
             /** @description no earlier loop to roll back to */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            /** @description not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            /** @description internal error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description daemon unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    writeAgentLoop: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description agent id, as the list shows it (agent_…) */
-                id: string;
-            };
-            cookie?: never;
-        };
-        readonly requestBody: {
-            content: {
-                "application/json": components["schemas"]["AgentLoopSourceRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentLoopResponse"];
-                };
-            };
-            /** @description bad source, or the Javy toolchain is not configured */
             400: {
                 headers: {
                     [name: string]: unknown;

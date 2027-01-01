@@ -35,7 +35,7 @@
   place-items: center;
   width: 14px;
   height: 14px;
-  border-radius: 0;
+  border-radius: var(--radius);
   border: 2px solid var(--ink);
   background: var(--accent);
   color: var(--accent-text);
@@ -52,16 +52,18 @@
   gap: var(--space-2);
   min-height: 30px;
   padding: 0 var(--space-2);
-  border-radius: 0;
+  border-radius: var(--radius);
   color: var(--text-2);
   text-decoration: none;
   white-space: nowrap;
 }
 
+@media (hover: hover) {
+
 .railLink:hover {
   background: var(--surface-2);
   color: var(--text);
-}
+}}
 
 .railLink[aria-current='page'] {
   background: var(--accent);
@@ -73,7 +75,7 @@
   min-height: 30px;
   padding: 0 var(--space-2);
   border: none;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: none;
   color: var(--text-2);
   text-align: left;
@@ -81,20 +83,21 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
+
 .control:hover {
   background: var(--surface-2);
   color: var(--text);
-}
+}}
 
-/* The section under the top bar, centered with 10% padding on each side. Every
-   section shares one width: the header must not grow or shrink with the tab. */
+/* The section under the top bar spans the full screen width, with a small
+   side padding. Every section shares one width: the header must not grow or
+   shrink with the tab. */
 .main {
   display: flex;
   flex-direction: column;
   min-width: 0;
   width: 100%;
-  max-width: 1280px;
-  margin-inline: auto;
   padding: 0 var(--space-4);
   overflow-y: auto;
 }
@@ -121,7 +124,7 @@
   content: '';
   width: 8px;
   height: 8px;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--danger);
 }
 
@@ -260,7 +263,7 @@
 .badge {
   min-width: 18px;
   padding: 0 5px;
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--danger);
   color: #ffffff;
   font-size: 11px;
@@ -324,7 +327,7 @@
   left: var(--space-2);
   z-index: 100;
   padding: var(--space-2) var(--space-3);
-  border-radius: 0;
+  border-radius: var(--radius);
   background: var(--ink);
   color: var(--ink-text);
   font-weight: 600;
@@ -341,7 +344,6 @@
    column is tuned here. The phone keeps the top header and bottom tab bar. */
 @media (min-width: 768px) {
   .main {
-    max-width: 1080px;
     padding: 0 var(--space-5);
   }
 

@@ -17,7 +17,7 @@ describe("operator verbs", () => {
     const [store, sock] = await operatorHarness(seqProvider([]));
     const c = await dial(sock);
 
-    const res = await c.createGoal("watch the repo", "", "");
+    const res = await c.createGoal("watch the repo", "", "", "");
     expect(res.pursue_session).toBe("spawned");
     const g = res.goal as Goal;
     expect(g.id).not.toBe("");
@@ -26,11 +26,11 @@ describe("operator verbs", () => {
     expect(g.status).toBe("active");
 
     // A sub-goal records its parent and gets no session of its own.
-    const sub = await (await dial(sock)).createGoal("check the PRs", g.id, "");
+    const sub = await (await dial(sock)).createGoal("check the PRs", g.id, "", "");
     expect(sub.pursue_session).toBe("none");
     let threw = false;
     try {
-      await (await dial(sock)).createGoal("orphan", "no-such-goal", "");
+      await (await dial(sock)).createGoal("orphan", "no-such-goal", "", "");
     } catch (err) {
       threw = (err as Error).message.includes("not found");
     }
@@ -42,14 +42,61 @@ describe("operator verbs", () => {
     expect((store.goalList() ?? []).length).toBe(0);
     expect((store.processesOfSession(g.id) ?? []).length).toBe(0);
 
-    threw = false;
+    c.close();
+  });
+
+  // The operator chooses the role a goal's pursue session runs under; an
+  // unknown role is refused, and the spawned process carries the role.
+  it("goal create with a role", async () => {
+    const [store, sock] = await operatorHarness(seqProvider([]));
+    const res = await (await dial(sock)).createGoal("watch the repo", "", "", "pursue");
+    expect(res.pursue_session).toBe("spawned");
+    const g = res.goal as Goal;
+    const [p, found] = store.processGet("goal:" + g.id);
+    expect(found).toBe(true);
+    expect(p.role).toBe("pursue");
+
+    let threw = false;
     try {
-      await (await dial(sock)).deleteGoal(g.id);
+      await (await dial(sock)).createGoal("bad role", "", "", "no-such-role");
+    } catch (err) {
+      threw = (err as Error).message.includes("unknown role");
+    }
+    expect(threw).toBe(true);
+  });
+
+  // The operator edits a goal over the wire: description, and the pursue
+  // process's role and schedule. Unknown goal or role is refused.
+  it("goal update over the wire", async () => {
+    const [store, sock] = await operatorHarness(seqProvider([]));
+    const res = await (await dial(sock)).createGoal("watch the repo", "", "", "");
+    const g = res.goal as Goal;
+
+    const upd = (await dial(sock)).updateGoal(g.id, "watch the repo daily", "24h", "monitor");
+    const g2 = (await upd) as Goal;
+    expect(g2.description).toBe("watch the repo daily");
+    const [p, found] = store.processGet("goal:" + g.id);
+    expect(found).toBe(true);
+    expect(p.role).toBe("monitor");
+    expect(p.schedule).toBe("");
+    expect(p.interval_secs).toBe(86400);
+    expect(store.goalGet(g.id)!.description).toBe("watch the repo daily");
+
+    let threw = false;
+    try {
+      await (await dial(sock)).updateGoal("no-such-goal", "x", "", "");
     } catch (err) {
       threw = (err as Error).message.includes("not found");
     }
     expect(threw).toBe(true);
-    c.close();
+
+    threw = false;
+    try {
+      await (await dial(sock)).updateGoal(g.id, "", "", "no-such-role");
+    } catch (err) {
+      threw = (err as Error).message.includes("unknown role");
+    }
+    expect(threw).toBe(true);
   });
 
   // A goal nine.toml declares is re-seeded at every boot, so deleting it over

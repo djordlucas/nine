@@ -51,7 +51,7 @@
   max-height: 420px;
   overflow: auto;
   background: var(--surface-2);
-  border-radius: 0;
+  border-radius: var(--radius);
   font-family: var(--mono);
   font-size: 12px;
   white-space: pre-wrap;

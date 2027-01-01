@@ -84,6 +84,7 @@ import {
   handleGoalCreate,
   handleGoalDelete,
   handleGoalSetStatus,
+  handleGoalUpdate,
   handleListSkills,
   handleMemoryDelete,
   handleMemorySet,
@@ -228,6 +229,8 @@ export interface queryBackend {
   goalCreate(id: string, description: string, parentID: string, parentType: string): void;
   goalDelete(id: string): string[] | null;
   goalUpdateStatus(id: string, status: string): void;
+  goalUpdateDescription(id: string, description: string): void;
+  journalState(agentID: string, type: string, payload: unknown): void;
   skillList(): Skill[];
   skillGet(name: string): [Skill, boolean];
   // Skill write backs the operator REST verbs (adr/agents-concept.md A8,
@@ -1162,6 +1165,12 @@ export class Daemon {
       case protocol.TypeGoalSetStatus: {
         const r = req as protocol.GoalSetStatusReq;
         handleGoalSetStatus(this, enc, r);
+        return;
+      }
+
+      case protocol.TypeGoalUpdate: {
+        const r = req as protocol.GoalUpdateReq;
+        await handleGoalUpdate(this, signal, enc, r);
         return;
       }
 
