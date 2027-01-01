@@ -10,7 +10,7 @@
 
 /* One task in the panel: a box whose summary is the title and status. */
 .task {
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-2);
   padding: 0 var(--space-2);
@@ -53,7 +53,6 @@
 .status {
   flex: none;
   font-size: 0.75rem;
-  text-transform: uppercase;
   letter-spacing: 0.04em;
   border-radius: var(--radius);
   padding: 0.1rem 0.5rem;
@@ -70,7 +69,7 @@
   display: grid;
   gap: var(--space-2);
   padding-top: var(--space-2);
-  border-top: 2px solid var(--border);
+  border-top: 1px solid var(--border);
 }
 
 .panelTitle {
@@ -88,7 +87,7 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-2);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-2);
   /* The new-task form stays on top of the board while the list scrolls. */

@@ -118,7 +118,8 @@ two strengths, hover subtler than selected, etc.
 | 2 | `Page` + `SectionNav` primitives; all tabbed sections and Dashboard/Inbox/Journal on them |
 | 3 | Chat header single-row on kit; Dashboard tiles as Cards/Chips; Inbox summary Chips + kit Buttons; Goals and Agents actions on kit Buttons |
 | 4 | tokens.css globals unified with the kit: no offset shadows on cards/buttons (shadows only on floating elements), radius-lg cards, ring focus; 36-shot matrix per phase in `web2/e2e/shots/phase{2,3,4}` |
+| 5 | Look swap (operator: "modern and clean, not dull, not toy-like"): new palette in tokens.css (quiet neutral canvas, hairline borders, deeper accent `#e8490f`/`#ff5c1a`), system sans for UI text with mono kept for code, radius 10/14px, soft shadows only on floating elements, normal-case headings, accent-tinted selected states instead of solid ink blocks; all module CSS swept to 1px hairlines |
 
 Verified each phase: web2 vitest 84/84, backend untouched and green, Playwright matrix
-(9 routes × light/dark × 1440×900/390×844) with zero console errors and no phone overflow.
+(9 routes × light/dark × 1440×900/390×844, shots in `web2/e2e/shots/phase{2,3,4,5}`) with zero console errors and no phone overflow.
 Bundle ~87 KB gzip JS, within the §7 budget.

@@ -65,7 +65,7 @@
   gap: var(--space-2);
   min-height: 32px;
   padding: 0 var(--space-3);
-  border: 2px solid transparent;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   background: none;
   color: var(--text-2);
@@ -98,9 +98,9 @@
 
 /* The one solid action in a row: the filled button of the rest of the UI. */
 .primary {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--ink-text);
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-text);
 }
 
 @media (hover: hover) {
@@ -155,7 +155,6 @@
   color: var(--text-2);
   font-size: var(--text-2xs);
   font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 0.08em;
   padding-top: 2px;
 }
@@ -185,13 +184,12 @@
 .section {
   margin-top: var(--space-5);
   padding-top: var(--space-3);
-  border-top: 2px solid var(--border);
+  border-top: 1px solid var(--border);
 }
 
 .section h3 {
   font-size: var(--text-2xs);
   font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--text-2);
   margin-bottom: var(--space-3);
@@ -200,7 +198,7 @@
 .badge {
   flex: none;
   padding: 0 8px;
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-2);
   color: var(--text-2);

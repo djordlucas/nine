@@ -36,7 +36,7 @@
   width: 14px;
   height: 14px;
   border-radius: var(--radius);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--ink);
   background: var(--accent);
   color: var(--accent-text);
   font-size: 9px;
@@ -66,9 +66,9 @@
 }}
 
 .railLink[aria-current='page'] {
-  background: var(--accent);
-  color: var(--accent-text);
-  font-weight: 700;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .control {
@@ -176,7 +176,7 @@
     min-height: var(--tabbar);
     padding-bottom: env(safe-area-inset-bottom);
     background: var(--surface);
-    border-top: 2px solid var(--border);
+    border-top: 1px solid var(--border);
     
   }
 
@@ -207,10 +207,10 @@
   }
 
   .tab[aria-current='page'] {
-    color: var(--accent);
-    font-weight: 700;
-    box-shadow: inset 0 4px 0 var(--accent);
-  }
+  color: var(--accent);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
 
   .headerFoot {
     display: flex;
@@ -318,7 +318,7 @@
 
   .header {
     padding: var(--space-5) 0 var(--space-4);
-    border-bottom: 2px solid var(--border);
+    border-bottom: 1px solid var(--border);
     margin-bottom: var(--space-4);
   }
 }
