@@ -3,8 +3,6 @@ import { useEffect, useRef } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { sections, sectionFor } from '../sections';
 import { api, authRequired, get, signOut } from '../api/client';
-import { streamState } from '../api/events';
-import { cycleTheme, theme } from '../theme';
 import { attentionEvents, loadAttention } from '../inbox';
 import { useLive } from '../live';
 import { Icon } from './Icon';
@@ -62,7 +60,6 @@ export function Shell({ children }: { children: ComponentChildren }) {
             ))}
           </nav>
           <div class={styles.headerFoot}>
-            <LiveState />
             <Controls />
           </div>
         </header>
@@ -114,25 +111,9 @@ function Badge({ n }: { n: number }) {
   );
 }
 
-/** Whether the event stream is up: what the live views show depends on it. */
-function LiveState() {
-  const state = streamState.value;
-  const label = { live: 'Live', connecting: 'Connecting…', offline: 'Offline' }[state];
-  return (
-    <span class={styles.live} data-state={state} role="status" title="The event stream that keeps this page current">
-      {label}
-    </span>
-  );
-}
-
 function Controls() {
-  const label = { system: 'Theme: system', light: 'Theme: light', dark: 'Theme: dark' }[theme.value];
   return (
     <>
-      <button type="button" class={styles.control} onClick={cycleTheme} aria-label={label} title={label}>
-        <Icon name="theme" size={16} />
-        <span class={styles.controlText}>{label}</span>
-      </button>
       {authRequired.value && (
         <button type="button" class={styles.control} onClick={() => void signOut()} aria-label="Sign out" title="Sign out">
           <Icon name="power" size={16} />

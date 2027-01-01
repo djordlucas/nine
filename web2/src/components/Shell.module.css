@@ -109,33 +109,6 @@
   padding: var(--space-6) 0 var(--space-4);
 }
 
-.live {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-2);
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  white-space: nowrap;
-}
-
-.live::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius);
-  background: var(--danger);
-}
-
-.live[data-state='live']::before {
-  background: var(--ok);
-}
-
-.live[data-state='connecting']::before {
-  background: var(--warn);
-}
-
 .content {
   padding: var(--space-3) 0 var(--space-6);
 }
@@ -150,8 +123,8 @@
   }
 }
 
-/* The phone-only piece: the bottom tab bar. The live state and controls live
-   in the section header at every width now. */
+/* The phone-only piece: the bottom tab bar. The controls live in the section
+   header at every width now. */
 .tabs {
   display: none;
 }
@@ -244,10 +217,6 @@
     align-items: center;
     gap: var(--space-2);
     margin-left: auto;
-  }
-
-  .headerFoot .live {
-    font-size: var(--text-xs);
   }
 
   .headerFoot .control {

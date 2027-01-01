@@ -140,3 +140,47 @@
   background: var(--surface-2);
   color: var(--text);
 }}
+/* System › UI: the theme picker — three radio cards in a row. */
+.themeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.themeOpt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  padding: 0 var(--space-3);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-size: var(--text-sm);
+}
+
+.themeOpt .themeLabel {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: var(--text-xs);
+}
+
+@media (hover: hover) {
+  .themeOpt:hover {
+    border-color: var(--ink);
+  }
+}
+
+.themeOpt[data-active] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ink-text);
+}
+
+.themeOpt[data-active] .muted {
+  color: var(--ink-text);
+  opacity: 0.7;
+}
