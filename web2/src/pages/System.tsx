@@ -183,7 +183,7 @@ function Overview() {
         {error && <ErrorBox message={error} onRetry={() => setRetries((n) => n + 1)} />}
         {!data && !error && <Loading />}
         {data && (
-          <dl class={detail.facts}>
+          <dl class={`${detail.facts} ${styles.facts}`}>
             <dt>Status</dt>
             <dd>{data.status ?? '—'}</dd>
             {data.instance_name && (

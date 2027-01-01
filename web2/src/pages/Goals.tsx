@@ -182,9 +182,9 @@ export function GoalsView() {
                   <span class={styles.goalDesc}>{g.description}</span>
                   {roleOf(g) && <span class="muted">as {roleOf(g)}</span>}
                   {g.schedule && <span class="muted">every {g.schedule}</span>}
-                  {g.updated_at && <span class="muted">{ago(g.updated_at)}</span>}
+                  {g.updated_at && <span class={`${styles.goalAge} muted`}>{ago(g.updated_at)}</span>}
                 </div>
-                <div class={detail.actions}>
+                <div class={`${detail.actions} ${styles.goalActions}`}>
                   {GOAL_STATUSES.filter((s) => s !== g.status).map((s) => (
                     <Button key={s} variant="secondary" size="sm" disabled={busy} onClick={() => void setStatus(g, s)}>
                       {s === 'done' ? 'Mark done' : s === 'archived' ? 'Archive' : s === 'paused' ? 'Pause' : 'Resume'}

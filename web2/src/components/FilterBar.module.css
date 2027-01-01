@@ -159,7 +159,7 @@
   width: 100%;
   min-height: 36px;
   padding: 0 32px 0 var(--space-3);
-  border: 1px solid var(--ink);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
@@ -171,6 +171,6 @@
 
 .select:focus {
   border-color: var(--accent);
-  box-shadow: 3px 3px 0 var(--accent);
+  box-shadow: var(--ring);
   outline: none;
 }

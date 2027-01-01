@@ -36,6 +36,11 @@ function join(...parts: string[]): string {
   return parts.filter(Boolean).join(' · ');
 }
 
+/** "1 goal", "2 goals" — counts read wrong with a fixed plural. */
+function count(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
 /** Whether the stream left this event's payload out for its size. */
 export function omittedBytes(e: JournalEvent): number | null {
   const p = e.payload as Payload | undefined;
@@ -53,7 +58,7 @@ export function summarize(e: JournalEvent): string {
     case 'turn_end':
       return p.error
         ? `failed: ${clip(str(p.error))}`
-        : join(clip(str(p.result), 80), ms(p.duration_ms), p.tool_count ? `${str(p.tool_count)} tools` : '');
+        : join(clip(str(p.result), 80), ms(p.duration_ms), p.tool_count ? count(Number(p.tool_count), "tool") : '');
     case 'llm_request':
       return join(`call ${str(p.llm_call_n)}`, p.tokens_used ? `${str(p.tokens_used)}/${str(p.budget)} tokens` : '');
     case 'llm_response':
@@ -92,9 +97,9 @@ export function summarize(e: JournalEvent): string {
     case 'goal_updated':
       return join(clip(str(p.description), 60), p.schedule ? `every ${str(p.schedule)}` : '', p.role ? `as ${str(p.role)}` : '');
     case 'goal_deleted':
-      return Array.isArray(p.ids) ? `${p.ids.length} goals` : '';
+      return Array.isArray(p.ids) ? count(p.ids.length, 'goal') : '';
     case 'workflow_created':
-      return join(str(p.name), p.steps ? `${str(p.steps)} steps` : '');
+      return join(str(p.name), p.steps ? count(Number(p.steps), "step") : '');
     case 'workflow_step':
       return join(str(p.step_id), str(p.status), str(p.workflow_status));
   }

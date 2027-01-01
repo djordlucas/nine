@@ -721,6 +721,7 @@ function AgentLoopCard({ agent }: { agent: Agent }) {
           </label>
           <input
             id={`loop-decls-${agent.id}`}
+            class="input"
             type="text"
             value={decls}
             placeholder="workspace, …"

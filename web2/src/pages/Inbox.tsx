@@ -173,7 +173,7 @@ export function Inbox() {
           <Icon name="bell" size={14} /> Notifications <span class="muted">{unseen} unseen</span>
         </h2>
         <input
-          class={styles.filter}
+          class={`input ${styles.filter}`}
           type="search"
           placeholder="Filter notifications"
           value={filter}

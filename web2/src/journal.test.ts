@@ -27,6 +27,9 @@ describe('journal display', () => {
     expect(summarize(ev('tool_end', { name: 'fetch', duration_ms: 40 }))).toBe('fetch · 40 ms');
     expect(summarize(ev('capability_requested', { tool: 't', capability: 'net.http' }))).toBe('t · net.http');
     expect(summarize(ev('goal_deleted', { ids: ['a', 'b'] }))).toBe('2 goals');
+    expect(summarize(ev('goal_deleted', { ids: ['a'] }))).toBe('1 goal');
+    expect(summarize(ev('turn_end', { result: 'done', tool_count: 1 }))).toBe('done · 1 tool');
+    expect(summarize(ev('workflow_created', { name: 'w', steps: 1 }))).toBe('w · 1 step');
     expect(summarize(ev('process_paused', { budget: 'turns' }))).toBe('{"budget":"turns"}');
     expect(summarize(ev('turn_start'))).toBe('');
   });

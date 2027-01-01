@@ -28,11 +28,12 @@
   gap: var(--space-2);
 }
 
+/* Two lines, always: the first carries the goal and its age at the right
+   edge, the second carries the actions at the right edge — so a long
+   description can never push the buttons around. */
 .goalRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
@@ -46,6 +47,16 @@
   gap: var(--space-2);
   flex-wrap: wrap;
   min-width: 0;
+}
+
+.goalAge {
+  margin-left: auto;
+  padding-left: var(--space-3);
+  white-space: nowrap;
+}
+
+.goalActions {
+  justify-self: end;
 }
 
 .goalDesc {

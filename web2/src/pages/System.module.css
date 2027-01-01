@@ -39,6 +39,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Counts in the daemon card read as facts first, links second: ink at rest
+   (a zero in accent looks like a warning), accent on hover. */
+.facts a {
+  color: var(--text);
+}
+
+@media (hover: hover) {
+  .facts a:hover {
+    color: var(--accent);
+  }
+}
+
 /* A stat that links somewhere reads as a number first, a link second: ink at
    rest, accent on hover. */
 .statValue a {
