@@ -249,8 +249,14 @@ samp {
 }
 
 /* The primary call to action: a filled accent pill, no border. inline-flex so
-   an <a> styled as a button renders exactly like a <button>. */
-.button {
+   an <a> styled as a button renders exactly like a <button>. The variant
+   classes carry the same base — a bare class="buttonSecondary" must not fall
+   back to the browser's square default button chrome. */
+.button,
+.buttonSecondary,
+.buttonDanger,
+.buttonCompact,
+.buttonGhost {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -276,15 +282,24 @@ samp {
 
 @media (hover: hover) {
 
-.button:hover:not(:disabled) {
+.button:hover:not(:disabled),
+.buttonCompact:hover:not(:disabled) {
   background: var(--accent-strong);
 }}
 
-.button:active:not(:disabled) {
+.button:active:not(:disabled),
+.buttonSecondary:active:not(:disabled),
+.buttonDanger:active:not(:disabled),
+.buttonCompact:active:not(:disabled),
+.buttonGhost:active:not(:disabled) {
   transform: translateY(1px);
 }
 
-.button:disabled {
+.button:disabled,
+.buttonSecondary:disabled,
+.buttonDanger:disabled,
+.buttonCompact:disabled,
+.buttonGhost:disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -362,7 +377,11 @@ textarea.input {
    height of the actions beside them. */
 @media (min-width: 768px) {
   .input,
-  .button {
+  .button,
+  .buttonSecondary,
+  .buttonDanger,
+  .buttonCompact,
+  .buttonGhost {
     min-height: 36px;
   }
 }
