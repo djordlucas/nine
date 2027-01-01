@@ -77,6 +77,27 @@ Make the UI read as one designed product while keeping every behavior:
 | "Redesign" creeping into feature work | Scope guard above; anything needing API changes is noted in the ADR's open questions and deferred |
 | Screenshot review is subjective | Compare against the phase-0 baseline screenshots committed under `web2/e2e/shots/` (or reviewed in PR) |
 
+## 5b. Skill input (ui-skills, loaded 2026-12-31)
+
+Loaded via `npx ui-skills` (3 max for a redesign): `diego3g/craft-system`,
+`agentsorg/design-engineering`, `matomusha/spacing`. Their rules adopted for this branch:
+
+- Every colour is a token; one icon set; every interactive component gets a full states
+  matrix (normal, hover, pressed, focus, disabled, loading, selected) — not ad-hoc states.
+- Hover subtler than selected; selecting never changes font weight; placeholders lighter
+  than muted text; focus ring keyboard-only; loading keeps the element's exact size.
+- At most one primary action per screen.
+- Spacing on a 4-based scale (4, 8, 12, 16, 24, 32, 48), steps named by meaning, set once in
+  layout tokens (one `gap` per container), not per element; rows touch — row height is the
+  rhythm, only new groups get space.
+- Any change to a shared piece lists every screen it touches before it propagates.
+- Reviews use the Before | After | Why format against the `web2/e2e/shots/` baselines.
+
+**Deliberate override:** `craft-system` defaults say shadows only on floating things.
+`adr/web-ui.md` §7's contract (hard offset shadows as the brutalist signature) outranks the
+skill default — project contract wins. We keep hard shadows but apply them *consistently*:
+a shadow marks interactive or raised elements, never arbitrary cards.
+
 ## 6. Open questions
 
 - Do we keep the two-row chat header or move to a single row with a menu for secondary
