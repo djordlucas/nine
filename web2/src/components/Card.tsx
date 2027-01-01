@@ -6,9 +6,17 @@ import styles from './kit.module.css';
  * Shadows belong to floating things only (menus, dialogs), so the card itself
  * carries none — hierarchy comes from the border.
  */
-export function Card({ children, class: extra, ...rest }: { children: ComponentChildren; class?: string } & Record<string, unknown>) {
+export function Card({ children, class: extra, href, ...rest }: { children: ComponentChildren; class?: string; href?: string } & Record<string, unknown>) {
+  const cls = `${styles.card} ${extra ?? ''}`.trim();
+  if (href) {
+    return (
+      <a href={href} class={cls} {...rest}>
+        {children}
+      </a>
+    );
+  }
   return (
-    <section class={`${styles.card} ${extra ?? ''}`.trim()} {...rest}>
+    <section class={cls} {...rest}>
       {children}
     </section>
   );
