@@ -41,6 +41,11 @@ const paths: Record<IconName, string> = {
   shield: 'M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2 2 4-4',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.4 2.33c-.9.35-1.4 1-1.4 1.92V14M12 17h.01',
   close: 'M6 6l12 12M18 6L6 18',
+  check: 'M4 12l5 5L20 7',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  eye: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  save: 'M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7',
+  dots: 'M5 12h.01M12 12h.01M19 12h.01',
 };
 
 export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
