@@ -97,7 +97,7 @@ export function Inbox() {
       </ul>
 
       {empty && requests.length === 0 && questions.length === 0 && (
-        <p class="empty">Nothing waits for you — requests and questions land here as they come.</p>
+        <p class={`empty ${styles.emptyNote}`}>Nothing waits for you — requests and questions land here as they come.</p>
       )}
 
       {requests.length > 0 && (

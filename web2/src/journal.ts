@@ -89,12 +89,24 @@ export function summarize(e: JournalEvent): string {
       return clip(str(p.description));
     case 'goal_status':
       return str(p.status);
+    case 'goal_updated':
+      return join(clip(str(p.description), 60), p.schedule ? `every ${str(p.schedule)}` : '', p.role ? `as ${str(p.role)}` : '');
     case 'goal_deleted':
       return Array.isArray(p.ids) ? `${p.ids.length} goals` : '';
     case 'workflow_created':
       return join(str(p.name), p.steps ? `${str(p.steps)} steps` : '');
     case 'workflow_step':
       return join(str(p.step_id), str(p.status), str(p.workflow_status));
+  }
+  // Standing/process events (standing_started, standing_stopped, process_*):
+  // one line of their scalar fields, ids shortened — never the raw JSON blob.
+  if (e.type.startsWith('standing_') || e.type.startsWith('process_')) {
+    const parts: string[] = [];
+    for (const k of ['tool', 'by', 'reason', 'process_id', 'goal_id', 'state', 'status']) {
+      const v = (p as Record<string, unknown>)[k];
+      if (typeof v === 'string' && v) parts.push(k.endsWith('_id') ? shortId(v) : clip(v, 60));
+    }
+    if (parts.length) return join(...parts);
   }
   const keys = Object.keys(p);
   return keys.length ? clip(JSON.stringify(p)) : '';

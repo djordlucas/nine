@@ -6,6 +6,7 @@ import { copyText } from '../clipboard';
 import { useLive } from '../live';
 import { argsTemplate, groupTools, kindLabels, parseArgs, type Tool } from '../tools';
 import { Toggle } from '../components/Toggle';
+import { controlClass } from '../components/Field';
 import { Area } from '../components/Area';
 import { ask } from '../components/Confirm';
 import { Loading } from '../components/Loading';
@@ -88,7 +89,7 @@ function ToolList(props: { tools: Tool[] | null; error: string | null; generated
     <nav class={split.list} aria-label="Tools">
       <ListHead>
         <input
-          class="input"
+          class={controlClass}
           type="search"
           aria-label="Filter tools"
           placeholder="Filter tools"

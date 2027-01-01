@@ -4,6 +4,7 @@ import { ago } from '../format';
 import { useLive } from '../live';
 import { actionsFor, processState, stoppedReason, used, type Process } from '../processes';
 import { Area } from '../components/Area';
+import { controlClass } from '../components/Field';
 import { ask } from '../components/Confirm';
 import { Loading } from '../components/Loading';
 import detail from '../components/Detail.module.css';
@@ -272,7 +273,7 @@ function Send({ id }: { id: string }) {
       <h3 id="send-h">Message it</h3>
       <form class={styles.send} onSubmit={(e) => void send(e)}>
         <Area
-          class="input"
+          class={controlClass}
           rows={2}
           max={200}
           aria-label="Message to the process"

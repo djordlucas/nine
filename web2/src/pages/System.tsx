@@ -21,7 +21,7 @@ import tools from './Tools.module.css';
 import styles from './System.module.css';
 import { Toml } from '../components/Json';
 import { Icon } from '../components/Icon';
-import { Field } from '../components/Field';
+import { Field, controlClass } from '../components/Field';
 import { setTheme, theme, type Theme } from '../theme';
 
 type Session = Schemas['SessionInfo'];
@@ -309,7 +309,7 @@ function SessionsView({ id }: { id?: string }) {
       <nav class={split.list} aria-label="Sessions">
         <ListHead>
           <input
-            class="input"
+            class={controlClass}
             type="search"
             aria-label="Filter sessions"
             placeholder="Filter sessions"
@@ -463,7 +463,7 @@ function Reflections() {
           setAsked(agent.trim());
         }}
       >
-        <input class="input" aria-label="Reflecting agent" list="reflection-sessions" placeholder="agent or session id" value={agent} onInput={(e) => setAgent(e.currentTarget.value)} />
+        <input class={controlClass} aria-label="Reflecting agent" list="reflection-sessions" placeholder="agent or session id" value={agent} onInput={(e) => setAgent(e.currentTarget.value)} />
         <datalist id="reflection-sessions">
           {(sessions ?? []).map((x) => (
             <option key={x.id} value={x.id}>
@@ -509,7 +509,7 @@ function DocsView({ kind, topic }: { kind: DocKind; topic?: string }) {
       <nav class={split.list} aria-label={`${label} topics`}>
         <ListHead>
           <input
-            class="input"
+            class={controlClass}
             type="search"
             aria-label={`Filter ${label.toLowerCase()} topics`}
             placeholder="Filter topics"

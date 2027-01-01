@@ -894,6 +894,13 @@
 }
 
 @media (max-width: 767px) {
+  /* The sticky composer overlays the timeline's end; this padding (taller
+     than the pinned bar, error box included) lets the last message scroll
+     fully above it. */
+  .timeline {
+    padding-bottom: 170px;
+  }
+
   .back {
     display: inline-flex;
   }

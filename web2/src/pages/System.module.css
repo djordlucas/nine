@@ -39,6 +39,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A stat that links somewhere reads as a number first, a link second: ink at
+   rest, accent on hover. */
+.statValue a {
+  color: var(--text);
+}
+
+@media (hover: hover) {
+  .statValue a:hover {
+    color: var(--accent);
+  }
+}
+
 .stat .muted {
   font-size: var(--text-2xs);
   letter-spacing: 0.06em;

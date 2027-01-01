@@ -7,6 +7,7 @@ import { bytes } from '../system';
 import { ago, num } from '../format';
 import type { IconName } from '../sections';
 import { Toggle } from '../components/Toggle';
+import { controlClass } from '../components/Field';
 import { Area } from '../components/Area';
 import { ask } from '../components/Confirm';
 import { Loading } from '../components/Loading';
@@ -501,7 +502,7 @@ function Database({ table }: { table?: string }) {
     <Split name="tables" noun="tables" open={!!table}>
       <nav class={split.list} aria-label="Tables">
         <ListHead>
-          <input class="input" type="search" aria-label="Filter tables" placeholder="Filter tables" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} />
+          <input class={controlClass} type="search" aria-label="Filter tables" placeholder="Filter tables" value={filter} onInput={(e) => setFilter(e.currentTarget.value)} />
           {data && (
             <span class="muted">
               {shown.length} of {data.length}
@@ -690,7 +691,7 @@ function RowForm(props: { table: Table; editing: NonNullable<Editing>; onDone: (
           </label>
           <Area
             id={`col-${i}`}
-            class="input"
+            class={controlClass}
             rows={1}
             max={200}
             disabled={nulls[i]}
@@ -853,7 +854,7 @@ function Memory({ memoryKey }: { memoryKey?: string }) {
       <nav class={split.list} aria-label="Memory keys">
         <ListHead>
           <input
-            class="input"
+            class={controlClass}
             type="search"
             aria-label="Filter memory keys"
             placeholder="Filter keys"

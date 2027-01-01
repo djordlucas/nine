@@ -4,6 +4,7 @@ import { ago } from '../format';
 import { shortId } from '../journal';
 import { useLive } from '../live';
 import { ask } from '../components/Confirm';
+import { controlClass } from '../components/Field';
 import { Loading } from '../components/Loading';
 import { Area } from '../components/Area';
 import detail from '../components/Detail.module.css';
@@ -129,15 +130,15 @@ export function BoardPanel({ conversation }: { conversation: string }) {
         <form class={styles.form} aria-label="Post a task to this board" onSubmit={(e) => void post(e)}>
           <div class={styles.field}>
             <label for={`board-title-${conversation}`}>Title</label>
-            <input id={`board-title-${conversation}`} class="input" value={title} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} placeholder="Title" required />
+            <input id={`board-title-${conversation}`} class={controlClass} value={title} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} placeholder="Title" required />
           </div>
           <div class={styles.field}>
             <label for={`board-spec-${conversation}`}>Spec — what the worker should do</label>
-            <Area id={`board-spec-${conversation}`} class="input" rows={2} max={120} value={spec} onInput={(e) => setSpec((e.target as HTMLTextAreaElement).value)} />
+            <Area id={`board-spec-${conversation}`} class={controlClass} rows={2} max={120} value={spec} onInput={(e) => setSpec((e.target as HTMLTextAreaElement).value)} />
           </div>
           <div class={styles.field}>
             <label for={`board-role-${conversation}`}>Worker role</label>
-            <select id={`board-role-${conversation}`} class="input" value={role} onChange={(e) => setRole((e.target as HTMLSelectElement).value)}>
+            <select id={`board-role-${conversation}`} class={controlClass} value={role} onChange={(e) => setRole((e.target as HTMLSelectElement).value)}>
               <option value="">worker's own role</option>
               {(leafRoles ?? []).map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
@@ -167,32 +168,32 @@ export function BoardPanel({ conversation }: { conversation: string }) {
                     <>
                       <div class={styles.field}>
                         <label>Title</label>
-                        <input class="input" value={eTitle} onInput={(e) => setETitle((e.target as HTMLInputElement).value)} />
+                        <input class={controlClass} value={eTitle} onInput={(e) => setETitle((e.target as HTMLInputElement).value)} />
                       </div>
                       <div class={styles.field}>
                         <label>Spec</label>
-                        <Area class="input" rows={3} max={200} value={eSpec} onInput={(e) => setESpec((e.target as HTMLTextAreaElement).value)} />
+                        <Area class={controlClass} rows={3} max={200} value={eSpec} onInput={(e) => setESpec((e.target as HTMLTextAreaElement).value)} />
                       </div>
                       <div class={styles.field}>
                         <label>Priority</label>
-                        <input class="input" type="number" min={0} max={10} value={ePriority} onInput={(e) => setEPriority(Number((e.target as HTMLInputElement).value))} />
+                        <input class={controlClass} type="number" min={0} max={10} value={ePriority} onInput={(e) => setEPriority(Number((e.target as HTMLInputElement).value))} />
                       </div>
                       <div class={styles.field}>
                         <label>Worker role</label>
-                        <select class="input" value={eRole} onChange={(e) => setERole((e.target as HTMLSelectElement).value)}>
+                        <select class={controlClass} value={eRole} onChange={(e) => setERole((e.target as HTMLSelectElement).value)}>
                           <option value="">worker's own role</option>
                           {(leafRoles ?? []).map((r) => <option key={r} value={r}>{r}</option>)}
                         </select>
                       </div>
                       <div class={styles.field}>
                         <label>Status</label>
-                        <select class="input" value={eStatus} onChange={(e) => setEStatus((e.target as HTMLSelectElement).value as Status)}>
+                        <select class={controlClass} value={eStatus} onChange={(e) => setEStatus((e.target as HTMLSelectElement).value as Status)}>
                           {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
                         </select>
                       </div>
                       <div class={styles.field}>
                         <label>Result</label>
-                        <Area class="input" rows={3} max={200} value={eResult} onInput={(e) => setEResult((e.target as HTMLTextAreaElement).value)} />
+                        <Area class={controlClass} rows={3} max={200} value={eResult} onInput={(e) => setEResult((e.target as HTMLTextAreaElement).value)} />
                       </div>
                       <div class={detail.actions}>
                         <button type="button" class={`${detail.action} ${detail.primary}`} disabled={busy} onClick={() => void save(t)}>Save</button>

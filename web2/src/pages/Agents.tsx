@@ -10,6 +10,7 @@ import { actionsFor, byAttention, processState, type Process } from '../processe
 import { attentionEvents, loadAttention } from '../inbox';
 import { copyText } from '../clipboard';
 import { ask } from '../components/Confirm';
+import { controlClass } from '../components/Field';
 import { Loading } from '../components/Loading';
 import { ErrorBox } from '../components/ErrorBox';
 import { Blank } from '../components/Blank';
@@ -676,7 +677,7 @@ function Roster({
         <div class={styles.dialogBox}>
           <h2 id="new-agent-title">Run agent</h2>
           <input
-            class="input"
+            class={controlClass}
             type="search"
             aria-label="Filter agents and roles"
             placeholder="Filter agents and roles"
@@ -768,7 +769,7 @@ function Roster({
         <div class={styles.dialogBox}>
           <h2 id="rename-title">Rename agent</h2>
           <input
-            class="input"
+            class={controlClass}
             aria-label="Name"
             value={renameValue}
             onInput={(e) => setRenameValue((e.target as HTMLInputElement).value)}

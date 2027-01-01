@@ -9,6 +9,7 @@ import { Markdown } from '../markdown';
 import { ago } from '../format';
 import styles from './Chat.module.css';
 import { Json } from '../components/Json';
+import { controlClass } from '../components/Field';
 import { Icon } from '../components/Icon';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
@@ -940,7 +941,7 @@ function Question({
             }}
           >
             <input
-              class="input"
+              class={controlClass}
               aria-label="Your answer"
               placeholder={q.options.length ? 'Or answer in your own words' : 'Your answer'}
               value={text}

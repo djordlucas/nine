@@ -1,3 +1,4 @@
+import { controlClass } from '../components/Field';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { BUFFER, recentEvents, streamState, subscribe, type JournalEvent } from '../api/events';
@@ -92,7 +93,7 @@ export function Journal() {
       <div class={`card ${styles.toolbar}`} role="search">
         <label class={styles.field}>
           <span>Show</span>
-          <select class="input" value={kind} onChange={(e) => setKind((e.target as HTMLSelectElement).value as EventKind | '')}>
+          <select class={controlClass} value={kind} onChange={(e) => setKind((e.target as HTMLSelectElement).value as EventKind | '')}>
             {kinds.map((k) => (
               <option key={k.value} value={k.value}>
                 {k.label}
@@ -103,7 +104,7 @@ export function Journal() {
         <label class={styles.field}>
           <span>Session or process</span>
           <input
-            class="input"
+            class={controlClass}
             type="search"
             placeholder="id or its start"
             value={agent}
@@ -113,7 +114,7 @@ export function Journal() {
         <label class={styles.field}>
           <span>Search</span>
           <input
-            class="input"
+            class={controlClass}
             type="search"
             placeholder="text in the summary"
             value={text}

@@ -150,3 +150,9 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* The inbox's empty note is a single line, not a tall slab. */
+.emptyNote {
+  min-height: 0;
+  padding: var(--space-3) var(--space-4);
+}
