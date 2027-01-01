@@ -226,18 +226,17 @@ samp {
   font-family: var(--mono);
 }
 
-/* Shared building blocks — square, 2px ink rules, hard offset shadow. */
+/* Shared building blocks — bordered panels; shadows are reserved for floating
+   things (menus, dialogs, popovers), per adr/web-ui-redesign.md. */
 .card {
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: var(--space-4);
-  box-shadow: var(--shadow-sm);
 }
 
-/* The primary call to action: accent block on an ink rule, hard shadow that
-   grows on hover and collapses on press. inline-flex so an <a> styled as a
-   button renders exactly like a <button>. */
+/* The primary call to action: an accent block on an ink rule. inline-flex so
+   an <a> styled as a button renders exactly like a <button>. */
 .button {
   display: inline-flex;
   align-items: center;
@@ -248,7 +247,6 @@ samp {
   border: 2px solid var(--ink);
   border-radius: var(--radius);
   background: var(--accent);
-  box-shadow: 3px 3px 0 var(--ink);
   color: var(--accent-text);
   font-weight: 700;
   text-transform: uppercase;
@@ -263,26 +261,21 @@ samp {
 .buttonCompact {
   min-height: 36px;
   padding: 0 var(--space-3);
-  box-shadow: 2px 2px 0 var(--ink);
 }
 
 @media (hover: hover) {
 
 .button:hover:not(:disabled) {
   background: var(--accent-strong);
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0 var(--ink);
 }}
 
 .button:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: 0 0 0 var(--ink);
+  transform: translateY(1px);
 }
 
 .button:disabled {
   opacity: 0.5;
   cursor: default;
-  box-shadow: none;
 }
 
 /* The button's quieter kinds: secondary is paper with an ink rule, ghost is
@@ -292,21 +285,17 @@ samp {
   background: var(--surface);
   border-color: var(--ink);
   color: var(--text);
-  box-shadow: 2px 2px 0 var(--ink);
 }
 
 @media (hover: hover) {
 
 .buttonSecondary:hover:not(:disabled) {
   background: var(--surface-2);
-  transform: translate(-1px, -1px);
-  box-shadow: 3px 3px 0 var(--ink);
 }}
 
 .buttonGhost {
   background: none;
   border-color: transparent;
-  box-shadow: none;
   color: var(--text-2);
 }
 
@@ -316,25 +305,20 @@ samp {
   background: var(--surface-2);
   color: var(--text);
   border-color: transparent;
-  box-shadow: none;
-  transform: none;
 }}
 
 .buttonDanger {
   background: var(--surface);
   border-color: var(--ink);
   color: var(--danger);
-  box-shadow: 2px 2px 0 var(--ink);
 }
 
 @media (hover: hover) {
 
 .buttonDanger:hover:not(:disabled) {
   background: var(--danger);
-  border-color: var(--ink);
+  border-color: var(--danger);
   color: #ffffff;
-  transform: translate(-1px, -1px);
-  box-shadow: 3px 3px 0 var(--ink);
 }}
 
 /* Fields are paper blocks on a 2px ink rule; focus swaps the rule for the
@@ -355,7 +339,7 @@ samp {
 
 .input:focus {
   border-color: var(--accent);
-  box-shadow: 3px 3px 0 var(--accent);
+  box-shadow: var(--ring);
   outline: none;
 }
 
