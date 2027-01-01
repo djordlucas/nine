@@ -51,7 +51,7 @@
   width: 100%;
   min-height: 50dvh;
   padding: var(--space-3);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
@@ -73,7 +73,7 @@
 
 .gridWrap {
   overflow-x: auto;
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
@@ -87,7 +87,7 @@
 .grid td {
   max-width: 320px;
   padding: var(--space-1) var(--space-2);
-  border-bottom: 2px solid var(--border);
+  border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
   overflow: hidden;
@@ -118,7 +118,7 @@
 .edit {
   min-height: 28px;
   padding: 0 var(--space-2);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   font-size: var(--text-sm);
@@ -136,7 +136,7 @@
   display: grid;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-2);
 }
@@ -183,7 +183,7 @@
   display: grid;
   gap: var(--space-2);
   padding-top: var(--space-3);
-  border-top: 2px solid var(--border);
+  border-top: 1px solid var(--border);
 }
 
 .selfKey h3 {
@@ -256,7 +256,7 @@
   max-width: 360px;
   min-height: 36px;
   padding: 0 var(--space-3);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text-2);
@@ -282,7 +282,7 @@
   flex-wrap: nowrap;
   overflow-x: auto;
   min-width: 0;
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
 }
@@ -299,7 +299,6 @@
   color: var(--text-2);
   font-size: var(--text-xs);
   font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 0.04em;
   white-space: nowrap;
   flex: none;
@@ -307,11 +306,13 @@
 }
 
 .kindButton + .kindButton {
-  border-left: 2px solid var(--border);
+  border-left: 1px solid var(--border);
 }
 
 .kindButton[aria-pressed='true'] {
-  background: var(--ink);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+  border-color: var(--accent);
   color: var(--accent);
 }
 
@@ -341,7 +342,7 @@
 .sort select {
   min-height: 32px;
   padding: 0 var(--space-2);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
@@ -365,7 +366,7 @@
   align-items: center;
   height: 100%;
   padding: var(--space-3);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
@@ -389,7 +390,7 @@
   height: 38px;
   border-radius: var(--radius);
   background: var(--surface-2);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   color: var(--text-2);
 }
 
@@ -443,7 +444,7 @@
 /* Iter 1: previews and drag-drop upload. */
 .viewToggle {
   display: inline-flex;
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
 }
@@ -474,7 +475,7 @@
   max-width: 100%;
   max-height: 70dvh;
   border-radius: var(--radius);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   background: var(--surface);
 }
 
@@ -511,7 +512,7 @@
   max-height: 60dvh;
   margin: 0;
   padding: var(--space-3);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   font-family: var(--mono);

@@ -7,6 +7,9 @@ import { processEvents } from './Processes';
 import { Loading } from '../components/Loading';
 import { ErrorBox } from '../components/ErrorBox';
 import { Icon } from '../components/Icon';
+import { Card } from '../components/Card';
+import { Chip } from '../components/Chip';
+import { Page } from '../components/Page';
 import styles from './Dashboard.module.css';
 
 /**
@@ -53,11 +56,10 @@ export function Dashboard() {
   const runningWf = (goals.data?.workflows ?? []).filter((w) => w.status === 'active');
 
   return (
-    <div class={styles.dashboard}>
-      <h1 class={styles.h}>Home</h1>
+    <Page title="Home">
       {status.error && <ErrorBox message={status.error} />}
       <div class={styles.grid}>
-        <a class={`card ${styles.tile}`} href="/system">
+        <Card class={styles.tile} href="/system">
           <h2 class={styles.tileH}>
             <Icon name="system" size={15} /> Daemon
           </h2>
@@ -76,9 +78,9 @@ export function Dashboard() {
               <dd>{s.uptime || '—'}</dd>
             </dl>
           )}
-        </a>
+        </Card>
 
-        <a class={`card ${styles.tile}`} href="/processes">
+        <Card class={styles.tile} href="/processes">
           <h2 class={styles.tileH}>
             <Icon name="process" size={15} /> Processes
           </h2>
@@ -93,18 +95,18 @@ export function Dashboard() {
                 {procs.data.list.slice(0, 4).map((p) => (
                   <li key={p.id}>
                     <a href={`/processes/${encodeURIComponent(p.id)}`}>{p.id}</a>
-                    <span class={styles.state} data-state={processState(p)}>
+                    <Chip tone={processState(p) === 'running' ? 'ok' : processState(p) === 'failing' ? 'danger' : processState(p) === 'paused' ? 'warn' : 'muted'}>
                       {processState(p)}
-                    </span>
+                    </Chip>
                   </li>
                 ))}
                 {procs.data.list.length === 0 && <li class={styles.muted}>No processes.</li>}
               </ul>
             </>
           )}
-        </a>
+        </Card>
 
-        <a class={`card ${styles.tile}`} href="/inbox">
+        <Card class={styles.tile} href="/inbox">
           <h2 class={styles.tileH}>
             <Icon name="inbox" size={15} /> Needs you
           </h2>
@@ -120,9 +122,9 @@ export function Dashboard() {
               </p>
             </>
           )}
-        </a>
+        </Card>
 
-        <a class={`card ${styles.tile}`} href="/inbox#notifications">
+        <Card class={styles.tile} href="/inbox#notifications">
           <h2 class={styles.tileH}>
             <Icon name="bell" size={15} /> Notifications
           </h2>
@@ -142,9 +144,9 @@ export function Dashboard() {
               </ul>
             </>
           )}
-        </a>
+        </Card>
 
-        <a class={`card ${styles.tile}`} href="/conversations/goals">
+        <Card class={styles.tile} href="/conversations/goals">
           <h2 class={styles.tileH}>
             <Icon name="goal" size={15} /> Goals & workflows
           </h2>
@@ -168,9 +170,9 @@ export function Dashboard() {
               </ul>
             </>
           )}
-        </a>
+        </Card>
 
-        <a class={`card ${styles.tile}`} href="/conversations">
+        <Card class={styles.tile} href="/conversations">
           <h2 class={styles.tileH}>
             <Icon name="chat" size={15} /> Recent agents
           </h2>
@@ -186,8 +188,8 @@ export function Dashboard() {
               ))}
             </ul>
           )}
-        </a>
+        </Card>
       </div>
-    </div>
+    </Page>
   );
 }

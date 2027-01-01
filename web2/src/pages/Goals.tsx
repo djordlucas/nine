@@ -6,6 +6,8 @@ import { ask } from '../components/Confirm';
 import { Loading } from '../components/Loading';
 import detail from '../components/Detail.module.css';
 import { Icon } from '../components/Icon';
+import { Button } from '../components/Button';
+import { Chip } from '../components/Chip';
 import styles from './Goals.module.css';
 
 type GoalInfo = Schemas['GoalInfo'];
@@ -140,9 +142,9 @@ export function GoalsView() {
             </option>
           ))}
         </select>
-        <button type="submit" class={`${detail.action} ${detail.primary}`} disabled={busy || !description.trim()}>
+        <Button type="submit" size="sm" disabled={busy || !description.trim()}>
           Add goal
-        </button>
+        </Button>
       </form>
       {error && <p class="error">{error}</p>}
       {loadError && <p class="error">{loadError}</p>}
@@ -165,18 +167,18 @@ export function GoalsView() {
                       </option>
                     ))}
                   </select>
-                  <button type="submit" class={`${detail.action} ${detail.primary}`} disabled={busy || !editDesc.trim()}>
+                  <Button type="submit" size="sm" disabled={busy || !editDesc.trim()}>
                     Save
-                  </button>
-                  <button type="button" class={`${detail.action} ${detail.secondary}`} disabled={busy} onClick={() => setEditing(null)}>
+                  </Button>
+                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => setEditing(null)}>
                     Cancel
-                  </button>
+                  </Button>
                 </form>
               </li>
             ) : (
               <li key={g.id} class={styles.goalRow}>
                 <div class={styles.goalMain}>
-                  <span class={`${styles.goalStatus} ${styles[`status_${g.status ?? 'active'}`] ?? ''}`}>{g.status ?? 'active'}</span>
+                  <Chip tone={g.status === 'active' ? 'ok' : g.status === 'paused' ? 'warn' : 'muted'}>{g.status ?? 'active'}</Chip>
                   <span class={styles.goalDesc}>{g.description}</span>
                   {roleOf(g) && <span class="muted">as {roleOf(g)}</span>}
                   {g.schedule && <span class="muted">every {g.schedule}</span>}
@@ -184,16 +186,16 @@ export function GoalsView() {
                 </div>
                 <div class={detail.actions}>
                   {GOAL_STATUSES.filter((s) => s !== g.status).map((s) => (
-                    <button key={s} type="button" class={`${detail.action} ${detail.secondary}`} disabled={busy} onClick={() => void setStatus(g, s)}>
+                    <Button key={s} variant="secondary" size="sm" disabled={busy} onClick={() => void setStatus(g, s)}>
                       {s === 'done' ? 'Mark done' : s === 'archived' ? 'Archive' : s === 'paused' ? 'Pause' : 'Resume'}
-                    </button>
+                    </Button>
                   ))}
-                  <button type="button" class={`${detail.action} ${detail.iconAction}`} disabled={busy} aria-label="Edit goal" title="Edit goal" onClick={() => startEdit(g)}>
+                  <Button variant="ghost" size="icon" disabled={busy} ariaLabel="Edit goal" title="Edit goal" onClick={() => startEdit(g)}>
                     <Icon name="pencil" size={16} />
-                  </button>
-                  <button type="button" class={`${detail.action} ${detail.iconAction} ${detail.danger}`} disabled={busy} aria-label="Delete goal" title="Delete goal" onClick={() => void remove(g)}>
+                  </Button>
+                  <Button variant="danger" size="icon" disabled={busy} ariaLabel="Delete goal" title="Delete goal" onClick={() => void remove(g)}>
                     <Icon name="trash" size={16} />
-                  </button>
+                  </Button>
                 </div>
               </li>
             ),

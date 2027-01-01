@@ -1,28 +1,27 @@
-/* Design tokens for UI v2 — brutalist (adr/web-ui.md §7 contract: the variable
-   names are the contract; only the values changed). Paper + ink, one accent,
-   square corners, 2px rules, hard offset shadows, monospace throughout.
+/* Design tokens for UI v2 — modern and clean (adr/web-ui.md §7 contract: the
+   variable names are the contract; only the values changed). A quiet neutral
+   canvas, white cards on 1px hairlines, one confident accent, a system sans
+   for UI text and mono for code, soft shadows only on floating elements.
    Light is the default; dark is the override (data-theme='dark', or system
    on a dark OS). */
 :root {
-  --bg: #f6f4ee;
+  --bg: #f6f6f4;
   --surface: #ffffff;
-  --surface-2: #eceae2;
-  /* Paler than the ink so outlines read as rules, not walls; the hard
-     offset shadows keep their ink and carry the brutalist punch. */
-  --border: #6e6a61;
+  --surface-2: #f0efec;
+  --border: #e3e1db;
   --edge: var(--border);
-  --ink: #141414;
-  --ink-text: #f6f4ee;
-  --text: #141414;
-  --text-2: #5c5952;
-  --accent: #ff4d00;
-  --accent-strong: #d63f00;
+  --ink: #1a1a1a;
+  --ink-text: #f6f6f4;
+  --text: #1f2937;
+  --text-2: #6b7280;
+  --accent: #e8490f;
+  --accent-strong: #c93e0b;
   --accent-text: #ffffff;
   --ok: #0a7d3b;
   --warn: #b45309;
   --danger: #d21c1c;
   --focus: var(--accent);
-  --ring: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
   --syntax-key: #7c3aed;
   --syntax-string: #0a7d3b;
   --syntax-number: #b45309;
@@ -37,18 +36,18 @@
   --space-5: 24px;
   --space-6: 32px;
 
-  --radius: 6px;
-  --radius-lg: 10px;
+  --radius: 10px;
+  --radius-lg: 14px;
   --radius-full: 999px;
-  --shadow-sm: 3px 3px 0 var(--ink);
-  --shadow-md: 5px 5px 0 var(--ink);
-  --shadow-lg: 8px 8px 0 var(--ink);
-  --shadow-accent: 3px 3px 0 var(--ink);
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.06);
+  --shadow-md: 0 6px 16px rgb(16 24 40 / 0.10);
+  --shadow-lg: 0 16px 40px rgb(16 24 40 / 0.16);
+  --shadow-accent: 0 1px 2px rgb(16 24 40 / 0.06);
   --touch: 44px;
 
-  --font: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, 'Liberation Mono', monospace;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-display: var(--font);
-  --mono: var(--font);
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, 'Liberation Mono', monospace;
   --text-2xs: 11px;
   --text-xs: 12px;
   --text-sm: 13px;
@@ -61,17 +60,18 @@
   color-scheme: light;
 }
 
-/* Dark is the override: inverted paper, same accent. */
+/* Dark is the override: near-black canvas, lifted surfaces, hairline
+   borders, the same accent. */
 :root[data-theme='dark'] {
-  --bg: #121212;
-  --surface: #1b1b1b;
-  --surface-2: #262626;
-  --border: #8f8b81;
+  --bg: #0f1013;
+  --surface: #17181c;
+  --surface-2: #202127;
+  --border: #2c2e35;
   --edge: var(--border);
   --ink: #f2f0ea;
   --ink-text: #121212;
-  --text: #f2f0ea;
-  --text-2: #a3a099;
+  --text: #e5e7eb;
+  --text-2: #9ca3af;
   --accent: #ff5c1a;
   --accent-strong: #ff7a42;
   --ok: #4ade80;
@@ -88,15 +88,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #121212;
-    --surface: #1b1b1b;
-    --surface-2: #262626;
-    --border: #8f8b81;
+    --bg: #0f1013;
+    --surface: #17181c;
+    --surface-2: #202127;
+    --border: #2c2e35;
     --edge: var(--border);
     --ink: #f2f0ea;
     --ink-text: #121212;
-    --text: #f2f0ea;
-    --text-2: #a3a099;
+    --text: #e5e7eb;
+    --text-2: #9ca3af;
     --accent: #ff5c1a;
     --accent-strong: #ff7a42;
     --ok: #4ade80;
@@ -108,6 +108,9 @@
     --syntax-literal: #f9a8d4;
     --syntax-keyword: #93c5fd;
     --syntax-comment: #77746c;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 6px 16px rgb(0 0 0 / 0.5);
+    --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.6);
     color-scheme: dark;
   }
 }
@@ -158,9 +161,14 @@ body {
 
 a {
   color: var(--accent);
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 ::selection {
@@ -184,7 +192,7 @@ summary {
 }
 
 :focus-visible {
-  outline: 3px solid var(--focus);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
   box-shadow: var(--ring);
 }
@@ -212,10 +220,9 @@ summary {
 h1,
 h2,
 h3 {
-  line-height: 1.15;
-  letter-spacing: 0.01em;
-  font-weight: 700;
-  text-transform: uppercase;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-weight: 650;
   margin: 0;
 }
 
@@ -226,18 +233,17 @@ samp {
   font-family: var(--mono);
 }
 
-/* Shared building blocks — square, 2px ink rules, hard offset shadow. */
+/* Shared building blocks — bordered panels; shadows are reserved for floating
+   things (menus, dialogs, popovers), per adr/web-ui-redesign.md. */
 .card {
   background: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   padding: var(--space-4);
-  box-shadow: var(--shadow-sm);
 }
 
-/* The primary call to action: accent block on an ink rule, hard shadow that
-   grows on hover and collapses on press. inline-flex so an <a> styled as a
-   button renders exactly like a <button>. */
+/* The primary call to action: a filled accent pill, no border. inline-flex so
+   an <a> styled as a button renders exactly like a <button>. */
 .button {
   display: inline-flex;
   align-items: center;
@@ -245,14 +251,11 @@ samp {
   gap: var(--space-2);
   min-height: var(--touch);
   padding: 0 var(--space-4);
-  border: 2px solid var(--ink);
+  border: 1px solid transparent;
   border-radius: var(--radius);
   background: var(--accent);
-  box-shadow: 3px 3px 0 var(--ink);
   color: var(--accent-text);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 600;
   font-size: var(--text-sm);
   text-decoration: none;
   cursor: pointer;
@@ -263,26 +266,21 @@ samp {
 .buttonCompact {
   min-height: 36px;
   padding: 0 var(--space-3);
-  box-shadow: 2px 2px 0 var(--ink);
 }
 
 @media (hover: hover) {
 
 .button:hover:not(:disabled) {
   background: var(--accent-strong);
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0 var(--ink);
 }}
 
 .button:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: 0 0 0 var(--ink);
+  transform: translateY(1px);
 }
 
 .button:disabled {
   opacity: 0.5;
   cursor: default;
-  box-shadow: none;
 }
 
 /* The button's quieter kinds: secondary is paper with an ink rule, ghost is
@@ -292,21 +290,17 @@ samp {
   background: var(--surface);
   border-color: var(--ink);
   color: var(--text);
-  box-shadow: 2px 2px 0 var(--ink);
 }
 
 @media (hover: hover) {
 
 .buttonSecondary:hover:not(:disabled) {
   background: var(--surface-2);
-  transform: translate(-1px, -1px);
-  box-shadow: 3px 3px 0 var(--ink);
 }}
 
 .buttonGhost {
   background: none;
   border-color: transparent;
-  box-shadow: none;
   color: var(--text-2);
 }
 
@@ -315,26 +309,20 @@ samp {
 .buttonGhost:hover:not(:disabled) {
   background: var(--surface-2);
   color: var(--text);
-  border-color: transparent;
-  box-shadow: none;
-  transform: none;
 }}
 
 .buttonDanger {
   background: var(--surface);
-  border-color: var(--ink);
+  border-color: var(--border);
   color: var(--danger);
-  box-shadow: 2px 2px 0 var(--ink);
 }
 
 @media (hover: hover) {
 
 .buttonDanger:hover:not(:disabled) {
   background: var(--danger);
-  border-color: var(--ink);
+  border-color: var(--danger);
   color: #ffffff;
-  transform: translate(-1px, -1px);
-  box-shadow: 3px 3px 0 var(--ink);
 }}
 
 /* Fields are paper blocks on a 2px ink rule; focus swaps the rule for the
@@ -343,7 +331,7 @@ samp {
   min-height: var(--touch);
   width: 100%;
   padding: 0 var(--space-3);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
 }
@@ -355,7 +343,7 @@ samp {
 
 .input:focus {
   border-color: var(--accent);
-  box-shadow: 3px 3px 0 var(--accent);
+  box-shadow: var(--ring);
   outline: none;
 }
 
@@ -382,12 +370,10 @@ textarea.input {
   display: grid;
   place-content: center;
   text-align: center;
-  border: 2px dashed var(--border);
-  border-radius: var(--radius);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
   color: var(--text-2);
   font-size: var(--text-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .muted {

@@ -49,7 +49,12 @@ export type IconName =
   | 'journal'
   | 'data'
   | 'system'
-  | 'close';
+  | 'close'
+  | 'check'
+  | 'copy'
+  | 'eye'
+  | 'save'
+  | 'dots';
 
 export const sections: Section[] = [
   { path: '/', label: 'Home', icon: 'dashboard' },

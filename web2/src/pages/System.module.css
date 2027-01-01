@@ -15,7 +15,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   background: var(--surface);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
@@ -25,7 +25,7 @@
   display: grid;
   gap: 2px;
   padding: var(--space-4) var(--space-5);
-  border-left: 2px solid var(--border);
+  border-left: 1px solid var(--border);
 }
 
 .stat:first-child {
@@ -41,7 +41,6 @@
 
 .stat .muted {
   font-size: var(--text-2xs);
-  text-transform: uppercase;
   letter-spacing: 0.06em;
   font-weight: 600;
 }
@@ -82,7 +81,7 @@
 }
 
 .reflections li + li {
-  border-top: 2px solid var(--border);
+  border-top: 1px solid var(--border);
   padding-top: var(--space-4);
 }
 
@@ -111,7 +110,7 @@
   padding: var(--space-3);
   overflow-x: auto;
   background: var(--surface-2);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   font-family: var(--mono);
   font-size: 13px;
   line-height: 1.6;
@@ -140,3 +139,46 @@
   background: var(--surface-2);
   color: var(--text);
 }}
+/* System › UI: the theme picker — three radio cards in a row. */
+.themeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.themeOpt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-size: var(--text-sm);
+}
+
+.themeOpt .themeLabel {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-size: var(--text-xs);
+}
+
+@media (hover: hover) {
+  .themeOpt:hover {
+    border-color: var(--ink);
+  }
+}
+
+.themeOpt[data-active] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.themeOpt[data-active] .muted {
+  color: var(--accent-text);
+  opacity: 0.8;
+}

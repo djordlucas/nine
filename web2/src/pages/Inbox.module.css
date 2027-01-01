@@ -50,7 +50,6 @@
   gap: var(--space-2);
   margin: 0;
   font-size: var(--text-sm);
-  text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-2);
 }
@@ -118,10 +117,9 @@
 .dayH {
   margin: 0;
   font-size: var(--text-xs);
-  text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--text-2);
-  border-bottom: 2px solid var(--border);
+  border-bottom: 1px solid var(--border);
   padding-bottom: var(--space-1);
 }
 

@@ -28,7 +28,7 @@
 }
 
 textarea.code {
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   background: var(--surface);
   resize: none;
 }
@@ -86,7 +86,7 @@ textarea.code {
 }
 
 .plugins li + li {
-  border-top: 2px solid var(--border);
+  border-top: 1px solid var(--border);
   padding-top: var(--space-3);
 }
 

@@ -22,7 +22,9 @@ import detail from '../components/Detail.module.css';
 import styles from './Agents.module.css';
 import { param, processEvents, ProcessChat, ProcessPanel, processPath } from './Processes';
 import { GoalsView } from './Goals';
-import tabs from '../components/Tabs.module.css';
+import { SectionNav } from '../components/Page';
+import { Button } from '../components/Button';
+import layout from '../components/layout.module.css';
 
 const COLLAPSED_KEY = 'nine.agents.collapsed';
 
@@ -64,15 +66,15 @@ export function Agents() {
   // call to action both open it.
   const [picking, setPicking] = useState(false);
   return (
-    <div class={tabs.section}>
-      <nav class={tabs.views} aria-label="Agents views">
-        <a href="/conversations" class={tabs.view} aria-current={!goalsView ? 'page' : undefined}>
-          Agents
-        </a>
-        <a href="/conversations/goals" class={tabs.view} aria-current={goalsView ? 'page' : undefined}>
-          Goals
-        </a>
-      </nav>
+    <div class={layout.section}>
+      <SectionNav
+        views={[
+          { path: '/conversations', label: 'Agents' },
+          { path: '/conversations/goals', label: 'Goals' },
+        ]}
+        current={goalsView ? '/conversations/goals' : '/conversations'}
+        label="Agents views"
+      />
       {goalsView ? (
         <GoalsView />
       ) : (
@@ -613,9 +615,9 @@ function Roster({
           optionsLabel="Filter by type"
           optionsLayout="dropdown"
           actions={
-            <button type="button" class="button buttonCompact" onClick={() => { setAgentPick(null); setPicking(true); }} disabled={busy}>
+            <Button size="sm" onClick={() => { setAgentPick(null); setPicking(true); }} disabled={busy}>
               run
-            </button>
+            </Button>
           }
         />
       </ListHead>

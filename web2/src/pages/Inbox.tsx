@@ -7,6 +7,9 @@ import { ask } from '../components/Confirm';
 import { Loading } from '../components/Loading';
 import { ErrorBox } from '../components/ErrorBox';
 import { Icon } from '../components/Icon';
+import { Button } from '../components/Button';
+import { Chip } from '../components/Chip';
+import { Page } from '../components/Page';
 import styles from './Inbox.module.css';
 
 /**
@@ -75,28 +78,21 @@ export function Inbox() {
   const empty = requests.length === 0 && questions.length === 0;
 
   return (
-    <div class={styles.inbox}>
-      <h1 class={styles.h}>Inbox</h1>
+    <Page title="Inbox">
       {err && <ErrorBox message={err} />}
 
       <ul class={styles.summary} aria-label="Summary">
         <li>
-          <a href="#requests">
-            <b>{requests.length}</b> request{requests.length === 1 ? '' : 's'}
-          </a>
+          <a href="#requests"><Chip tone={requests.length ? 'accent' : 'muted'}>{requests.length} request{requests.length === 1 ? '' : 's'}</Chip></a>
         </li>
         <li>
-          <a href="#questions">
-            <b>{questions.length}</b> question{questions.length === 1 ? '' : 's'}
-          </a>
+          <a href="#questions"><Chip tone={questions.length ? 'accent' : 'muted'}>{questions.length} question{questions.length === 1 ? '' : 's'}</Chip></a>
         </li>
         <li>
-          <a href="#notifications">
-            <b>{unseen}</b> unseen of {notifs.data.length} notifications
-          </a>
+          <a href="#notifications"><Chip tone={unseen ? 'warn' : 'muted'}>{unseen} unseen of {notifs.data.length}</Chip></a>
         </li>
         <li>
-          <b>{revocable.length}</b> grant{revocable.length === 1 ? '' : 's'} in force
+          <Chip tone="muted">{revocable.length} grant{revocable.length === 1 ? '' : 's'} in force</Chip>
         </li>
       </ul>
 
@@ -131,12 +127,12 @@ export function Inbox() {
                 </div>
                 {r.reason && <p class={`muted ${styles.reason}`}>“{r.reason}”</p>}
                 <div class={styles.actions}>
-                  <button type="button" class="button buttonCompact" disabled={busy === r.id} onClick={() => void decide(r, 'approve')}>
+                  <Button size="sm" disabled={busy === r.id} onClick={() => void decide(r, 'approve')}>
                     Approve
-                  </button>
-                  <button type="button" class="buttonSecondary buttonCompact" disabled={busy === r.id} onClick={() => void decide(r, 'deny')}>
+                  </Button>
+                  <Button variant="secondary" size="sm" disabled={busy === r.id} onClick={() => void decide(r, 'deny')}>
                     Deny
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}
@@ -162,9 +158,9 @@ export function Inbox() {
                 <p class={styles.reason}>{q.question}</p>
                 {q.options && q.options.length > 0 && <p class={`muted ${styles.reason}`}>{q.options.join(' · ')}</p>}
                 <div class={styles.actions}>
-                  <a class="button buttonCompact" href={`/conversations/${encodeURIComponent(q.agent_id)}`}>
+                  <Button size="sm" href={`/conversations/${encodeURIComponent(q.agent_id)}`}>
                     Answer in conversation
-                  </a>
+                  </Button>
                 </div>
               </li>
             ))}
@@ -227,16 +223,16 @@ export function Inbox() {
                   {g.created_at && <span class={styles.age}>{ago(g.created_at)}</span>}
                 </div>
                 <div class={styles.actions}>
-                  <button type="button" class="buttonSecondary buttonCompact" disabled={busy === `grant:${g.id}`} onClick={() => void revoke(g)}>
+                  <Button variant="secondary" size="sm" disabled={busy === `grant:${g.id}`} onClick={() => void revoke(g)}>
                     Revoke
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}
           </ul>
         </section>
       )}
-    </div>
+    </Page>
   );
 }
 

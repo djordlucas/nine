@@ -15,17 +15,21 @@ import { ListHead, Split } from '../components/Split';
 import split from '../components/Split.module.css';
 import detail from '../components/Detail.module.css';
 import { param } from './Processes';
-import tabs from '../components/Tabs.module.css';
+import { SectionNav } from '../components/Page';
+import layout from '../components/layout.module.css';
 import tools from './Tools.module.css';
 import styles from './System.module.css';
 import { Toml } from '../components/Json';
 import { Icon } from '../components/Icon';
+import { Field } from '../components/Field';
+import { setTheme, theme, type Theme } from '../theme';
 
 type Session = Schemas['SessionInfo'];
 
 const views = [
   { path: '/system', label: 'Overview' },
   { path: '/system/config', label: 'Config' },
+  { path: '/system/ui', label: 'UI' },
   { path: '/system/sessions', label: 'Sessions' },
   { path: '/system/reflections', label: 'Reflections' },
   { path: '/system/docs', label: 'Docs' },
@@ -43,21 +47,59 @@ export function System() {
   const id = param(params.id as string | undefined);
   const view = views.slice(1).find((v) => path === v.path || path.startsWith(v.path + '/'))?.path ?? '/system';
   return (
-    <div class={tabs.section}>
-      <nav class={tabs.views} aria-label="System views">
-        {views.map((v) => (
-          <a key={v.path} href={v.path} class={tabs.view} aria-current={v.path === view ? 'page' : undefined}>
-            {v.label}
-          </a>
-        ))}
-      </nav>
+    <div class={layout.section}>
+      <SectionNav views={views} current={view} label="System views" />
       {view === '/system' && <Overview />}
       {view === '/system/config' && <ConfigView />}
+      {view === '/system/ui' && <UiView />}
       {view === '/system/sessions' && <SessionsView id={id} />}
       {view === '/system/reflections' && <Reflections />}
       {view === '/system/docs' && <DocsView kind="docs" topic={id} />}
       {view === '/system/spec' && <DocsView kind="spec" topic={id} />}
     </div>
+  );
+}
+
+/**
+ * UI settings (System › UI): the theme picker — system, light, dark. The
+ * choice persists in localStorage and applies at once (theme.ts effect).
+ */
+function UiView() {
+  const current = theme.value;
+  const options: { value: Theme; label: string; hint: string }[] = [
+    { value: 'system', label: 'System', hint: 'follow the OS preference' },
+    { value: 'light', label: 'Light', hint: 'paper background' },
+    { value: 'dark', label: 'Dark', hint: 'console background' },
+  ];
+  return (
+    <section class={`card ${styles.config}`} aria-labelledby="ui-h">
+      <header class={detail.head}>
+        <div class={detail.title}>
+          <h2 id="ui-h" class={styles.title}>
+            UI settings
+          </h2>
+        </div>
+      </header>
+      <Field label="Theme" hint="Applied immediately and remembered on this browser.">
+        <div class={styles.themeRow} role="radiogroup" aria-label="Theme">
+          {options.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={current === o.value}
+              class={styles.themeOpt}
+              data-active={current === o.value || undefined}
+              onClick={() => setTheme(o.value)}
+            >
+              <Icon name="theme" size={16} />
+              <span class={styles.themeLabel}>{o.label}</span>
+              <span class="muted">{o.hint}</span>
+            </button>
+          ))}
+        </div>
+      </Field>
+    </section>
   );
 }
 

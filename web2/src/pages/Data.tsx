@@ -15,7 +15,8 @@ import { ListHead, Split } from '../components/Split';
 import split from '../components/Split.module.css';
 import detail from '../components/Detail.module.css';
 import { param } from './Processes';
-import tabs from '../components/Tabs.module.css';
+import { SectionNav } from '../components/Page';
+import layout from '../components/layout.module.css';
 import tools from './Tools.module.css';
 import styles from './Data.module.css';
 import { Icon } from '../components/Icon';
@@ -42,14 +43,8 @@ export function Data() {
   const { params } = useRoute();
   const view = views.find((v) => path === v.path || path.startsWith(v.path + '/'))?.path ?? '/data/files';
   return (
-    <div class={tabs.section}>
-      <nav class={tabs.views} aria-label="Data views">
-        {views.map((v) => (
-          <a key={v.path} href={v.path} class={tabs.view} aria-current={v.path === view ? 'page' : undefined}>
-            {v.label}
-          </a>
-        ))}
-      </nav>
+    <div class={layout.section}>
+      <SectionNav views={views} current={view} label="Data views" />
       {view === '/data/files' && <Files file={query.file} dir={query.file !== undefined ? parent(query.file) : (query.dir ?? '')} />}
       {view === '/data/database' && <Database table={param(params.table as string | undefined)} />}
       {view === '/data/sql' && <Sql />}

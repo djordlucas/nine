@@ -30,6 +30,7 @@ effect(() => {
   }
 });
 
-export function cycleTheme() {
-  theme.value = theme.value === 'dark' ? 'light' : theme.value === 'light' ? 'system' : 'dark';
+/** Set the theme explicitly (the System › UI view's picker). */
+export function setTheme(t: Theme) {
+  theme.value = t;
 }

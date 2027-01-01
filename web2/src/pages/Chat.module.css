@@ -8,59 +8,35 @@
   min-width: 0;
 }
 
+/* The chat header: one row — title and connection chip left, icon actions
+   right. Sticky over the timeline. */
 .head {
   position: sticky;
   top: 0;
   z-index: 1;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0;
-  padding: var(--space-1) 0;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
   background: var(--surface);
-  border-bottom: 2px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
-/* Row one: the agent's title, centered. */
-.headTitle {
+.title {
+  flex: 1 1 200px;
+  min-width: 0;
   display: flex;
-  justify-content: center;
-  width: 100%;
-}
-
-.headTitle .title {
-  flex: none;
-  justify-items: center;
-  text-align: center;
-}
-
-.headTitle .title h2 {
-  font-size: var(--text-sm);
-  line-height: 1.1;
-}
-
-/* Row two: the controls, centered under the title. */
-.headControls {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 0 var(--space-1);
-  width: 100%;
+  gap: var(--space-2);
 }
 
-.headControls .actions {
-  justify-content: center;
-}
-
-/* The socket's state as a dot: ok when open, warn while (re)connecting. */
-.sockState {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--text-2);
-  font-size: 10px;
-  line-height: 1.1;
+.title h2 {
+  font-size: var(--text-lg);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .back {
@@ -73,11 +49,6 @@
   text-decoration: none;
 }
 
-.title {
-  flex: 1 1 200px;
-  min-width: 0;
-  display: grid;
-}
 
 .title h2 {
   font-size: var(--text-lg);
@@ -93,7 +64,7 @@
   min-height: 32px;
   padding: 0 var(--space-1);
   margin-left: calc(-1 * var(--space-1));
-  border: 2px solid transparent;
+  border: 1px solid transparent;
   background: none;
   font: inherit;
   text-align: left;
@@ -120,7 +91,7 @@
   min-height: 32px;
   padding: 0 var(--space-1);
   margin-left: calc(-1 * var(--space-1));
-  border: 2px solid var(--edge);
+  border: 1px solid var(--edge);
   background: var(--surface);
   font-size: var(--text-lg);
   font-weight: bold;
@@ -137,43 +108,11 @@
   gap: var(--space-2);
 }
 
-/* Every icon action in the chat header carries a small label under its icon,
-   so the row reads at a glance. */
-.hact {
-  flex-direction: column;
-  gap: 0;
-  width: auto;
-  min-width: 28px;
-  min-height: 0;
-  padding: 1px 4px 0;
-}
-
-.hact::after {
-  content: attr(data-label);
-  font-size: 9px;
-  line-height: 1;
-  color: var(--text-2);
-}
-
-.hact[aria-expanded='true']::after,
-.hact[aria-pressed='true']::after {
-  color: var(--text);
-}
 
 
-/* The conversation's controls are the shared icon actions
-   (components/Detail.module.css); Context, while its panel is open, is light
-   with a dark edge. */
-.actions [aria-expanded='true'] {
-  background: var(--surface);
-  color: var(--text);
-}
 
-/* Think, while on for the next message, reads as the active toggle. */
-.actions [aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--accent);
-}
+
+
 
 .timeline {
   overscroll-behavior: contain;
@@ -199,7 +138,7 @@
 .bubble {
   min-width: 0;
   padding: var(--space-2) var(--space-3);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--ink);
   border-radius: var(--radius);
   background: var(--accent);
   color: var(--accent-text);
@@ -218,7 +157,7 @@
 .failed {
   max-width: min(85%, 640px);
   padding: var(--space-2) var(--space-3);
-  border: 2px solid var(--danger);
+  border: 1px solid var(--danger);
   border-left-width: 4px;
   overflow-wrap: anywhere;
   border-radius: var(--radius);
@@ -245,7 +184,7 @@
   max-height: 360px;
   overflow: auto;
   background: var(--surface-2);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   font-family: var(--mono);
   font-size: 12.5px;
@@ -304,7 +243,7 @@
    ink rule with a hard shadow. Clicking it opens the turn's details. */
 .replyBubble {
   padding: var(--space-2) var(--space-3);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
@@ -350,7 +289,7 @@
   width: 18px;
   height: 18px;
   padding: 0;
-  border: 2px solid var(--edge);
+  border: 1px solid var(--edge);
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
@@ -359,8 +298,8 @@
 
 
 .inspect[aria-expanded='true'] {
-  border-color: var(--ink);
-  background: var(--ink);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   color: var(--ink-text);
 }
 
@@ -369,7 +308,7 @@
   margin-top: var(--space-2);
   padding: var(--space-3);
   background: var(--surface-2);
-  border: 2px solid var(--accent);
+  border: 1px solid var(--accent);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
 }
@@ -411,9 +350,9 @@
   width: 18px;
   height: 18px;
   padding: 0;
-  border: 2px solid var(--ink);
-  background: var(--ink);
-  color: var(--ink-text);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
   font-size: 7px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -461,7 +400,7 @@
   max-width: 100%;
   padding: 0 var(--space-3);
   background: var(--surface-2);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
@@ -550,7 +489,7 @@
 
 .toolBox .pre {
   background: var(--surface);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
@@ -579,7 +518,6 @@
   color: var(--text-2);
   font-size: 11px;
   line-height: 18px;
-  text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
@@ -619,7 +557,7 @@
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-2);
   box-shadow: var(--shadow-sm);
@@ -633,7 +571,7 @@
 
 .noticeBox {
   padding: var(--space-2) var(--space-3);
-  border: 2px dashed var(--border);
+  border: 1px dashed var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text-2);
@@ -646,7 +584,7 @@
   flex: none;
   width: 14px;
   height: 14px;
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-top-color: var(--text-2);
   border-radius: var(--radius);
   animation: spin 0.8s linear infinite;
@@ -730,7 +668,7 @@
   max-height: 200px;
   /* One 22px line, centred in the 44px box: 10 + 22 + 10 + the border. */
   padding: 10px var(--space-3);
-  border: 2px solid transparent;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   background: var(--surface-2);
   resize: none;
@@ -754,7 +692,7 @@
   gap: var(--space-1);
   padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
   background: var(--surface);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
@@ -810,7 +748,7 @@
   height: 28px;
   display: grid;
   place-items: center;
-  border: 2px solid var(--ink);
+  border: 1px solid var(--ink);
   border-radius: var(--radius);
   background: var(--accent);
   color: var(--accent-text);
@@ -885,7 +823,7 @@
   flex-shrink: 0;
   min-height: 28px;
   padding: 0 var(--space-3);
-  border: 2px solid var(--edge);
+  border: 1px solid var(--edge);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
@@ -896,9 +834,9 @@
 
 
 .think[aria-pressed='true'] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--ink-text);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
 }
 
 
@@ -914,7 +852,6 @@
 
 
 .provider {
-  text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 
@@ -1051,7 +988,7 @@
 /* The model's reasoning: a quiet inset panel, open while it streams, with an
    uppercase label and bouncing dots until the call moves on. */
 .thinkingBox {
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-2) var(--space-3);
   background: var(--surface-2);
@@ -1074,7 +1011,6 @@
 .thinkLabel {
   font-size: var(--text-2xs);
   font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 0.08em;
 }
 
@@ -1146,9 +1082,9 @@
 }
 
 .planMode[data-mode='always'] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--ink-text);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
 }
 
 /* On a desktop the chat is a box like the panel beside it — bordered, rounded,
@@ -1163,7 +1099,7 @@
        and the footer's edge lines, so messages clip right at those edges
        instead of in a background strip before them. */
     gap: 0;
-    border: 2px solid var(--edge);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     background: var(--surface);
     box-shadow: var(--shadow-sm);
@@ -1224,7 +1160,7 @@
 }
 
 .earlier button {
-  border: 2px solid var(--edge);
+  border: 1px solid var(--edge);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text-2);
@@ -1252,7 +1188,7 @@
   height: 42px;
   display: grid;
   place-items: center;
-  border: 2px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--accent);
@@ -1314,7 +1250,7 @@
     min-width: 190px;
     padding: var(--space-2);
     background: var(--surface);
-    border: 2px solid var(--edge);
+    border: 1px solid var(--edge);
     border-radius: var(--radius);
     box-shadow: var(--shadow-lg);
   }
@@ -1392,7 +1328,7 @@
   align-items: center;
   gap: var(--space-1);
   padding: 2px 4px 2px var(--space-2);
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-2);
   font-size: var(--text-xs);
@@ -1475,7 +1411,7 @@
 .context .controls {
   margin-bottom: var(--space-3);
   padding-bottom: var(--space-2);
-  border-bottom: 2px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 /* The board toggle in the chat header, left of the more-actions menu. */
@@ -1487,7 +1423,7 @@
 }
 
 .boardBtn[aria-expanded='true'] {
-  background: var(--ink);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   color: var(--accent);
 }
 /* The send button: the one filled control at the composer's right end. */
